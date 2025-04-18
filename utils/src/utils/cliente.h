@@ -38,5 +38,5 @@ void enviar_mensaje(char*, int);
 void* serializar_paquete(t_paquete*, int);
 void eliminar_paquete(t_paquete*);
 
-t_config* iniciar_config(void);
+t_config* iniciar_config(char*);
 #endif /* CLIENTE_H_ */

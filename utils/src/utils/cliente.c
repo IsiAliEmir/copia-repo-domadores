@@ -68,8 +68,8 @@ void enviar_mensaje(char* mensaje, int socket_cliente){
  }
 
 
-t_config* iniciar_config(void){
-    t_config * nuevo_config = config_create("../io.config");
+t_config* iniciar_config(char* path){
+    t_config * nuevo_config = config_create(path);
     if(nuevo_config == NULL){
         perror("Error al intentar cargar el config.");
         exit(EXIT_FAILURE);

@@ -20,17 +20,15 @@ int main(int argc, char* argv[]){
     logger = log_create ("io.log", "LOGGER_IO", 1 , LOG_LEVEL_INFO);
     //TODO: Chequear el level de los loggers pedido en el tp. Buscar en Arquitectura
 
-    config = iniciar_config(); //Funcion ubicada en cliente.c
-
+    config = iniciar_config("../io.config"); //Funcion ubicada en cliente.c
     ip = config_get_string_value(config, "IP_KERNEL");
-
     puerto = config_get_string_value(config, "PUERTO_KERNEL");
 
     log_info(logger, puerto);
 
     conexion = crear_conexion(ip, puerto);
 
-    enviar_mensaje(puerto, conexion);
+    enviar_mensaje(parametro, conexion);
 
     close(conexion);
     log_destroy(logger);
