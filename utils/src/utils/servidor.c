@@ -3,7 +3,7 @@
 t_log* logger;
 
 
-int iniciar_servidor(void){
+int iniciar_servidor(char* puerto){
     int err;
 
 	struct addrinfo hints, *server_info;
@@ -13,7 +13,7 @@ int iniciar_servidor(void){
 	hints.ai_socktype = SOCK_STREAM;
 	hints.ai_flags = AI_PASSIVE;
 
-	err = getaddrinfo(NULL, PUERTO, &hints, &server_info);
+	err = getaddrinfo(NULL, puerto, &hints, &server_info);
 
 	int fd_escucha = socket(server_info->ai_family,
                         server_info->ai_socktype,

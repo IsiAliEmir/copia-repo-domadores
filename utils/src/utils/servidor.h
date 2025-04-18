@@ -25,7 +25,7 @@ typedef enum
 
 extern t_log* logger;
 
-int iniciar_servidor(void);
+int iniciar_servidor(char*);
 int esperar_cliente(int);
 int recibir_operacion(int);
 void* recibir_buffer(int*, int);

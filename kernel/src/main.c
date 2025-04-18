@@ -1,9 +1,13 @@
 #include <utils/servidor.h>
+#include <utils/config.h>
 
 int main(){
 	logger = log_create("kernel.log", "KERNEL", 1, LOG_LEVEL_DEBUG);
+	t_config* config = iniciar_config("../kernel.config");
+	char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH");
+	
 
-	int server_fd = iniciar_servidor();
+	int server_fd = iniciar_servidor(puerto);
 	log_info(logger, "Servidor (Kernel) listo para recibir al cliente\n");
 	int cliente_fd = esperar_cliente(server_fd);
 

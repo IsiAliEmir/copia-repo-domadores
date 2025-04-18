@@ -33,10 +33,10 @@ typedef struct
 	t_buffer* buffer;
 } t_paquete;
 
-int crear_conexion(char*, char*);
+int crear_conexion(char*, char*, t_log*);
 void enviar_mensaje(char*, int);
 void* serializar_paquete(t_paquete*, int);
 void eliminar_paquete(t_paquete*);
 
-t_config* iniciar_config(char*);
+// t_config* iniciar_config(char*);
 #endif /* CLIENTE_H_ */

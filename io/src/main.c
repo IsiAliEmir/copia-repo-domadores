@@ -26,7 +26,7 @@ int main(int argc, char* argv[]){
 
     log_info(logger, puerto);
 
-    conexion = crear_conexion(ip, puerto);
+    conexion = crear_conexion(ip, puerto, logger);
 
     enviar_mensaje(parametro, conexion);
 
