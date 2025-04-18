@@ -5,7 +5,7 @@
 int main(){
 	logger = log_create("kernel.log", "KERNEL", 1, LOG_LEVEL_DEBUG);
 	t_config* config = iniciar_config("../kernel.config");
-	char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH");
+	char* puerto_escucha_dispatch = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH");
 	
 	char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
 	char* puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
@@ -16,9 +16,20 @@ int main(){
         close(conexion_memoria);
     }
 
-	int server_fd = iniciar_servidor(puerto);
+	/* Socket Escucha para Dispositivos IO */
+	char* puerto_escucha_io = config_get_string_value(config, "PUERTO_ESCUCHA_IO");
+	int server_fd = iniciar_servidor(puerto_escucha_io);
 	log_info(logger, "Servidor (Kernel) listo para recibir al cliente\n");
 	int cliente_fd = esperar_cliente(server_fd);
+	//Si se desea mantener ambos sockets a la vez, cambiar nombre de la variable cliente_fd
+	
+
+	/* Socket Escucha para CPU */
+	/*
+	int server_fd = iniciar_servidor(puerto_dispatch);
+	log_info(logger, "Servidor (Kernel) listo para recibir al cliente\n");
+	int cliente_fd = esperar_cliente(server_fd);
+	*/
 
 	t_list* lista;
 	while (1) {
