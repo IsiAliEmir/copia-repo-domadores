@@ -1,9 +1,13 @@
 #include <utils/servidor.h>
+#include <utils/config.h>
 
 int main(){
+	t_config* config = iniciar_config("../memoria.config");
+	char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
+
 	logger = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_DEBUG);
 
-	int server_fd = iniciar_servidor();
+	int server_fd = iniciar_servidor(puerto);
 	log_info(logger, "Servidor (Memoria) listo para recibir al cliente\n");
 	int cliente_fd = esperar_cliente(server_fd);
 

@@ -20,7 +20,7 @@ int main(int argc, char* argv[]) {
     puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
     puerto_kernel = config_get_string_value(config, "PUERTO_KERNEL_DISPATCH");
 
-    log_info(logger, puerto_memoria);
+    log_info(logger, puerto_memoria); // MENSAJE EN LOG - log_info(logger, mensaje);
     conexion_memoria = crear_conexion(ip, puerto_memoria, logger);
     printf("SOCKET MEMORIA: %d\n", conexion_memoria);
     if(conexion_memoria != -1){

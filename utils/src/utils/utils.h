@@ -1,9 +1,15 @@
-#ifndef _LOGGER_H_
-#define LOGGER_H_
+#ifndef UTILS_H_
+#define UTILS_H_
 
 #include <stdlib.h>
 #include <stdio.h>
 #include <commons/log.h>
+
+typedef enum
+{
+	MENSAJE,
+	PAQUETE
+}op_code;
 
 extern t_log* logger;
 

@@ -1,6 +1,5 @@
 #include <utils/cliente.h>
 
-
 int crear_conexion(char *ip, char* puerto, t_log* logger){
     
     struct addrinfo hints, *server_info;

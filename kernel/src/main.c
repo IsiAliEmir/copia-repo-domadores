@@ -1,3 +1,4 @@
+#include <utils/cliente.h>
 #include <utils/servidor.h>
 #include <utils/config.h>
 
@@ -6,6 +7,14 @@ int main(){
 	t_config* config = iniciar_config("../kernel.config");
 	char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH");
 	
+	char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
+	char* puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+	int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
+	if(conexion_memoria != -1){
+		log_info(logger, "SOY KERNEL, EL CLIENTE");
+        enviar_mensaje("HOLA MEMORIA, SOY KERNEL", conexion_memoria);
+        close(conexion_memoria);
+    }
 
 	int server_fd = iniciar_servidor(puerto);
 	log_info(logger, "Servidor (Kernel) listo para recibir al cliente\n");

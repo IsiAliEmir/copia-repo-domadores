@@ -14,12 +14,7 @@
 #include<sys/socket.h>
 #include<netdb.h>
 #include<string.h>
-
-typedef enum
-{
-	MENSAJE,
-	PAQUETE
-}op_code;
+#include "utils.h"
 
 typedef struct
 {

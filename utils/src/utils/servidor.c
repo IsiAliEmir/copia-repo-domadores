@@ -2,7 +2,6 @@
 
 t_log* logger;
 
-
 int iniciar_servidor(char* puerto){
     int err;
 

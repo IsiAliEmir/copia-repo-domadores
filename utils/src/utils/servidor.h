@@ -14,14 +14,7 @@
 #include<sys/socket.h>
 #include<netdb.h>
 #include<string.h>
-
-#define PUERTO "4446"
-
-typedef enum
-{
-	MENSAJE,
-	PAQUETE
-}op_code;
+#include "utils.h"
 
 extern t_log* logger;
 
