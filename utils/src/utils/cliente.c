@@ -9,7 +9,7 @@ int crear_conexion(char *ip, char* puerto, t_log* logger)
 
     if(getaddrinfo(ip, puerto, &hints, &server_info) != 0)
 	{
-        log_error(logger, "Error. Fallo la funcion getaddrinfo().\n"); // podria usarse gai_strerror().
+        log_error(logger, "Error. Fallo la funcion getaddrinfo()."); // podria usarse gai_strerror().
         abort();
     }
     int fd_conexion = socket(server_info->ai_family,
@@ -17,12 +17,12 @@ int crear_conexion(char *ip, char* puerto, t_log* logger)
                             server_info->ai_protocol);
     if(fd_conexion == -1)
     {
-        log_error(logger, "Error. No se pudo crear el socket.\n");
+        log_error(logger, "Error. No se pudo crear el socket.");
         abort();
     }
 	if (connect(fd_conexion, server_info->ai_addr, server_info->ai_addrlen) == -1)
 	{
-        log_error(logger, "Error. No se pudo conectar al servidor.\n");
+        log_error(logger, "Error. No se pudo conectar al servidor.");
         close(fd_conexion);
         freeaddrinfo(server_info);
         return -1;
@@ -73,18 +73,5 @@ void enviar_mensaje(char* mensaje, int socket_cliente){
  	free(a_enviar);
  	eliminar_paquete(paquete);
  }
-
-
-// t_config* iniciar_config(char* path){
-//     t_config * nuevo_config = config_create(path);
-//     if(nuevo_config == NULL){
-//         perror("Error al intentar cargar el config.");
-//         exit(EXIT_FAILURE);
-//     }
-
-//     return nuevo_config;
-
-// }
-
 
 

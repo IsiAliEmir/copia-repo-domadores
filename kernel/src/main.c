@@ -37,12 +37,25 @@ int main(){
         close(conexion_memoria);
     }
 
-	/* Socket Escucha para Dispositivos IO */
-
-	int server_fd = iniciar_servidor(puerto_escucha_io, logger_kernel);
-	log_info(logger_kernel, "Servidor (Kernel) listo para recibir al cliente\n");
-	int cliente_fd = esperar_cliente(server_fd, logger_kernel);
+	// -------------------------------------------------------
+	// Conexion y handshake con IO
+	// -------------------------------------------------------
 	
+	int fd_escucha_io = iniciar_servidor(puerto_escucha_io, logger_kernel); // esto hace socket(), bind() y listen().
+	int fd_conexion_io = esperar_cliente(fd_escucha_io, logger_kernel); // esto hace accept().
+
+	int handshake_io;
+	int resultOK_io = 1;
+	int resultError_io = 0;
+
+	log_info(logger_kernel, "Esperando saludo del cliente...");
+	recv(fd_conexion_io, &handshake_io, sizeof(int), MSG_WAITALL);
+	if (handshake_io == 777) 
+    	send(fd_conexion_io, &resultOK_io, sizeof(int), 0);
+	else 
+    	send(fd_conexion_io, &resultError_io, sizeof(int), 0);
+	log_info(logger_kernel, "Fin del handshake.");
+
 	/* Socket Escucha para CPU: Dispatch */
 	
 	/*
@@ -61,6 +74,7 @@ int main(){
 
 	//TODO: A futuro cuando usemos hilos cambiar nombre de la variable cliente_fd, sino seria el mismo socket siempre. Por ahora dejar uno solo descomentado.
 
+	/*
 	t_list* lista;
 	while (1) {
 		int cod_op = recibir_operacion(cliente_fd);
@@ -86,6 +100,7 @@ int main(){
 			break;
 		}
 	}
+	*/
 	
 	return EXIT_SUCCESS;
 }

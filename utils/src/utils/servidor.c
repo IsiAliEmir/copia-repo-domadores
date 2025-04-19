@@ -18,12 +18,10 @@ int iniciar_servidor(char* puerto, t_log* logger){
                         server_info->ai_socktype,
                         server_info->ai_protocol);
 
-	/* Averiguar uso de setsockopt(5)
-    setsockopt(fd_escucha, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int)); */
-
 	err = bind(fd_escucha, server_info->ai_addr, server_info->ai_addrlen);
 
 	err = listen(fd_escucha, SOMAXCONN);
+	log_info(logger, "Servidor escuchando en %s, socket %d.", puerto, fd_escucha);
 
 	/*err = */
 	freeaddrinfo(server_info);
@@ -35,9 +33,14 @@ int iniciar_servidor(char* puerto, t_log* logger){
 
 
 int esperar_cliente(int fd_escucha, t_log* logger){
+	log_info(logger, "Esperando solicitudes de conexion...");
 	int fd_conexion = accept(fd_escucha, NULL, NULL);
-	log_info(logger, "Se conecto un cliente!");
-
+	if(fd_conexion == -1)
+	{
+		log_error(logger, "Error. No se pudo conectar con el cliente.");
+		return -1;
+	}
+	log_info(logger, "Se conecto un cliente por el socket %d!", fd_conexion);
 	return fd_conexion;
 }
 

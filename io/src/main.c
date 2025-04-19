@@ -23,8 +23,32 @@ void finalizar_programa_io(void);
 int main(int argc, char* argv[])
 {
     iniciar_programa_io();
-    int conexion = crear_conexion(ip_kernel, puerto_kernel, logger_io);
-    enviar_mensaje("Hola Kernel, soy un dipositivo IO", conexion);
+    log_info(logger_io, "Inicio de IO.");
+
+
+    // -------------------------------------------------------
+    // Conexion y handshake con Kernel
+    // -------------------------------------------------------
+
+    log_info(logger_io, "Iniciando conexion con Kernel...");
+    int fd_conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger_io); //esto hace socket() y connect().
+
+    // Nota: validar que entre al handshake solo si se pudo conectar...
+	int handshake_io = 777;
+	int result_io;
+
+    log_info(logger_io, "Inicio de handshake.");
+	send(fd_conexion_kernel, &handshake_io, sizeof(int), 0);
+    log_info(logger_io, "Esperando respuesta del servidor...");
+	recv(fd_conexion_kernel, &result_io, sizeof(int), MSG_WAITALL);
+
+	if(result_io == 1)
+		log_info(logger_io, "El handshake fue exitoso.");
+	else
+		log_error(logger_io, "Error en el handshake.");
+    
+    // -------------------------------------------------------
+    log_info(logger_io, "Fin de IO.");
     finalizar_programa_io();
     return 0;
 }
@@ -36,7 +60,6 @@ int main(int argc, char* argv[])
 void iniciar_programa_io()
 {
     crear_logger_io();
-    log_info(logger_io, "Inicio de IO.");
     crear_config_io();
     extraer_parametros_io();
 }
@@ -68,7 +91,7 @@ void extraer_parametros_io()
 
 void finalizar_programa_io()
 {
-    log_info(logger_io, "Fin de IO.");
     log_destroy(logger_io);
     config_destroy(config_io);
+    // liberar la conexion
 }
