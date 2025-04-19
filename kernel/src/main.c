@@ -25,7 +25,7 @@ void extraer_parametros_kernel();
 void finalizar_programa_kernel();
 
 // -------------------------------------------------------
-// Programa principal (io_main.c)
+// Programa principal (.c)
 // -------------------------------------------------------
 
 int main(){
@@ -96,7 +96,7 @@ void iterator(char* value) {
 
 
 // -------------------------------------------------------
-// Cuerpo de funciones auxiliares (io_utils.c)
+// Cuerpo de funciones auxiliares (.c)
 // -------------------------------------------------------
 
 void iniciar_programa_kernel()
@@ -138,8 +138,6 @@ void extraer_parametros_kernel()
     alfa = config_get_string_value(config_kernel, "ALFA");
     tiempo_suspension = config_get_string_value(config_kernel, "TIEMPO_SUSPENSION");
     log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
-
-	//TO DO: FALTA LIMPIARLOS ARRIBA DEL MAIN A LOS CHAR*
 }
 
 void finalizar_programa_kernel()

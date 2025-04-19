@@ -1,23 +1,44 @@
 #include <utils/servidor.h>
-#include <utils/config.h>
+
+// -------------------------------------------------------
+// Variables globales y prototipos de funciones (.h)
+// -------------------------------------------------------
+
+t_log* logger_memoria;
+t_config* config_memoria;
+char* puerto_escucha;
+char* tam_memoria;
+char* tam_pagina;
+char* cantidad_niveles;
+char* retardo_memoria;
+char* path_swapfile;
+char* retard_swap;
+char* log_level;
+char* dump_path;
+
+void iniciar_programa_memoria();
+void crear_logger_memoria();
+void crear_config_memoria();
+void extraer_parametros_memoria();
+void finalizar_programa_memoria();
+
+// -------------------------------------------------------
+// Programa principal (.c)
+// -------------------------------------------------------
 
 int main(){
-	t_config* config = iniciar_config("../memoria.config");
-	char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
-
-	logger = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_DEBUG);
-
-	int server_fd = iniciar_servidor(puerto);
-	log_info(logger, "Servidor (Memoria) listo para recibir al cliente\n");
-	int cliente_fd = esperar_cliente(server_fd);
+	iniciar_programa_memoria();
+	int server_fd = iniciar_servidor(puerto_escucha, logger_memoria);
+	log_info(logger_memoria, "Servidor (Memoria) listo para recibir al cliente\n");
+	int cliente_fd = esperar_cliente(server_fd, logger_memoria);
 
 	t_list* lista;
 	while (1) {
 		int cod_op = recibir_operacion(cliente_fd);
 		switch (cod_op) {
 		case MENSAJE:
-			printf("Entre por aca: Caso de envio de mensaje ");
-			recibir_mensaje(cliente_fd);
+			printf("(Switch. Case: MENSAJE)");
+			recibir_mensaje(cliente_fd, logger_memoria);
 			break;
 		//case PAQUETE:
 		//	printf("Entre por aca: Caso de envio de paquete");
@@ -26,12 +47,13 @@ int main(){
 		//	list_iterate(lista, (void*) iterator);
 		//	break;
 		case -1:
-			printf("Entre por aca: Caso de error en el receive. valor -1 ");
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			//printf("Entre por aca: Caso de error en el receive. valor -1 ");
+			printf("(Switch. Case: -1)");
+			log_error(logger_memoria, "el cliente se desconecto. Terminando servidor");
 			return EXIT_FAILURE;
 		default:
 			printf("Entre por aca: Caso borde, operacion desconocida");
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			log_warning(logger_memoria,"Operacion desconocida. No quieras meter la pata");
 			break;
 		}
 	}
@@ -41,4 +63,55 @@ int main(){
 
 void iterator(char* value) {
 	log_info(logger,"%s", value);
+}
+
+
+// -------------------------------------------------------
+// Cuerpo de funciones auxiliares (.c)
+// -------------------------------------------------------
+
+void iniciar_programa_memoria()
+{
+    crear_logger_memoria();
+    log_info(logger_memoria, "Inicio de Memoria.");
+    crear_config_memoria();
+    extraer_parametros_memoria();
+}
+
+void crear_logger_memoria()
+{
+    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO)) == NULL)
+    {
+        printf("Error. No se pudo crear el logger.\n");
+        abort();
+    }
+}
+
+void crear_config_memoria()
+{
+    if((config_memoria = config_create("../memoria.config")) == NULL)
+    {
+        log_error(logger_memoria, "Error. No se pudo crear el config.\n");
+        abort();
+    }
+}
+
+void extraer_parametros_memoria()
+{
+    puerto_escucha = config_get_string_value(config_memoria, "PUERTO_ESCUCHA");
+    tam_memoria = config_get_string_value(config_memoria, "TAM_MEMORIA");
+    tam_pagina = config_get_string_value(config_memoria, "ENTRADAS_POR_TABLA");
+    cantidad_niveles = config_get_string_value(config_memoria, "CANTIDAD_NIVELES");
+    retardo_memoria = config_get_string_value(config_memoria, "RETARDO_MEMORIA");
+    path_swapfile = config_get_string_value(config_memoria, "PATH_SWAPFILE");
+    retard_swap = config_get_string_value(config_memoria, "RETARDO_SWAP");
+    log_level = config_get_string_value(config_memoria, "LOG_LEVEL");
+    dump_path = config_get_string_value(config_memoria, "DUMP_PATH");
+}
+
+void finalizar_programa_memoria()
+{
+    log_info(logger_memoria, "Fin de MEMORIA.");
+    log_destroy(logger_memoria);
+    config_destroy(config_memoria);
 }
