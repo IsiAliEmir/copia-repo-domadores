@@ -23,7 +23,8 @@ void finalizar_programa_io(void);
 int main(int argc, char* argv[])
 {
     iniciar_programa_io();
-    crear_conexion(ip_kernel, puerto_kernel, logger_io);
+    int conexion = crear_conexion(ip_kernel, puerto_kernel, logger_io);
+    enviar_mensaje("Hola Kernel, soy un dipositivo IO", conexion);
     finalizar_programa_io();
     return 0;
 }

@@ -18,11 +18,11 @@
 
 extern t_log* logger;
 
-int iniciar_servidor(char*);
-int esperar_cliente(int);
+int iniciar_servidor(char*, t_log*);
+int esperar_cliente(int, t_log*);
 int recibir_operacion(int);
 void* recibir_buffer(int*, int);
-void recibir_mensaje(int);
+void recibir_mensaje(int, t_log*);
 t_list* recibir_paquete(int);
 
 #endif /* SERVIDOR_H_ */

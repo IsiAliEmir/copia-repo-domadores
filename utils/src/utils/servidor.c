@@ -2,7 +2,7 @@
 
 t_log* logger;
 
-int iniciar_servidor(char* puerto){
+int iniciar_servidor(char* puerto, t_log* logger){
     int err;
 
 	struct addrinfo hints, *server_info;
@@ -34,7 +34,7 @@ int iniciar_servidor(char* puerto){
 }
 
 
-int esperar_cliente(int fd_escucha){
+int esperar_cliente(int fd_escucha, t_log* logger){
 	int fd_conexion = accept(fd_escucha, NULL, NULL);
 	log_info(logger, "Se conecto un cliente!");
 
@@ -67,7 +67,7 @@ void* recibir_buffer(int* size, int socket_cliente){
 }
 
 
-void recibir_mensaje(int socket_cliente){
+void recibir_mensaje(int socket_cliente, t_log* logger){
 	int size;
 	char* buffer = recibir_buffer(&size, socket_cliente);
 	log_info(logger, "Me llego el mensaje %s", buffer);
