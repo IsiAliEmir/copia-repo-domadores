@@ -6,9 +6,7 @@ t_config* iniciar_config(char* path){
         perror("Error al intentar cargar el config.");
         exit(EXIT_FAILURE);
     }
-
     return nuevo_config;
-
 }
 
 //TODO: REVISAR DONDE VA EXTERN AL LOGGER EN CADA .C O .H

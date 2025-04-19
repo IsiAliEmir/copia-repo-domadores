@@ -1,35 +1,35 @@
 #include <utils/cliente.h>
 #include <utils/servidor.h>
-#include <utils/config.h>
+#include "kernel_config.h"
+
+/* Variables globales */
+kernel_config_t* kernel_config  = NULL;
 
 int main(){
 	logger = log_create("kernel.log", "KERNEL", 1, LOG_LEVEL_DEBUG);
-	t_config* config = iniciar_config("../kernel.config");
-	char* puerto_escucha_dispatch = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH");
+	cargar_configuracion_kernel("../kernel.config");
 	
-	char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
-	char* puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
-	int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
+	int conexion_memoria = crear_conexion(kernel_config->ip_memoria, kernel_config->puerto_memoria, logger);
 	if(conexion_memoria != -1){
 		log_info(logger, "SOY KERNEL, EL CLIENTE");
         enviar_mensaje("HOLA MEMORIA, SOY KERNEL", conexion_memoria);
         close(conexion_memoria);
     }
 
-	/* Socket Escucha para Dispositivos IO */
-	char* puerto_escucha_io = config_get_string_value(config, "PUERTO_ESCUCHA_IO");
-	int server_fd = iniciar_servidor(puerto_escucha_io);
-	log_info(logger, "Servidor (Kernel) listo para recibir al cliente\n");
-	int cliente_fd = esperar_cliente(server_fd);
-	//Si se desea mantener ambos sockets a la vez, cambiar nombre de la variable cliente_fd
-	
+	/* Socket Escucha para Dispositivos IO
 
-	/* Socket Escucha para CPU */
-	/*
-	int server_fd = iniciar_servidor(puerto_dispatch);
+	int server_fd = iniciar_servidor(kernel_config->puerto_escucha_io);
 	log_info(logger, "Servidor (Kernel) listo para recibir al cliente\n");
 	int cliente_fd = esperar_cliente(server_fd);
 	*/
+	
+	/* Socket Escucha para CPU */
+	
+	int server_fd = iniciar_servidor(kernel_config->puerto_escucha_dispatch);
+	log_info(logger, "Servidor (Kernel) listo para recibir al cliente\n");
+	int cliente_fd = esperar_cliente(server_fd);
+	
+	//Si se desea mantener ambos sockets a la vez, cambiar nombre de la variable cliente_fd
 
 	t_list* lista;
 	while (1) {

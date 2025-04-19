@@ -25,7 +25,7 @@ int crear_conexion(char *ip, char* puerto, t_log* logger){
         close(fd_conexion);
         freeaddrinfo(server_info);
         return -1;
-    }	
+    }
 
 
  	freeaddrinfo(server_info);
