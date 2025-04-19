@@ -1,39 +1,73 @@
 #include <utils/cliente.h>
-#include <utils/config.h>
-#include "io_config.h"
 
-io_config_t* io_config = NULL;
+// -------------------------------------------------------
+// Variables globales y prototipos de funciones (io_utils.h)
+// -------------------------------------------------------
 
-int main(int argc, char* argv[]){
-    // char* parametro = argv[1]; //Debe liberarse? Seria mejor hacer un: char *parametro = malloc(strlen(argv[1]) + 1);  y strcpy(parametro, argv[1]);
+t_log* logger_io;
+t_config* config_io;
+char* ip_kernel;
+char* puerto_kernel;
+char* log_level;
 
-    t_log* logger;
+void iniciar_programa_io(void);
+void crear_logger_io(void);
+void crear_config_io(void);
+void extraer_parametros_io(void);
+void finalizar_programa_io(void);
 
-    /* if (argc != 2){
-        printf("Error. Debe ingresar el nombre del dispositivo de IO como parametro de entrada.\n");
-        return EXIT_FAILURE;
-    } */
+// -------------------------------------------------------
+// Programa principal (io_main.c)
+// -------------------------------------------------------
 
-    // printf("Se ha levantado el dispositivo de IO: %s",parametro);
-    //printf("TAMANIO: %d", sizeof(parametro));
-
-    logger = log_create ("io.log", "LOGGER_IO", 1 , LOG_LEVEL_INFO);
-    //TODO: Chequear el level de los loggers pedido en el tp. Buscar en Arquitectura
-    cargar_configuracion_io("../io.config");
-
-    log_info(logger, io_config->puerto_kernel);
-
-    conexion = crear_conexion(io_config->ip_kernel, io_config->puerto_kernel, logger);
-
-    enviar_mensaje("HOLA KERNEL, SOY I/O", conexion);
-
-    close(conexion);
-    log_destroy(logger);
-	config_destroy(io_config);
-
-    printf("Fin del programa (cliente: IO)\n");
-
+int main(int argc, char* argv[])
+{
+    iniciar_programa_io();
+    crear_conexion(ip_kernel, puerto_kernel, logger_io);
+    finalizar_programa_io();
     return 0;
 }
 
-//TODO: Resto del handshake, unsleep?
+// -------------------------------------------------------
+// Cuerpo de funciones auxiliares (io_utils.c)
+// -------------------------------------------------------
+
+void iniciar_programa_io()
+{
+    crear_logger_io();
+    log_info(logger_io, "Inicio de IO.");
+    crear_config_io();
+    extraer_parametros_io();
+}
+
+void crear_logger_io()
+{
+    if((logger_io = log_create("io.log", "IO", true, LOG_LEVEL_INFO)) == NULL)
+    {
+        printf("Error. No se pudo crear el logger.\n"); // es el unico printf. Luego siempre usamos logs.
+        abort();
+    }
+}
+
+void crear_config_io()
+{
+    if((config_io = config_create("../io.config")) == NULL) // ejecutar desde /bin y en Bash.
+    {
+        log_error(logger_io, "Error. No se pudo crear el config.\n");
+        abort();
+    }
+}
+
+void extraer_parametros_io()
+{
+    ip_kernel = config_get_string_value(config_io, "IP_KERNEL");
+    puerto_kernel = config_get_string_value(config_io, "PUERTO_KERNEL");
+    log_level = config_get_string_value(config_io, "LOG_LEVEL");
+}
+
+void finalizar_programa_io()
+{
+    log_info(logger_io, "Fin de IO.");
+    log_destroy(logger_io);
+    config_destroy(config_io);
+}
