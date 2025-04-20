@@ -47,7 +47,7 @@ int main(){
 	// Conexion y handshake con IO (como server)
 	// -------------------------------------------------------
 	
-	/*
+	
 	int fd_escucha_io = iniciar_servidor(puerto_escucha_io, logger_kernel); // esto hace socket(), bind() y listen().
 	int fd_conexion_io = esperar_cliente(fd_escucha_io, logger_kernel); // esto hace accept().
 
@@ -62,7 +62,7 @@ int main(){
 	else 
     	send(fd_conexion_io, &resultError_io, sizeof(int), 0);
 	log_info(logger_kernel, "Fin del handshake.");
-	*/
+	
 
 	// -------------------------------------------------------
 	// Conexion y handshake con CPU (Dispatch) (como server)
