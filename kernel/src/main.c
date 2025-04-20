@@ -22,6 +22,7 @@ void iniciar_programa_kernel();
 void crear_logger_kernel();
 void crear_config_kernel();
 void extraer_parametros_kernel();
+void saludar_a_servidor(int, t_log*);
 void finalizar_programa_kernel();
 
 // -------------------------------------------------------
@@ -30,17 +31,23 @@ void finalizar_programa_kernel();
 
 int main(){
 	iniciar_programa_kernel();
-	int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
-	if(conexion_memoria != -1){
-		log_info(logger_kernel, "SOY KERNEL, EL CLIENTE");
-        enviar_mensaje("HOLA MEMORIA, SOY KERNEL", conexion_memoria);
-        close(conexion_memoria);
-    }
 
 	// -------------------------------------------------------
-	// Conexion y handshake con IO
+	// Conexion y handshake con memoria (como cliente)
+	// -------------------------------------------------------
+
+	log_info(logger_kernel, "Inicio de conexion con Memoria.");
+    int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel); // esto hace socket() y connect().
+    saludar_a_servidor(fd_conexion_memoria, logger_kernel); // esto hace el send() y recv() del handshake.
+
+	/*--------------------------El KERNEL SE UTILIZA COMO SERVER PARA 3 COMPONENTES. DESCOMENTAR UNO Y COMENTAR AQUELLOS QUE NO USEN.--------------------------*/
+	/*-------------Posteriormente se usaran hilos para manejar el socket escucha por un lado y los sockets de conexion por otro---------------------------------------------*/
+
+	// -------------------------------------------------------
+	// Conexion y handshake con IO (como server)
 	// -------------------------------------------------------
 	
+	/*
 	int fd_escucha_io = iniciar_servidor(puerto_escucha_io, logger_kernel); // esto hace socket(), bind() y listen().
 	int fd_conexion_io = esperar_cliente(fd_escucha_io, logger_kernel); // esto hace accept().
 
@@ -55,60 +62,54 @@ int main(){
 	else 
     	send(fd_conexion_io, &resultError_io, sizeof(int), 0);
 	log_info(logger_kernel, "Fin del handshake.");
-
-	/* Socket Escucha para CPU: Dispatch */
-	
-	/*
-	int server_fd = iniciar_servidor(puerto_escucha_dispatch, logger_kernel);
-	log_info(logger_kernel, "Servidor (Kernel) listo para recibir al cliente\n");
-	int cliente_fd = esperar_cliente(server_fd, logger_kernel);
 	*/
 
-	/* Socket Escucha para CPU: Interrupts */
+	// -------------------------------------------------------
+	// Conexion y handshake con CPU (Dispatch) (como server)
+	// -------------------------------------------------------
 
 	/*
-	int server_fd = iniciar_servidor(puerto_escucha_interrupt, logger_kernel);
-	log_info(logger_kernel, "Servidor (Kernel) listo para recibir al cliente\n");
-	int cliente_fd = esperar_cliente(server_fd, logger_kernel);
+	int fd_escucha_cpu_dispatch = iniciar_servidor(puerto_escucha_dispatch, logger_kernel); // esto hace socket(), bind() y listen().
+	int fd_conexion_cpu_dispatch = esperar_cliente(fd_escucha_cpu_dispatch, logger_kernel); // esto hace accept().
+
+	int handshake_io;
+	int resultOK_io = 1;
+	int resultError_io = 0;
+
+	log_info(logger_kernel, "Esperando saludo del cliente...");
+
+	recv(fd_conexion_cpu_dispatch, &handshake_io, sizeof(int), MSG_WAITALL);
+	if (handshake_io == 777) 
+    	send(fd_conexion_cpu_dispatch, &resultOK_io, sizeof(int), 0);
+	else 
+    	send(fd_conexion_cpu_dispatch, &resultError_io, sizeof(int), 0);
+	log_info(logger_kernel, "Fin del handshake.");
 	*/
 
-	//TODO: A futuro cuando usemos hilos cambiar nombre de la variable cliente_fd, sino seria el mismo socket siempre. Por ahora dejar uno solo descomentado.
+	// -------------------------------------------------------
+	// Conexion y handshake con CPU (Interrupts) (como server)
+	// -------------------------------------------------------
 
 	/*
-	t_list* lista;
-	while (1) {
-		int cod_op = recibir_operacion(cliente_fd);
-		switch (cod_op) {
-		case MENSAJE:
-			printf("(Switch. Case: MENSAJE)");
-			recibir_mensaje(cliente_fd, logger_kernel);
-			break;
-		//case PAQUETE:
-		//	printf("Entre por aca: Caso de envio de paquete");
-		//	lista = recibir_paquete(cliente_fd);
-		//	log_info(logger, "Me llegaron los siguientes valores:\n");
-		//	list_iterate(lista, (void*) iterator);
-		//	break;
-		case -1:
-			//printf("Entre por aca: Caso de error en el receive. valor -1 ");
-			printf("(Switch. Case: -1)");
-			log_error(logger_kernel, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-		default:
-			printf("Entre por aca: Caso borde, operacion desconocida");
-			log_warning(logger_kernel,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
-	}
+	int fd_escucha_cpu_interrupt = iniciar_servidor(puerto_escucha_interrupt, logger_kernel); // esto hace socket(), bind() y listen().
+	int fd_conexion_cpu_interrupt = esperar_cliente(fd_escucha_cpu_interrupt, logger_kernel); // esto hace accept().
+
+	int handshake_io;
+	int resultOK_io = 1;
+	int resultError_io = 0;
+
+	log_info(logger_kernel, "Esperando saludo del cliente...");
+
+	recv(fd_conexion_cpu_interrupt, &handshake_io, sizeof(int), MSG_WAITALL);
+	if (handshake_io == 777) 
+    	send(fd_conexion_cpu_interrupt, &resultOK_io, sizeof(int), 0);
+	else 
+    	send(fd_conexion_cpu_interrupt, &resultError_io, sizeof(int), 0);
+	log_info(logger_kernel, "Fin del handshake.");
 	*/
-	
+
 	return EXIT_SUCCESS;
 }
-
-void iterator(char* value) {
-	log_info(logger_kernel,"%s", value);
-}
-
 
 // -------------------------------------------------------
 // Cuerpo de funciones auxiliares (.c)
@@ -131,7 +132,6 @@ void crear_logger_kernel()
     }
 }
 
-
 void crear_config_kernel()
 {
     if((config_kernel = config_create("../kernel.config")) == NULL)
@@ -153,6 +153,27 @@ void extraer_parametros_kernel()
     alfa = config_get_string_value(config_kernel, "ALFA");
     tiempo_suspension = config_get_string_value(config_kernel, "TIEMPO_SUSPENSION");
     log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
+}
+
+void saludar_a_servidor(int fd_conexion, t_log* logger) // se puede dejar generica en /utils/cliente.c
+{
+    if (fd_conexion == -1)
+    {
+        log_error(logger, "Error. No se pudo realizar el handshake.");
+        return;
+    }
+    int handshake = 777;
+	int result;
+
+    log_info(logger, "Inicio de handshake.");
+	send(fd_conexion, &handshake, sizeof(int), 0);
+    log_info(logger, "Esperando respuesta del servidor...");
+	recv(fd_conexion, &result, sizeof(int), MSG_WAITALL);
+    
+	if(result == 1)
+		log_info(logger, "El handshake fue exitoso.");
+	else
+		log_error(logger, "Error en el handshake.");
 }
 
 void finalizar_programa_kernel()

@@ -28,10 +28,35 @@ void finalizar_programa_memoria();
 
 int main(){
 	iniciar_programa_memoria();
-	int server_fd = iniciar_servidor(puerto_escucha, logger_memoria);
-	log_info(logger_memoria, "Servidor (Memoria) listo para recibir al cliente\n");
-	int cliente_fd = esperar_cliente(server_fd, logger_memoria);
 
+	// -------------------------------------------------------
+	// Conexion y handshake con Kernel (como server)
+	// -------------------------------------------------------
+	
+	int fd_escucha_kernel = iniciar_servidor(puerto_escucha, logger_memoria); // esto hace socket(), bind() y listen().
+	int fd_conexion_kernel = esperar_cliente(fd_escucha_kernel, logger_memoria); // esto hace accept().
+
+	int handshake_kernel;
+	int resultOK_kernel = 1;
+	int resultError_kernel = 0;
+
+	log_info(logger_memoria, "Esperando saludo del cliente...");
+	recv(fd_conexion_kernel, &handshake_kernel, sizeof(int), MSG_WAITALL);
+	if (handshake_kernel == 777) 
+    	send(fd_conexion_kernel, &resultOK_kernel, sizeof(int), 0);
+	else 
+    	send(fd_conexion_kernel, &resultError_kernel, sizeof(int), 0);
+	log_info(logger_memoria, "Fin del handshake.");
+
+	// -------------------------------------------------------
+	// Conexion y handshake con CPU (como server)
+	// -------------------------------------------------------
+
+
+
+
+
+	/*
 	t_list* lista;
 	while (1) {
 		int cod_op = recibir_operacion(cliente_fd);
@@ -57,6 +82,7 @@ int main(){
 			break;
 		}
 	}
+	*/
 	
 	return EXIT_SUCCESS;
 }
@@ -64,7 +90,6 @@ int main(){
 void iterator(char* value) {
 	log_info(logger,"%s", value);
 }
-
 
 // -------------------------------------------------------
 // Cuerpo de funciones auxiliares (.c)
