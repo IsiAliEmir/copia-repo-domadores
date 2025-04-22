@@ -13,7 +13,7 @@ char* log_level;
 void crear_logger_io(void);
 void crear_config_io(void);
 void extraer_parametros_io(void);
-void saludar_a_servidor(int, t_log*);
+void enviar_saludo(int, t_log*);
 
 // -------------------------------------------------------
 // Programa principal (io_main.c)
@@ -25,11 +25,14 @@ int main(int argc, char* argv[])
     crear_config_io();
     extraer_parametros_io();
     log_info(logger_io, "Inicio de IO.");
-
     log_info(logger_io, "Inicio de conexion con Kernel.");
-    int fd_conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger_io); // esto hace socket() y connect().
-    saludar_a_servidor(fd_conexion_kernel, logger_io); // esto hace el send() y recv() del handshake.
-
+    int fd_conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger_io); // llama a getaddrinfo(), socket() y connect().
+    if(fd_conexion_kernel != -1)
+    {
+        log_info(logger_io, "Conexion exitosa.");
+        log_info(logger_io, "Inicio de handshake.");
+        enviar_saludo(fd_conexion_kernel, logger_io); // llama a send() y recv().
+    }
     log_info(logger_io, "Fin de IO.");
     log_destroy(logger_io);
     config_destroy(config_io);
@@ -43,7 +46,7 @@ int main(int argc, char* argv[])
 
 void crear_logger_io() // se puede generalizar.
 {
-    if((logger_io = log_create("io.log", "IO", true, LOG_LEVEL_INFO)) == NULL)
+    if((logger_io = log_create("io.log", "IO", true, LOG_LEVEL_TRACE)) == NULL)
     {
         printf("Error. No se pudo crear el logger.\n"); // es el unico printf. Luego siempre usamos logs.
         abort();
@@ -66,23 +69,23 @@ void extraer_parametros_io()
     log_level = config_get_string_value(config_io, "LOG_LEVEL");
 }
 
-void saludar_a_servidor(int fd_conexion, t_log* logger) // se puede dejar generica en /utils/cliente.c
+void enviar_saludo(int fd_conexion, t_log* logger) // se puede dejar en /utils/cliente.c y /utils/cliente.h
 {
-    if (fd_conexion == -1)
-    {
-        log_error(logger, "Error. No se pudo realizar el handshake.");
-        return;
-    }
     int handshake = 777;
 	int result;
-
-    log_info(logger, "Inicio de handshake.");
-	send(fd_conexion, &handshake, sizeof(int), 0);
+	if(send(fd_conexion, &handshake, sizeof(int), 0) == -1)
+    {
+        log_error(logger, "Error. No se pudo enviar el saludo (%s).", strerror(errno));
+        return;
+    }
     log_info(logger, "Esperando respuesta del servidor...");
-	recv(fd_conexion, &result, sizeof(int), MSG_WAITALL);
-    
+	if(recv(fd_conexion, &result, sizeof(int), MSG_WAITALL) == -1)
+    {
+        log_error(logger, "Error. No se pudo recibir la respuesta (%s).", strerror(errno));
+        return;
+    }
 	if(result == 1)
-		log_info(logger, "El handshake fue exitoso.");
+		log_info(logger, "Handshake exitoso.");
 	else
-		log_error(logger, "Error en el handshake.");
+		log_error(logger, "Error en el handshake (lo recibido y lo enviado no coinciden).");
 }

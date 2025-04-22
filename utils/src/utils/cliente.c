@@ -9,22 +9,23 @@ int crear_conexion(char *ip, char* puerto, t_log* logger)
 
     if(getaddrinfo(ip, puerto, &hints, &server_info) != 0)
 	{
-        log_error(logger, "Error. Fallo la funcion getaddrinfo()."); // podria usarse gai_strerror().
-        abort();
+		log_error(logger, "Error. Fallo la funcion getaddrinfo (%s).", strerror(errno));
+        return -1;
     }
     int fd_conexion = socket(server_info->ai_family,
                             server_info->ai_socktype,
                             server_info->ai_protocol);
     if(fd_conexion == -1)
     {
-        log_error(logger, "Error. No se pudo crear el socket.");
-        abort();
+        log_error(logger, "Error. No se pudo crear el socket (%s).", strerror(errno));
+		freeaddrinfo(server_info);
+        return -1;
     }
 	if (connect(fd_conexion, server_info->ai_addr, server_info->ai_addrlen) == -1)
 	{
-        log_error(logger, "Error. No se pudo conectar al servidor.");
-        close(fd_conexion);
+        log_error(logger, "Error. No se pudo conectar al servidor (%s).", strerror(errno));
         freeaddrinfo(server_info);
+		close(fd_conexion);
         return -1;
     }
  	freeaddrinfo(server_info);
