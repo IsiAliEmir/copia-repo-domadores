@@ -25,18 +25,19 @@ int main(int argc, char* argv[])
     crear_config_io();
     extraer_parametros_io();
     log_info(logger_io, "Inicio de IO.");
-    log_info(logger_io, "Inicio de conexion con Kernel.");
+
+    log_trace(logger_io, "Inicio de conexion con Kernel.");
     int fd_conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger_io); // llama a getaddrinfo(), socket() y connect().
     if(fd_conexion_kernel != -1)
     {
-        log_info(logger_io, "Conexion exitosa.");
         log_info(logger_io, "Inicio de handshake.");
         enviar_saludo(fd_conexion_kernel, logger_io); // llama a send() y recv().
+        close(fd_conexion_kernel);
     }
+
     log_info(logger_io, "Fin de IO.");
     log_destroy(logger_io);
     config_destroy(config_io);
-    close(fd_conexion_kernel);
     return 0;
 }
 
@@ -48,7 +49,7 @@ void crear_logger_io() // se puede generalizar.
 {
     if((logger_io = log_create("io.log", "IO", true, LOG_LEVEL_TRACE)) == NULL)
     {
-        printf("Error. No se pudo crear el logger.\n"); // es el unico printf. Luego siempre usamos logs.
+        printf("Error. No se pudo crear el logger."); // es el unico printf. Luego siempre usamos logs.
         abort();
     }
 }
@@ -57,7 +58,7 @@ void crear_config_io() // se puede generalizar.
 {
     if((config_io = config_create("../io.config")) == NULL) // ejecutar desde /bin y en Bash.
     {
-        log_error(logger_io, "Error. No se pudo crear el config.\n");
+        log_error(logger_io, "Error. No se pudo crear el config.");
         abort();
     }
 }

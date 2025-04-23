@@ -1,7 +1,7 @@
 #include <utils/servidor.h>
 
 // -------------------------------------------------------
-// Variables globales y prototipos de funciones (.h)
+// Variables globales y prototipos de funciones (memoria_utils.h)
 // -------------------------------------------------------
 
 t_log* logger_memoria;
@@ -16,98 +16,76 @@ char* retard_swap;
 char* log_level;
 char* dump_path;
 
-void iniciar_programa_memoria();
-void crear_logger_memoria();
-void crear_config_memoria();
-void extraer_parametros_memoria();
-void finalizar_programa_memoria();
+void crear_logger_memoria(void);
+void crear_config_memoria(void);
+void extraer_parametros_memoria(void);
+void esperar_saludo(int, t_log*); 
 
 // -------------------------------------------------------
-// Programa principal (.c)
+// Programa principal (memoria_main.c)
 // -------------------------------------------------------
 
-int main(){
-	iniciar_programa_memoria();
+int main()
+{
+	crear_logger_memoria();
+    crear_config_memoria();
+    extraer_parametros_memoria();
+	log_info(logger_memoria, "Inicio de Memoria.");
+
+	int fd_escucha = iniciar_servidor(puerto_escucha, logger_memoria); // abro socket de escucha.
 
 	// -------------------------------------------------------
 	// Conexion y handshake con Kernel (como server)
 	// -------------------------------------------------------
 	
-	int fd_escucha_kernel = iniciar_servidor(puerto_escucha, logger_memoria); // esto hace socket(), bind() y listen().
-	int fd_conexion_kernel = esperar_cliente(fd_escucha_kernel, logger_memoria); // esto hace accept().
-
-	int handshake_kernel;
-	int resultOK_kernel = 1;
-	int resultError_kernel = 0;
-
-	log_info(logger_memoria, "Esperando saludo del cliente...");
-	recv(fd_conexion_kernel, &handshake_kernel, sizeof(int), MSG_WAITALL);
-	if (handshake_kernel == 777) 
-    	send(fd_conexion_kernel, &resultOK_kernel, sizeof(int), 0);
-	else 
-    	send(fd_conexion_kernel, &resultError_kernel, sizeof(int), 0);
-	log_info(logger_memoria, "Fin del handshake.");
+	log_trace(logger_memoria, "Inicio de conexion con Kernel.");
+	int fd_conexion_kernel = -1;
+	if(fd_escucha != -1)
+	{
+		log_info(logger_memoria, "Esperando solicitudes de conexion...");
+		fd_conexion_kernel = esperar_cliente(fd_escucha, logger_memoria);
+	}
+	if(fd_conexion_kernel != -1)
+    {
+        log_info(logger_memoria, "Inicio de handshake.");
+        esperar_saludo(fd_conexion_kernel, logger_memoria);
+		close(fd_conexion_kernel);
+    }
 
 	// -------------------------------------------------------
 	// Conexion y handshake con CPU (como server)
 	// -------------------------------------------------------
 
-
-
-
-
-	/*
-	t_list* lista;
-	while (1) {
-		int cod_op = recibir_operacion(cliente_fd);
-		switch (cod_op) {
-		case MENSAJE:
-			printf("(Switch. Case: MENSAJE)");
-			recibir_mensaje(cliente_fd, logger_memoria);
-			break;
-		//case PAQUETE:
-		//	printf("Entre por aca: Caso de envio de paquete");
-		//	lista = recibir_paquete(cliente_fd);
-		//	log_info(logger, "Me llegaron los siguientes valores:\n");
-		//	list_iterate(lista, (void*) iterator);
-		//	break;
-		case -1:
-			//printf("Entre por aca: Caso de error en el receive. valor -1 ");
-			printf("(Switch. Case: -1)");
-			log_error(logger_memoria, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-		default:
-			printf("Entre por aca: Caso borde, operacion desconocida");
-			log_warning(logger_memoria,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
+	log_trace(logger_memoria, "Inicio de conexion con CPU.");
+	int fd_conexion_cpu = -1;
+	if(fd_escucha != -1)
+	{
+		log_info(logger_memoria, "Esperando solicitudes de conexion...");
+		fd_conexion_cpu = esperar_cliente(fd_escucha, logger_memoria);
 	}
-	*/
-	
+	if(fd_conexion_cpu != -1)
+    {
+        log_info(logger_memoria, "Inicio de handshake.");
+        esperar_saludo(fd_conexion_cpu, logger_memoria);
+		close(fd_conexion_cpu);
+    }
+	close(fd_escucha); // cierro socket de escucha.
+
+	log_info(logger_memoria, "Fin de Memoria.");
+    log_destroy(logger_memoria);
+    config_destroy(config_memoria);
 	return EXIT_SUCCESS;
 }
 
-void iterator(char* value) {
-	log_info(logger,"%s", value);
-}
-
 // -------------------------------------------------------
-// Cuerpo de funciones auxiliares (.c)
+// Cuerpo de funciones auxiliares (memoria_utils.c)
 // -------------------------------------------------------
-
-void iniciar_programa_memoria()
-{
-    crear_logger_memoria();
-    log_info(logger_memoria, "Inicio de Memoria.");
-    crear_config_memoria();
-    extraer_parametros_memoria();
-}
 
 void crear_logger_memoria()
 {
-    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO)) == NULL)
+    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_TRACE)) == NULL)
     {
-        printf("Error. No se pudo crear el logger.\n");
+        printf("Error. No se pudo crear el logger.");
         abort();
     }
 }
@@ -116,7 +94,7 @@ void crear_config_memoria()
 {
     if((config_memoria = config_create("../memoria.config")) == NULL)
     {
-        log_error(logger_memoria, "Error. No se pudo crear el config.\n");
+        log_error(logger_memoria, "Error. No se pudo crear el config.");
         abort();
     }
 }
@@ -134,9 +112,22 @@ void extraer_parametros_memoria()
     dump_path = config_get_string_value(config_memoria, "DUMP_PATH");
 }
 
-void finalizar_programa_memoria()
+void esperar_saludo(int fd_conexion, t_log* logger) // se puede dejar en /utils/servidor.c y /utils/servidor.h
 {
-    log_info(logger_memoria, "Fin de MEMORIA.");
-    log_destroy(logger_memoria);
-    config_destroy(config_memoria);
+	int handshake;
+	int resultado; // OK es 1, error es 0.
+
+	log_info(logger, "Esperando saludo del cliente...");
+	if(recv(fd_conexion, &handshake, sizeof(int), MSG_WAITALL) == -1)
+    {
+        log_error(logger, "Error. No se pudo recibir el saludo (%s).", strerror(errno));
+        return;
+    }
+	resultado = (handshake == 777) ? 1 : 0;
+
+	if (send(fd_conexion, &resultado, sizeof(int), 0) == -1) {
+        log_error(logger, "Error. No se pudo enviar la respuesta (%s).", strerror(errno));
+        return;
+    }
+	log_info(logger, "Fin del handshake.");
 }

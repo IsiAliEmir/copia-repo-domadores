@@ -13,7 +13,7 @@ int crear_conexion(char *ip, char* puerto, t_log* logger)
         return -1;
     }
     int fd_conexion = socket(server_info->ai_family,
-                            server_info->ai_socktype,
+                        	server_info->ai_socktype,
                             server_info->ai_protocol);
     if(fd_conexion == -1)
     {
@@ -21,13 +21,14 @@ int crear_conexion(char *ip, char* puerto, t_log* logger)
 		freeaddrinfo(server_info);
         return -1;
     }
-	if (connect(fd_conexion, server_info->ai_addr, server_info->ai_addrlen) == -1)
+	if(connect(fd_conexion, server_info->ai_addr, server_info->ai_addrlen) == -1)
 	{
         log_error(logger, "Error. No se pudo conectar al servidor (%s).", strerror(errno));
         freeaddrinfo(server_info);
 		close(fd_conexion);
         return -1;
     }
+	log_info(logger, "Conexion exitosa.");
  	freeaddrinfo(server_info);
  	return fd_conexion;
 }
@@ -48,13 +49,11 @@ void* serializar_paquete(t_paquete* paquete, int bytes){
 	return magic;
 }
 
-
 void eliminar_paquete(t_paquete* paquete){
 	free(paquete->buffer->stream);
 	free(paquete->buffer);
 	free(paquete);
 }
-
 
 void enviar_mensaje(char* mensaje, int socket_cliente){
  	t_paquete* paquete = malloc(sizeof(t_paquete));
