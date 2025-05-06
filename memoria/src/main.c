@@ -21,61 +21,42 @@ void crear_config_memoria(void);
 void extraer_parametros_memoria(void);
 void esperar_saludo(int, t_log*); 
 
-// -------------------------------------------------------
-// Programa principal (memoria_main.c)
-// -------------------------------------------------------
+/*------------------------Mauri------------------------*/
+
+int server_socket = -1; // Socket del servidor
+bool aceptar_clientes = true;
+
+pthread_t thr_server; // Hilo principal del servidor. Ncesario ya que en el main de memoria se hacen otras cosas ademas de solo escuchar.
+pthread_t thr_server_conn; // Hilo para manejar conexiones individuales de clientes
+t_client_connection *connection_info = NULL;
+
+int hs_server_to_module_get_type(int, hs_code, t_log*);
+//bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*);
+void comenzar_servidor_escucha();
+void procesar_cliente();
+
+/*------------------------Mauri------------------------*/
 
 int main()
 {
 	crear_logger_memoria();
+
     crear_config_memoria();
     extraer_parametros_memoria();
+
 	log_info(logger_memoria, "Inicio de Memoria.");
 
-	int fd_escucha = iniciar_servidor(puerto_escucha, logger_memoria); // abro socket de escucha.
+    pthread_create(&thr_server, 0, comenzar_servidor_escucha, NULL);
 
-	// -------------------------------------------------------
-	// Conexion y handshake con Kernel (como server)
-	// -------------------------------------------------------
-	
-	log_trace(logger_memoria, "Inicio de conexion con Kernel.");
-	int fd_conexion_kernel = -1;
-	if(fd_escucha != -1)
-	{
-		log_info(logger_memoria, "Esperando solicitudes de conexion...");
-		fd_conexion_kernel = esperar_cliente(fd_escucha, logger_memoria);
-	}
-	if(fd_conexion_kernel != -1)
-    {
-        log_info(logger_memoria, "Inicio de handshake.");
-        esperar_saludo(fd_conexion_kernel, logger_memoria);
-		close(fd_conexion_kernel);
-    }
-
-	// -------------------------------------------------------
-	// Conexion y handshake con CPU (como server)
-	// -------------------------------------------------------
-
-	log_trace(logger_memoria, "Inicio de conexion con CPU.");
-	int fd_conexion_cpu = -1;
-	if(fd_escucha != -1)
-	{
-		log_info(logger_memoria, "Esperando solicitudes de conexion...");
-		fd_conexion_cpu = esperar_cliente(fd_escucha, logger_memoria);
-	}
-	if(fd_conexion_cpu != -1)
-    {
-        log_info(logger_memoria, "Inicio de handshake.");
-        esperar_saludo(fd_conexion_cpu, logger_memoria);
-		close(fd_conexion_cpu);
-    }
+    /*
 	close(fd_escucha); // cierro socket de escucha.
 
 	log_info(logger_memoria, "Fin de Memoria.");
     log_destroy(logger_memoria);
-    config_destroy(config_memoria);
+    config_destroy(config_memoria);*/
 	return EXIT_SUCCESS;
 }
+
 
 // -------------------------------------------------------
 // Cuerpo de funciones auxiliares (memoria_utils.c)
@@ -131,3 +112,105 @@ void esperar_saludo(int fd_conexion, t_log* logger) // se puede dejar en /utils/
     }
 	log_info(logger, "Fin del handshake.");
 }
+
+
+/*------------------------Mauri------------------------*/
+
+//Handshake de Servidor a Cliente. Permite saber a traves del hs_code quien es el Cliente, si una CPU o Kernel
+int hs_server_to_module_get_type(int socket_client, hs_code hs_module_origin, t_log *logger){
+    int HS_Recv_A = -1;
+    int HS_Recv_B = -1;
+    int HS_Origin = hs_module_origin;
+
+    // Recibo conexion
+    recv(socket_client, &HS_Recv_A, sizeof(int), MSG_WAITALL);
+
+    // Mando quien soy
+    send(socket_client, &HS_Origin, sizeof(int), 0);
+
+    // Espero confirmacion
+    recv(socket_client, &HS_Recv_B, sizeof(int), MSG_WAITALL);
+
+    // Chequeo si es el modulo se desconecta
+    if (HS_Recv_B == HSOK){
+        log_info(logger, "Handshake valido - Conexion aceptada");
+        return HS_Recv_A;
+    }
+    else{
+        log_warning(logger, "Handshake invalido - Conexion rechazada");
+        return -1;
+    }
+}
+
+
+void comenzar_servidor_escucha(){ //Usar asterisco? void*
+    server_socket = iniciar_servidor(puerto_escucha, logger_memoria); 
+    if (server_socket == -1){
+        aceptar_clientes = false;
+        //flag_fin_programa = true;
+        pthread_exit(0); //funcionamiento ?
+    }
+
+    while (aceptar_clientes){
+        connection_info = malloc(sizeof(t_client_connection));
+        connection_info->socket = esperar_cliente(server_socket, logger_memoria);
+
+        if (connection_info->socket != -1){
+            //Handshake. Soy Servidor y me dice quien es el cliente, si Kernel o una CPU
+            connection_info->HS_module = hs_server_to_module_get_type(connection_info->socket, HSMEMORIA, logger_memoria);
+
+            //Crea el hilo para procesar esa conexion
+            pthread_create(&thr_server_conn, 0, procesar_cliente, connection_info); // ,(void *)connection_info);
+            //Permite tener multiples conex para el mismo servidor, proceso a los clientes en paralelo, cada uno tiene su hilo
+        }
+        else{
+            free(connection_info);
+        }
+    } //Me queda duda en que momento aceptar_clientes se vuelve false y se cierra el servidor. Porque es un while(true), espera activa esta bien? CPU al maximo = desaprobacion? Nunca se libera el socket?
+    
+    pthread_exit(0); //funcionamiento ?
+}
+
+
+void procesar_cliente(){
+//SWITCH QUE DETERMINA QUE HACER SI ES UNA PETICION DE CPU O SI ES UNA PETICION DE KERNEL
+}
+
+
+
+//Funcion hay espacio en memoria? (La utiliza Kernel para poder inicializar procesos en la cola NEW.)
+
+//Checkpoint 2. Devolver lista de instrucciones
+
+
+//Handshake de Cliente a Servidor
+/*
+    bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_code hs_module_expected, t_log *logger){
+        int HS_Recv_A = -1;
+        int HS_Send_A = -1;
+        int HS_Origin = hs_module_origin;
+        int HS_Expected = hs_module_expected;
+
+        // Mando quien soy
+        send(socket_server, &HS_Origin, sizeof(int), 0);
+
+        // Recibo quien es el otro
+        recv(socket_server, &HS_Recv_A, sizeof(int), MSG_WAITALL);
+
+        // Chequeo si es el modulo que espero
+        if (HS_Recv_A == HS_Expected){
+            log_info(logger, "Handshake valido - Conexion aceptada");
+            HS_Send_A = HSOK;
+        }
+        else{
+            log_warning(logger, "Handshake invalido - Conexion rechazada");
+            HS_Send_A = HSFAIL;
+        }
+
+        send(socket_server, &HS_Send_A, sizeof(int), 0);
+
+        return (HS_Send_A == HSOK);
+}
+*/
+
+/*------------------------Mauri------------------------*/
