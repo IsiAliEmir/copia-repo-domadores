@@ -1,4 +1,5 @@
 #include <utils/servidor.h>
+#include "check.h"
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (memoria_utils.h)
@@ -47,6 +48,9 @@ int main()
 	log_info(logger_memoria, "Inicio de Memoria.");
 
     pthread_create(&thr_server, 0, comenzar_servidor_escucha, NULL);
+
+    //pthread_join(thr_server_conn, NULL); Hago detach en el hilo individual del cpu/kernel?
+    pthread_join(thr_server, NULL);
 
     /*
 	close(fd_escucha); // cierro socket de escucha.

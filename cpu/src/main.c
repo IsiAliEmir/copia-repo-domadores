@@ -1,4 +1,5 @@
 #include <utils/cliente.h>
+#include "locura.h"
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (cpu_utils.h)
@@ -24,6 +25,8 @@ void crear_config_cpu(void);
 void extraer_parametros_cpu(void);
 void enviar_saludo(int, t_log*);
 
+bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*); //mejor void no?
+
 // -------------------------------------------------------
 // Programa principal (cpu_main.c)
 // -------------------------------------------------------
@@ -35,6 +38,21 @@ int main(int argc, char* argv[])
     extraer_parametros_cpu();
     log_info(logger_cpu, "Inicio de CPU.");
 
+    log_trace(logger_cpu, "Inicio de conexion con Memoria.");
+    int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_cpu);
+
+    if(fd_conexion_memoria != -1){
+        //log_info(logger_cpu, "Inicio de handshake.");
+        //enviar_saludo(fd_conexion_memoria, logger_cpu);
+        hs_client_to_module_valid(fd_conexion_memoria, HSCPU, HSMEMORIA, logger_cpu);
+        close(fd_conexion_memoria);
+    }
+    else{
+        log_error(logger_cpu, "Error al conectar con la memoria"); //se hace close del socket -1?
+        //return;
+    }
+
+    /*
     // -------------------------------------------------------
     // Conexion y handshake con Memoria
     // -------------------------------------------------------
@@ -47,7 +65,7 @@ int main(int argc, char* argv[])
         enviar_saludo(fd_conexion_memoria, logger_cpu);
         close(fd_conexion_memoria);
     }
-
+    
     // -------------------------------------------------------
     // Conexion y handshake con Kernel (Dispatch)
     // -------------------------------------------------------
@@ -73,7 +91,8 @@ int main(int argc, char* argv[])
         enviar_saludo(fd_conexion_kernel_interrupt, logger_cpu);
         close(fd_conexion_kernel_interrupt);
     }
-
+    */
+    
     log_info(logger_cpu, "Fin de CPU.");
     log_destroy(logger_cpu);
     config_destroy(config_cpu);
@@ -133,4 +152,31 @@ void enviar_saludo(int fd_conexion, t_log* logger) // se puede dejar en /utils/c
 		log_info(logger, "Handshake exitoso.");
 	else
 		log_error(logger, "Error. Lo recibido y lo enviado no coinciden.");
+}
+
+bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_code hs_module_expected, t_log *logger){
+    int HS_Recv_A = -1;
+    int HS_Send_A = -1;
+    int HS_Origin = hs_module_origin;
+    int HS_Expected = hs_module_expected;
+
+    // Mando quien soy
+    send(socket_server, &HS_Origin, sizeof(int), 0);
+
+    // Recibo quien es el otro
+    recv(socket_server, &HS_Recv_A, sizeof(int), MSG_WAITALL);
+
+    // Chequeo si es el modulo que espero
+    if (HS_Recv_A == HS_Expected){
+        log_info(logger, "Handshake valido - Conexion aceptada");
+        HS_Send_A = HSOK;
+    }
+    else{
+        log_warning(logger, "Handshake invalido - Conexion rechazada");
+        HS_Send_A = HSFAIL;
+    }
+
+    send(socket_server, &HS_Send_A, sizeof(int), 0);
+
+    return (HS_Send_A == HSOK);
 }
