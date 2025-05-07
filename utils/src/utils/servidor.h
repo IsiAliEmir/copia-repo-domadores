@@ -17,6 +17,8 @@
 #include <errno.h>
 #include "utils.h"
 
+#include <pthread.h>
+
 extern t_log* logger;
 
 int iniciar_servidor(char*, t_log*);

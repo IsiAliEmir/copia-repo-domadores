@@ -1,5 +1,5 @@
 #include <utils/cliente.h>
-#include "locura.h"
+#include <utils/structsHS.h>
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (cpu_utils.h)
@@ -31,8 +31,7 @@ bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*); //mejor void no?
 // Programa principal (cpu_main.c)
 // -------------------------------------------------------
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]){
     crear_logger_cpu();
     crear_config_cpu();
     extraer_parametros_cpu();
@@ -48,7 +47,8 @@ int main(int argc, char* argv[])
         close(fd_conexion_memoria);
     }
     else{
-        log_error(logger_cpu, "Error al conectar con la memoria"); //se hace close del socket -1?
+        log_error(logger_cpu, "Error al conectar con la memoria");
+        //se hace close del socket -1?
         //return;
     }
 
@@ -175,7 +175,8 @@ bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_c
         log_warning(logger, "Handshake invalido - Conexion rechazada");
         HS_Send_A = HSFAIL;
     }
-
+    
+    // Mando estado del handshake. Confirmacion o no de la conexion.
     send(socket_server, &HS_Send_A, sizeof(int), 0);
 
     return (HS_Send_A == HSOK);

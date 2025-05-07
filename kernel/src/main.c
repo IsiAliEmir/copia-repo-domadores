@@ -1,5 +1,6 @@
 #include <utils/cliente.h>
 #include <utils/servidor.h>
+#include <utils/structsHS.h>
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (kernel_utils.h)
@@ -24,21 +25,37 @@ void extraer_parametros_kernel();
 void enviar_saludo(int, t_log*);
 void esperar_saludo(int, t_log*); 
 
+bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*); //mejor void no?
+
 // -------------------------------------------------------
 // Programa principal (kernel_main.c)
 // -------------------------------------------------------
 
-int main()
-{
+int main(){
 	crear_logger_kernel();
     crear_config_kernel();
     extraer_parametros_kernel();
 	log_info(logger_kernel, "Inicio de Kernel.");
 
+
 	// -------------------------------------------------------
 	// Conexion y handshake con Memoria (como cliente)
 	// -------------------------------------------------------
 
+	log_trace(logger_kernel, "Inicio de conexion con Memoria.");
+	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
+
+	if(fd_conexion_memoria != -1){
+        //log_info(logger_kernel, "Inicio de handshake.");
+        hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
+		close(fd_conexion_memoria);
+    }
+	else{
+        log_error(logger_kernel, "Error al conectar con la memoria");
+		//se hace close del socket -1?
+        //return;
+    }
+/*
 	log_trace(logger_kernel, "Inicio de conexion con Memoria.");
     int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
 	if(fd_conexion_memoria != -1)
@@ -47,6 +64,7 @@ int main()
         enviar_saludo(fd_conexion_memoria, logger_kernel);
 		close(fd_conexion_memoria);
     }
+*/
 
 	// -------------------------------------------------------
 	// Conexion y handshake con IO (como server)
@@ -192,4 +210,32 @@ void esperar_saludo(int fd_conexion, t_log* logger) // se puede dejar en /utils/
         return;
     }
 	log_info(logger, "Fin del handshake.");
+}
+
+bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_code hs_module_expected, t_log *logger){
+    int HS_Recv_A = -1;
+    int HS_Send_A = -1;
+    int HS_Origin = hs_module_origin;
+    int HS_Expected = hs_module_expected;
+
+    // Mando quien soy
+    send(socket_server, &HS_Origin, sizeof(int), 0);
+
+    // Recibo quien es el otro
+    recv(socket_server, &HS_Recv_A, sizeof(int), MSG_WAITALL);
+
+    // Chequeo si es el modulo que espero
+    if (HS_Recv_A == HS_Expected){
+        log_info(logger, "Handshake valido - Conexion aceptada");
+        HS_Send_A = HSOK;
+    }
+    else{
+        log_warning(logger, "Handshake invalido - Conexion rechazada");
+        HS_Send_A = HSFAIL;
+    }
+    
+    // Mando estado del handshake. Confirmacion o no de la conexion.
+    send(socket_server, &HS_Send_A, sizeof(int), 0);
+
+    return (HS_Send_A == HSOK);
 }

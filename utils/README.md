@@ -10,3 +10,7 @@
 - [ ] DECIDIR SI COLOCAR LOGS DENTRO DE LAS FUNCIONES O LOGGEAR LUEGO DE CADA EVENTO EN EL MAIN. LOGGERA DENTRO DE FUNCIONES TIENE LA DESVENTAJA DE SI O SI PASAR EL T_LOG COMO PARAMETRO
 - [ ] LIMPIAR VARIABLES CHAR* GLOBALES? Quedamos en no. Revisar luego la memoria final
 - [ ] Abstraer el codigo de cpu
+
+06-05-2025
+- [ ] Chequear que todo los sockets de conexion, punteros, estructuras declaradas se liberen. Elses de validaciones
+
