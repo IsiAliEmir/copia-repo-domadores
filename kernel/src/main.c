@@ -2,6 +2,8 @@
 #include <utils/servidor.h>
 #include <utils/structsHS.h>
 
+#include <commons/collections/list.h>
+
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (kernel_utils.h)
 // -------------------------------------------------------
@@ -18,6 +20,12 @@ char* algoritmo_ingreso_a_ready;
 char* alfa;
 char* tiempo_suspension;
 char* log_level;
+
+//t_list* cola_new = NULL;
+//t_list* cola_ready = NULL;
+//t_list* cola_susp_ready = NULL;
+//t_list *cola_blocked = NULL;
+
 
 void crear_logger_kernel();
 void crear_config_kernel();
@@ -37,9 +45,14 @@ int main(){
     extraer_parametros_kernel();
 	log_info(logger_kernel, "Inicio de Kernel.");
 
+    //cola_new = list_create();
+    //cola_ready = list_create();
+    //cola_susp_ready = list_create();
+
 
 	// -------------------------------------------------------
-	// Conexion y handshake con Memoria (como cliente)
+	// Conexion y handshake con Memoria. 
+    // Pareciera que en realidad esta conexion la hace dentro de los planificadores, como por ej el de Largo Plazo al crear un nuevo proceso en memoria, y no asi externamente por si sola.
 	// -------------------------------------------------------
 
 	log_trace(logger_kernel, "Inicio de conexion con Memoria.");
@@ -55,16 +68,6 @@ int main(){
 		//se hace close del socket -1?
         //return;
     }
-/*
-	log_trace(logger_kernel, "Inicio de conexion con Memoria.");
-    int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
-	if(fd_conexion_memoria != -1)
-    {
-        log_info(logger_kernel, "Inicio de handshake.");
-        enviar_saludo(fd_conexion_memoria, logger_kernel);
-		close(fd_conexion_memoria);
-    }
-*/
 
 	// -------------------------------------------------------
 	// Conexion y handshake con IO (como server)

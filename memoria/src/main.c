@@ -32,16 +32,13 @@ pthread_t thr_server_conn; // Hilo para manejar conexiones individuales de clien
 t_client_connection *connection_info = NULL;
 
 int hs_server_to_module_get_type(int, hs_code, t_log*);
-//bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*);
 void* comenzar_servidor_escucha();
 void* procesar_cliente(void*);
 
 /*------------------------Mauri------------------------*/
 
-int main()
-{
+int main(){
 	crear_logger_memoria();
-
     crear_config_memoria();
     extraer_parametros_memoria();
 
@@ -66,26 +63,21 @@ int main()
 // Cuerpo de funciones auxiliares (memoria_utils.c)
 // -------------------------------------------------------
 
-void crear_logger_memoria()
-{
-    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_TRACE)) == NULL)
-    {
+void crear_logger_memoria(){
+    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_TRACE)) == NULL){
         printf("Error. No se pudo crear el logger.");
         abort();
     }
 }
 
-void crear_config_memoria()
-{
-    if((config_memoria = config_create("../memoria.config")) == NULL)
-    {
+void crear_config_memoria(){
+    if((config_memoria = config_create("../memoria.config")) == NULL){
         log_error(logger_memoria, "Error. No se pudo crear el config.");
         abort();
     }
 }
 
-void extraer_parametros_memoria()
-{
+void extraer_parametros_memoria(){
     puerto_escucha = config_get_string_value(config_memoria, "PUERTO_ESCUCHA");
     tam_memoria = config_get_string_value(config_memoria, "TAM_MEMORIA");
     tam_pagina = config_get_string_value(config_memoria, "ENTRADAS_POR_TABLA");
@@ -96,27 +88,6 @@ void extraer_parametros_memoria()
     log_level = config_get_string_value(config_memoria, "LOG_LEVEL");
     dump_path = config_get_string_value(config_memoria, "DUMP_PATH");
 }
-
-void esperar_saludo(int fd_conexion, t_log* logger) // se puede dejar en /utils/servidor.c y /utils/servidor.h
-{
-	int handshake;
-	int resultado; // OK es 1, error es 0.
-
-	log_info(logger, "Esperando saludo del cliente...");
-	if(recv(fd_conexion, &handshake, sizeof(int), MSG_WAITALL) == -1)
-    {
-        log_error(logger, "Error. No se pudo recibir el saludo (%s).", strerror(errno));
-        return;
-    }
-	resultado = (handshake == 777) ? 1 : 0;
-
-	if (send(fd_conexion, &resultado, sizeof(int), 0) == -1) {
-        log_error(logger, "Error. No se pudo enviar la respuesta (%s).", strerror(errno));
-        return;
-    }
-	log_info(logger, "Fin del handshake.");
-}
-
 
 /*------------------------Mauri------------------------*/
 
@@ -147,7 +118,7 @@ int hs_server_to_module_get_type(int socket_client, hs_code hs_module_origin, t_
 }
 
 
-void* comenzar_servidor_escucha(){ //Usar asterisco? void*
+void* comenzar_servidor_escucha(){
     server_socket = iniciar_servidor(puerto_escucha, logger_memoria); 
     if (server_socket == -1){
         aceptar_clientes = false;
