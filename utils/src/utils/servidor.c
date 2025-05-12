@@ -1,7 +1,6 @@
 #include "servidor.h"
-#include "logger.h" //12-05 Modificacion de log <- Mauri. Hacer en todos los demas, quitando los parametros
 
-//t_log* logger; // ??
+t_log* logger;
 
 int iniciar_servidor(char* puerto, t_log* logger)
 {
