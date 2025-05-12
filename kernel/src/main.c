@@ -1,8 +1,7 @@
 #include <utils/cliente.h>
 #include <utils/servidor.h>
 #include <utils/structsHS.h>
-
-#include <commons/collections/list.h>
+//#include "procesos.h"
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (kernel_utils.h)
@@ -20,12 +19,6 @@ char* algoritmo_ingreso_a_ready;
 char* alfa;
 char* tiempo_suspension;
 char* log_level;
-
-//t_list* cola_new = NULL;
-//t_list* cola_ready = NULL;
-//t_list* cola_susp_ready = NULL;
-//t_list *cola_blocked = NULL;
-
 
 void crear_logger_kernel();
 void crear_config_kernel();
@@ -45,9 +38,12 @@ int main(){
     extraer_parametros_kernel();
 	log_info(logger_kernel, "Inicio de Kernel.");
 
+    /* Chequear si todas las listas son utiles logica/teoricamente. Por ej, EXEC no es una lista. */
     //cola_new = list_create();
     //cola_ready = list_create();
+    //cola_blocked = list_create();
     //cola_susp_ready = list_create();
+    //cola_susp_blocked = list_create();
 
 
 	// -------------------------------------------------------

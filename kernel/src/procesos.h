@@ -1,0 +1,74 @@
+#ifndef PROCESOS_H
+#define PROCESOS_H
+
+#include <stdlib.h> //malloc
+#include <commons/string.h> //Para funcion del string_duplicate()
+
+#include <commons/collections/list.h>
+#include <commons/temporal.h> //Manejo de tiempo con cronometro
+
+#include <pthread.h>
+#include <semaphore.h>
+
+//#include <commons/collections/queue.h> Seria si solo necesitaramos implementar colas FIFO, en vez de listas ?
+
+typedef enum{
+    NEW,
+    READY,
+    EXEC,
+    BLOCKED,
+    SUSP_BLOCKED,
+    SUSP_READY,
+    EXIT
+} t_estado;
+
+typedef enum{
+    NONE,
+    MOTIVO_X
+} t_motivo_devolucion;
+
+/*
+
+typedef enum{
+    check
+} t_motivo_bloqueo;
+
+typedef enum{
+    check
+} t_motivo_desalojo;
+
+*/
+
+typedef struct{
+    uint32_t pid;
+    char* pc;
+    uint32_t tamanio;
+    t_estado estado;
+    t_motivo_devolucion motivo_devolucion;
+    t_temporal* temporal; //De aca se sacan las metricas del estado: MT y ME
+} t_pcb;
+
+extern int pid_counter;
+
+extern pthread_mutex_t mutex_new;
+extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_blocked;
+extern pthread_mutex_t mutex_susp_blocked;
+extern pthread_mutex_t mutex_susp_ready;
+
+extern t_list* cola_new;
+extern t_list* cola_ready;
+extern t_list* cola_susp_ready;
+extern t_list* cola_susp_blocked;
+extern t_list* cola_blocked;
+extern t_list* procesos_existentes_en_sistema;
+
+t_pcb* crear_pcb(char*, int);
+
+char* obtener_estado_proceso(t_estado);
+
+void encolar_en_new(t_pcb*);
+void encolar_en_ready(t_pcb*);
+void encolar_en_blocked(t_pcb*);
+
+#endif /* PROCESOS_H_ */
