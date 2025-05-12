@@ -1,5 +1,4 @@
 #include "procesos.h"
-#include <utils/logger.h> //12-05 Modificacion de log <- Mauri. Hacer en todos los demas, quitando los parametros
 
 int pid_counter = 0; //Funcion crear_pcb modifica la variable global con cada nuevo pcb?
 
@@ -24,9 +23,10 @@ sem_t hay_pcbs_en_ready;
 sem_t hay_pcbs_en_blocked;
 
 //Cada proceso (pcb) debe ser un nodo ya que es lo que se aniade con list_add en cada lista
-t_pcb* crear_pcb(char* archivo, int tamanio){
+t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     t_pcb *pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid_counter;
+    //pcb->pc = NULL;
     pcb->pc = string_duplicate(archivo); //check
     pcb->tamanio = tamanio;
     pcb->estado = NEW;
@@ -35,11 +35,25 @@ t_pcb* crear_pcb(char* archivo, int tamanio){
 
     pid_counter++;
     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
-    encolar_en_new(pcb);
+    encolar_en_new(pcb, logger); //x
     return pcb;
 } //parametro int prioridad
 
 //IMPORTANTE: Funcion liberar pcb
+void liberar_pcb(t_pcb* proceso){
+    if (proceso == NULL) return;
+
+    if (proceso->pc != NULL) {
+        free(proceso->pc);
+    }
+
+    /* check
+    if (proceso->temporal != NULL) {
+        free(pcb->temporal);
+    }*/
+
+    free(proceso);
+}
 
 char* obtener_estado_proceso(t_estado estado){
     char *estado_str; //Chequear liberacion memoria. Supuestamente al ser una funcion, el espacio asignado se destruye solo al final
@@ -76,7 +90,7 @@ char* obtener_estado_proceso(t_estado estado){
 /* Funciones para aniadir procesos en las distintas listas */
 //NOTA: Cuidado, expresion encolar suena mas a FIFO y no a los demas algoritmos a futuro
 
-void encolar_en_new(t_pcb* proceso){
+void encolar_en_new(t_pcb* proceso, t_log* logger){
     pthread_mutex_lock(&mutex_new);
     list_add(cola_new, proceso);
     proceso->estado = NEW;
@@ -87,7 +101,7 @@ void encolar_en_new(t_pcb* proceso){
     sem_post(&hay_pcbs_en_new); //signal()
 }
 
-void encolar_en_ready(t_pcb* proceso){
+void encolar_en_ready(t_pcb* proceso, t_log* logger){
     pthread_mutex_lock(&mutex_ready);
     list_add(cola_ready, proceso);
     proceso->estado = READY;
@@ -98,12 +112,12 @@ void encolar_en_ready(t_pcb* proceso){
     sem_post(&hay_pcbs_en_ready); //signal()
 }
 
-void encolar_en_blocked(t_pcb* proceso){ //, t_motivo_bloqueo motivo_bloqueo)
+void encolar_en_blocked(t_pcb* proceso, t_log* logger){ //, t_motivo_bloqueo motivo_bloqueo)
     pthread_mutex_lock(&mutex_blocked);
     list_add(cola_blocked, proceso);
     proceso->estado = BLOCKED;
-    proceso->motivo_devolucion = MOTIVO_X;
     //proceso->motivo_bloqueo = motivo_bloqueo;
+    proceso->temporal = temporal_create();
     pthread_mutex_unlock(&mutex_blocked);
     //A modo de chequear el estado, logueo
     log_info(logger, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));

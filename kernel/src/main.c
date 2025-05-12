@@ -1,7 +1,7 @@
 #include <utils/cliente.h>
 #include <utils/servidor.h>
 #include <utils/structsHS.h>
-//#include "procesos.h"
+#include "procesos.h"
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (kernel_utils.h)
@@ -38,8 +38,43 @@ int main(){
     extraer_parametros_kernel();
 	log_info(logger_kernel, "Inicio de Kernel.");
 
+    /*-------- Ejemplo de funcionamiento de pos() y wait() --------*/
+    sem_init(&hay_pcbs_en_new, 0, 0);
+
+    procesos_existentes_en_sistema = list_create();
+    cola_new = list_create();
+
+    //Descomentar cuantos pcbs desee crear. El post()/signal del semaforo esta dentro de crear_pcb()
+    crear_pcb("Archivo_random 1", 10, logger_kernel);
+    //crear_pcb("Archivo_random 2", 30, logger_kernel);
+    //crear_pcb("Archivo_random 3", 5, logger_kernel);
+
+    sem_wait(&hay_pcbs_en_new);
+
+    t_pcb *proceso = list_get(cola_new, 0);
+    printf("Longitud de lista: %d\n",list_size(cola_new));
+    printf("Nombre del archivo: %s\n",proceso->pc);
+
+    if(list_size(cola_new) == 0){
+        printf("Lista vacia\n");
+    } else if(list_size(cola_new) == 1){
+        printf("Lista con 1 elemento\n");
+    } else if(list_size(cola_new) > 1){
+        printf("Lista con mas de 1 elemento\n");
+    }
+    
+    liberar_pcb(proceso);
+    list_remove(cola_new, 0);
+    list_remove(procesos_existentes_en_sistema, 0);
+    printf("Longitud de lista despues de liberar el primer pcb de la lista: %d\n",list_size(cola_new));
+    //printf("\nNombre del archivo: %s\n",proceso->pc); Como fue liberado da segmentation fault
+
+    list_destroy(procesos_existentes_en_sistema);
+    list_destroy(cola_new);
+    /*-------- Ejemplo de funcionamiento de pos() y wait() --------*/
+
+
     /* Chequear si todas las listas son utiles logica/teoricamente. Por ej, EXEC no es una lista. */
-    //cola_new = list_create();
     //cola_ready = list_create();
     //cola_blocked = list_create();
     //cola_susp_ready = list_create();
