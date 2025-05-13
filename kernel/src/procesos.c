@@ -35,11 +35,10 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
 
     pid_counter++;
     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
-    encolar_en_new(pcb, logger); //x
+    encolar_en_new(pcb, logger);
     return pcb;
 } //parametro int prioridad
 
-//IMPORTANTE: Funcion liberar pcb
 void liberar_pcb(t_pcb* proceso){
     if (proceso == NULL) return;
 
@@ -130,3 +129,7 @@ void encolar_en_blocked(t_pcb* proceso, t_log* logger){ //, t_motivo_bloqueo mot
 /* Funciones para quitar procesos de las distintas lista */
 
 //NOTA: Cree de vuelta el logger.c y logger.h para usarlo en procesos.c
+
+bool iniciar_peticion_memoria(t_pcb*, int){
+    return 1;
+}

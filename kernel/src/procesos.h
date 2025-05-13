@@ -24,6 +24,11 @@ typedef enum{
     EXIT
 } t_estado;
 
+//typedef enum{
+//    FIFO,
+//    PMCP
+//} t_algoritmo;
+
 typedef enum{
     NONE,
     MOTIVO_X
@@ -77,5 +82,7 @@ char* obtener_estado_proceso(t_estado);
 void encolar_en_new(t_pcb*,  t_log*);
 void encolar_en_ready(t_pcb*,  t_log*);
 void encolar_en_blocked(t_pcb*,  t_log*);
+
+bool iniciar_peticion_memoria(t_pcb*, int);
 
 #endif /* PROCESOS_H_ */
