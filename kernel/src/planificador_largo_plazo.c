@@ -50,8 +50,11 @@ void* ejecutar_planificador_largo_plazo(void* algoritmo){
             planificar_largo_plazo_segun_algoritmo(algoritmo_str);
         }
     }
+    //caso lista vacia list_size == 0 todavia no contemplado
 
-    //DUDA: Entiendo que la logica de pasar un proceso a EXIT es a traves de una SYSCALL EXIT, y que como instruccion, lo maneja la CPU
+    //CPU: Al recibir una instruccion de EXIT (SYSCALL) debe devolver el control al kernel
+    //Esto debe suceder con todas las syscalls, como por ejemplo INIT_PROC
+    //https://github.com/sisoputnfrba/foro/issues/4617
 }
 
 void planificar_largo_plazo_segun_algoritmo(char* algoritmo){

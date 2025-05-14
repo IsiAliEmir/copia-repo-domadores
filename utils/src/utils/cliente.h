@@ -17,6 +17,8 @@
 #include <errno.h>
 #include "utils.h"
 
+
+//old
 typedef struct
 {
 	int size;
@@ -25,10 +27,11 @@ typedef struct
 
 typedef struct
 {
-	op_code codigo_operacion;
+	op_code_de_envio codigo_operacion;
 	t_buffer* buffer;
 } t_paquete;
 
+//old
 int crear_conexion(char*, char*, t_log*);
 void enviar_mensaje(char*, int);
 void* serializar_paquete(t_paquete*, int);

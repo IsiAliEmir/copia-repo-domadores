@@ -49,11 +49,13 @@ void* serializar_paquete(t_paquete* paquete, int bytes){
 	return magic;
 }
 
+/*
 void eliminar_paquete(t_paquete* paquete){
 	free(paquete->buffer->stream);
 	free(paquete->buffer);
 	free(paquete);
 }
+*/
 
 void enviar_mensaje(char* mensaje, int socket_cliente){
  	t_paquete* paquete = malloc(sizeof(t_paquete));

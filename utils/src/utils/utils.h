@@ -5,11 +5,10 @@
 #include <stdio.h>
 #include <commons/log.h>
 
-typedef enum
-{
+typedef enum{
 	MENSAJE,
 	PAQUETE
-}op_code;
+}op_code_de_envio;
 
 extern t_log* logger;
 

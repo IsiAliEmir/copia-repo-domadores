@@ -84,7 +84,8 @@ void recibir_mensaje(int socket_cliente, t_log* logger){
 	free(buffer);
 }
 
-t_list* recibir_paquete(int socket_cliente)
+
+/*t_list* recibir_paquete(int socket_cliente)
 {
 	int size;
 	int desplazamiento = 0;
@@ -105,3 +106,4 @@ t_list* recibir_paquete(int socket_cliente)
 	free(buffer);
 	return valores;
 }
+*/

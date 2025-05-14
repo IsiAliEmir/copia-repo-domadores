@@ -1,5 +1,9 @@
 #include <utils/servidor.h>
 #include <utils/structsHS.h>
+#include <utils/serializar_mensajes.h>
+
+//#include "../../utils/src/utils/serializar_mensajes.h"
+//PASAR TODOS ESTOS INCLUDE, PROTOTIPOS Y VARIABLES A MAIN.H
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (memoria_utils.h)
@@ -8,7 +12,7 @@
 t_log* logger_memoria;
 t_config* config_memoria;
 char* puerto_escucha;
-char* tam_memoria;
+int tam_memoria; //LO NECESITO COMO INT PARA COMPARAR
 char* tam_pagina;
 char* cantidad_niveles;
 char* retardo_memoria;
@@ -34,6 +38,10 @@ t_client_connection *connection_info = NULL;
 int hs_server_to_module_get_type(int, hs_code, t_log*);
 void* comenzar_servidor_escucha();
 void* procesar_cliente(void*);
+
+void procesar_peticion_kernel(int);
+void peticion_para_crear_proceso(t_package*, int);
+op_code verificar_espacio_para_el_proceso(int);
 
 /*------------------------Mauri------------------------*/
 
@@ -79,7 +87,7 @@ void crear_config_memoria(){
 
 void extraer_parametros_memoria(){
     puerto_escucha = config_get_string_value(config_memoria, "PUERTO_ESCUCHA");
-    tam_memoria = config_get_string_value(config_memoria, "TAM_MEMORIA");
+    tam_memoria = config_get_int_value(config_memoria, "TAM_MEMORIA");
     tam_pagina = config_get_string_value(config_memoria, "ENTRADAS_POR_TABLA");
     cantidad_niveles = config_get_string_value(config_memoria, "CANTIDAD_NIVELES");
     retardo_memoria = config_get_string_value(config_memoria, "RETARDO_MEMORIA");
@@ -141,19 +149,19 @@ void* comenzar_servidor_escucha(){
         else{
             free(connection_info);
         }
-    } //Me queda duda en que momento aceptar_clientes se vuelve false y se cierra el servidor. Porque es un while(true), espera activa esta bien? CPU al maximo = desaprobacion? Nunca se libera el socket?
+    }
     
     pthread_exit(0); //funcionamiento ?
 }
 
 
 void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_create es void * (*)(t_client_connection *)
-    t_client_connection *conn = (t_client_connection *)ptr; // Casteo a t_client_connection*
+    t_client_connection* conn = (t_client_connection*)ptr; // Casteo a t_client_connection*
 
     switch(conn->HS_module){
         case HSKERNEL:
             log_info(logger_memoria, "Se conecto el Kernel. FD del socket: %d", conn->socket);
-            //procesar_peticion_kernel(conn->socket);
+            procesar_peticion_kernel(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo Kernel");
             break;
         case HSCPU:
@@ -176,3 +184,60 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
 //Checkpoint 2. Devolver lista de instrucciones
 
 /*------------------------Mauri------------------------*/
+
+
+void procesar_peticion_kernel(int socket){
+    printf("Esperando mensaje de kernel\n");
+    t_package* paquete = recibir_paquete(socket);
+    //Borre un log de op code como string
+    switch (paquete->codigo_operacion){
+        case CREAR_PROCESO:
+            peticion_para_crear_proceso(paquete, socket);
+            break;
+        //case FIN_PROCESO:
+        //    finalizacion_de_proceso(paquete, socket_cliente);
+        //    break;
+        default:
+            break;
+        }
+    eliminar_paquete(paquete);
+}
+
+
+void peticion_para_crear_proceso(t_package* paquete, int socket){
+    //Des-serializar el paquete del proceso
+    //codigo de operacion HSKERNEL, tamanio pid, pid, tamanio ruta, ruta de archivo, tamanio tamanio, tamanio a memoria.
+    t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
+
+    //int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
+    //char *pc = (char*)list_get(lista_de_elementos_del_paquete, 1);
+    int tamanio = *(int*)list_get(lista_de_elementos_del_paquete, 2);
+
+    //Explicacion de los * en los casteos (para los int)
+    //-list_get(lista, 0) devuelve un void*
+    //-Lo casteás a int* porque sabés que apunta a un int
+    //-El * te da el valor al que apunta ese puntero
+
+    //Logica de responder sobre el tamanio
+    //Hago funcion para comparar tamanio con el del proceso ingresado: verificar_espacio_para_el_proceso()
+    //Esta funcion me va a retornar un op_code de exitoso o error
+    op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(tamanio);
+    list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
+    t_package* respuesta_a_kernel = crear_paquete(respuesta_del_espacio, buffer_vacio());
+    enviar_paquete(respuesta_a_kernel, socket);
+    eliminar_paquete(respuesta_a_kernel);
+
+    //Camino feliz. Crearia el proceso en lo de multipaginacion etc... checkpoint 3
+    //Camino del error. Casi terminado como arriba.
+}
+//NOTA: Check last enviar_paquete
+//NOTA: Check last eliminar_paquete
+
+
+op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso){
+    if(tam_memoria >= tamanio_del_proceso){
+        return SUCCESS;
+    } else{
+        return MAX_SIZE_ERROR;
+    }
+}
