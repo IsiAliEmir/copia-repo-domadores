@@ -54,8 +54,10 @@ int esperar_cliente(int fd_escucha, t_log* logger){
 	return fd_conexion;
 }
 
+
 /*Funciones provisionales para recibir mensajes y comprobar la conexion*/
 
+/*
 int recibir_operacion(int socket_cliente){
 	int cod_op;
 	if(recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL) > 0)
@@ -66,7 +68,9 @@ int recibir_operacion(int socket_cliente){
 		return -1;
 	}
 }
+*/
 
+/*
 void* recibir_buffer(int* size, int socket_cliente){
 	void * buffer;
 
@@ -76,16 +80,19 @@ void* recibir_buffer(int* size, int socket_cliente){
 
 	return buffer;
 }
+*/
 
+/*
 void recibir_mensaje(int socket_cliente, t_log* logger){
 	int size;
 	char* buffer = recibir_buffer(&size, socket_cliente);
 	log_info(logger, "Me llego el mensaje %s", buffer);
 	free(buffer);
 }
+*/
 
-
-/*t_list* recibir_paquete(int socket_cliente)
+/*
+t_list* recibir_paquete(int socket_cliente)
 {
 	int size;
 	int desplazamiento = 0;

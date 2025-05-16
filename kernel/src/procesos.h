@@ -12,6 +12,8 @@
 
 #include <commons/log.h>
 
+#include <utils/serializar_mensajes.h>
+
 //#include <commons/collections/queue.h> Seria si solo necesitaramos implementar colas FIFO, en vez de listas ?
 
 typedef enum{
@@ -55,6 +57,14 @@ typedef struct{
     t_temporal* temporal; //De aca se sacan las metricas del estado: MT y ME
 } t_pcb;
 
+typedef enum{
+    CREAR_PROCESO,
+    SUCCESS,
+    MAX_SIZE_ERROR,
+    SIZE_ERROR
+    //PATH_ERROR
+} op_code;
+
 extern int pid_counter;
 
 extern pthread_mutex_t mutex_new;
@@ -77,7 +87,10 @@ extern t_list* procesos_existentes_en_sistema;
 t_pcb* crear_pcb(char*, int, t_log*);
 void liberar_pcb(t_pcb*);
 
+t_pcb* buscar_proceso_por_pid(uint32_t);
+op_code pedir_crear_proceso_en_memoria(t_pcb*, int);
 char* obtener_estado_proceso(t_estado);
+char* obtener_codigo_operacion_en_string(op_code);
 
 void encolar_en_new(t_pcb*,  t_log*);
 void encolar_en_ready(t_pcb*,  t_log*);

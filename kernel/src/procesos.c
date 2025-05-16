@@ -54,6 +54,57 @@ void liberar_pcb(t_pcb* proceso){
     free(proceso);
 }
 
+//Buscar pcb en lista procesos_existentes_en_sistema
+t_pcb* buscar_proceso_por_pid(uint32_t pid){
+    t_pcb *proceso_buscado = NULL;
+    for (int i = 0; i < list_size(procesos_existentes_en_sistema); i++){
+        proceso_buscado = (t_pcb*)list_get(procesos_existentes_en_sistema, i); //casteo a pcb porque devuelve un void*. Uno a uno obtengo con list_get. Aquel que su pid coincida con el pid buscado, lo retorno
+        if (proceso_buscado != NULL && proceso_buscado->pid == pid){
+            return proceso_buscado;
+        }
+    }
+    return NULL;
+}
+//old nota
+//Rompe momentaneamente por procesos_existentes_en_sistema. Esta en ../../kernel/src/procesos.h y no la encuentra al estar en utils. por makefile
+//Corregible acomodando funciones genericas en utils y propias a kernel en la carpeta /kernel
+//old nota
+
+
+//Envio un proceso serializado con pid, ruta de archivo y tamanio a memoria. Memoria me responde en el return si puede crear el proceso o no
+op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear, int socket_memoria){
+    //t_pcb* proceso = buscar_proceso_por_pid(proceso_a_crear->pid);
+    //comente esta linea de arriba por la funcion buscar_proceso_por_id() estaba rompiendo momentaneamente
+    //reemplaze proceso por proceso_a_crear
+
+    //t_package* paquete_envio = crear_paquete(CREAR_PROCESO, buffer_vacio());
+    t_package* paquete_envio = crear_paquete(CREAR_PROCESO, buffer_vacio()); //Memoria sabra que hacer con el codigo de operacion HSKERNEL. Esto le permite distinguir una solicitud de kernel y de cpu
+
+    agregar_a_paquete(paquete_envio, &(proceso_a_crear->pid), sizeof(uint32_t));
+    agregar_a_paquete(paquete_envio, &(proceso_a_crear->tamanio), sizeof(uint32_t));
+    agregar_a_paquete(paquete_envio, proceso_a_crear->pc, string_length(proceso_a_crear->pc) + 1);
+    enviar_paquete(paquete_envio, socket_memoria);
+
+    eliminar_paquete(paquete_envio);
+
+    t_package* paquete_respuesta = recibir_paquete(socket_memoria);
+    op_code codigo_operacion = paquete_respuesta->codigo_operacion;
+
+    eliminar_paquete(paquete_respuesta);
+    return codigo_operacion;
+}
+//Kernel envia en un send()
+//-TAMANIO PID
+//-PID
+//-TAMANIO RUTA
+//-RUTA DEL ARCHIVO
+//-TAMANIO DE TAMANIO
+//-TAMANIO
+
+//Todo esto antes de crear un proceso nuevo en new?
+
+
+
 char* obtener_estado_proceso(t_estado estado){
     char *estado_str; //Chequear liberacion memoria. Supuestamente al ser una funcion, el espacio asignado se destruye solo al final
     switch (estado){
@@ -83,8 +134,21 @@ char* obtener_estado_proceso(t_estado estado){
     return estado_str;
 }
 
-//Puede ser util una funcion
-//buscar pcb en lista procesos_existentes_en_sistema
+//Funcion para logs. Devuelve un string a partir del codigo de operacion
+char* obtener_codigo_operacion_en_string(op_code codigo_operacion){
+    char *cod_op;
+    switch (codigo_operacion){
+        case CREAR_PROCESO:
+            cod_op = "CREAR_PROCESO";
+            break;
+        //case FIN_PROCESO:
+        //    cod_op = "FIN_PROCESO";
+        //    break;
+        default:
+            break;
+    }
+    return cod_op;
+}
 
 /* Funciones para aniadir procesos en las distintas listas */
 //NOTA: Cuidado, expresion encolar suena mas a FIFO y no a los demas algoritmos a futuro

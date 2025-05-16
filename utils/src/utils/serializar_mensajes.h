@@ -17,41 +17,16 @@ typedef struct{
     t_buffer *buffer;
 } t_package;
 
-typedef enum{
-    CREAR_PROCESO,
-    SUCCESS,
-    MAX_SIZE_ERROR,
-    SIZE_ERROR
-    //PATH_ERROR
-} op_code;
-
-t_pcb* buscar_proceso_por_pid(uint32_t);
-
-t_package* recibir_paquete(int);
-
-
+t_buffer* buffer_vacio();
 void agregar_a_buffer(t_buffer*, void*, uint32_t);
 void quitar_de_buffer(t_buffer*, void*, uint32_t);
-
-t_list* deserealizar_paquete(t_package*);
-
-t_buffer* buffer_vacio();
-
-t_package* crear_paquete(uint8_t, t_buffer*);
-
-void agregar_a_paquete(t_package*, void*, uint32_t);
-
-op_code pedir_crear_proceso_en_memoria(t_pcb*, int);
-
-char* obtener_codigo_operacion(op_code);
-
-void eliminar_paquete(t_package*);
-
 void eliminar_buffer(t_buffer*);
 
-
+t_package* crear_paquete(uint8_t, t_buffer*);
+void agregar_a_paquete(t_package*, void*, uint32_t);
 void enviar_paquete(t_package*, int);
-
-
+t_package* recibir_paquete(int); // CHECK
+t_list* deserealizar_paquete(t_package*);
+void eliminar_paquete(t_package*);
 
 #endif /* SERIALIZAR_MENSAJES_H_ */

@@ -1,7 +1,7 @@
 #include <utils/cliente.h>
 #include <utils/servidor.h>
 #include <utils/structsHS.h>
-#include "procesos.h"
+#include "procesos.h" //tiene serializar_mensajes.h adentro
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (kernel_utils.h)

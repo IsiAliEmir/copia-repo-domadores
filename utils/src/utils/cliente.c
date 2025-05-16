@@ -35,6 +35,7 @@ int crear_conexion(char *ip, char* puerto, t_log* logger)
 
 /*Funciones provisionales para enviar mensajes y comprobar la conexion*/
 
+/*
 void* serializar_paquete(t_paquete* paquete, int bytes){
 	void * magic = malloc(bytes);
 	int desplazamiento = 0;
@@ -48,6 +49,7 @@ void* serializar_paquete(t_paquete* paquete, int bytes){
 
 	return magic;
 }
+*/
 
 /*
 void eliminar_paquete(t_paquete* paquete){
@@ -57,6 +59,7 @@ void eliminar_paquete(t_paquete* paquete){
 }
 */
 
+/*
 void enviar_mensaje(char* mensaje, int socket_cliente){
  	t_paquete* paquete = malloc(sizeof(t_paquete));
  
@@ -75,5 +78,5 @@ void enviar_mensaje(char* mensaje, int socket_cliente){
  	free(a_enviar);
  	eliminar_paquete(paquete);
  }
-
+*/
 
