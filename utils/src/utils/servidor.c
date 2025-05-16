@@ -38,7 +38,7 @@ int iniciar_servidor(char* puerto, t_log* logger)
 		close(fd_escucha);
         return -1;
     }
-	log_info(logger, "Servidor escuchando en %s, socket %d.", puerto, fd_escucha);
+	log_info(logger, "Servidor escuchando en %s.", puerto);
 	freeaddrinfo(server_info);
 	return fd_escucha;
 }

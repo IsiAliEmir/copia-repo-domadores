@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdbool.h>
 
 #include <commons/log.h>
 #include <commons/string.h>
@@ -15,9 +16,10 @@
 #include <netdb.h>
 #include <string.h>
 #include <errno.h>
+#include <pthread.h>
 #include "utils.h"
 
-#include <pthread.h>
+#define HANDSHAKE 777
 
 extern t_log* logger;
 

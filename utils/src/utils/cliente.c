@@ -28,7 +28,7 @@ int crear_conexion(char *ip, char* puerto, t_log* logger)
 		close(fd_conexion);
         return -1;
     }
-	log_info(logger, "Conexion exitosa.");
+	log_info(logger, "Conectado a %s:%s.", ip, puerto);
  	freeaddrinfo(server_info);
  	return fd_conexion;
 }
