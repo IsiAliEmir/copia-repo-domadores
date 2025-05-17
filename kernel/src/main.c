@@ -5,8 +5,6 @@
 
 #define MAX_BUFFER_SIZE 50
 #define MAX_CONEXIONES 2
-#define FIN_DE_IO 1
-#define DESCONEXION 0
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (kernel_utils.h)
@@ -125,7 +123,7 @@ int main(){
 	if(res_create_io != 0)
 		log_error(logger_kernel, "Error. No se pudo crear el hilo para atender conexiones de IO (%s).", strerror(res_create_io));
 
-	int res_join_io = pthread_join(hilo_conexiones_io, NULL); // en realidad habria que joinearlo al final del programa para que no bloquee a CPU.
+	int res_join_io = pthread_join(hilo_conexiones_io, NULL); // habria que joinearlo al final del programa para que no bloquee a CPU.
 	if(res_join_io != 0)
 		log_error(logger_kernel, "Error. No se pudo joinear el hilo para atender conexiones de IO (%s).", strerror(res_join_io));
 
@@ -171,7 +169,7 @@ int main(){
 		close(fd_escucha_cpu_interrupt);
     }
 
-	log_info(logger_kernel, "Fin de Kernel.");
+	log_info(logger_kernel, "Fin del programa.");
 	log_destroy(logger_kernel);
 	config_destroy(config_kernel);
 	return EXIT_SUCCESS;
@@ -296,9 +294,9 @@ void* atender_conexiones_io(void* arg)
 	if(fd_escucha_io == -1)
 		return NULL;
 
-	dispositivos_io = list_create(); // inicializo lista global.
+	dispositivos_io = list_create(); // inicializo lista global (luego podria ser necesario sincronizar su acceso).
 
-	for(int i=0; i<MAX_CONEXIONES; i++) // loop de escucha. Por ahora simulo tres conexiones en total, pero luego sera un while(true).
+	for(int i=0; i<MAX_CONEXIONES; i++) // loop de escucha. Por ahora simulo dos conexiones en total, pero luego sera un while(true).
 	{
 		printf("DISPOSITIVO NUMERO %d\n", i+1);
 		log_info(logger_kernel, "Esperando solicitudes de conexion...");
@@ -317,7 +315,7 @@ void* atender_conexiones_io(void* arg)
 			log_error(logger_kernel, "Error. No se pudo crear el hilo para manejar solicitudes de IO (%s).", strerror(res_create));
 			pthread_exit(NULL);
 		}
-		int res_join = pthread_join(hilo_solicitudes_io, NULL); // deberia ser un detach!!!
+		int res_join = pthread_join(hilo_solicitudes_io, NULL); // TODO: deberia ser un detach!!!
 		if(res_join != 0)
 		{
 			log_error(logger_kernel, "Error. No se pudo joinear el hilo para manejar solicitudes de IO (%s).", strerror(res_join));
@@ -381,7 +379,7 @@ void esperar_identificacion(int fd_conexion_io)
 void enviar_peticion_io(int fd_conexion_io)
 {
 	int pid = 5; // esto deberia llegar por parametro (dato simple o struct?).
-	int tiempo = 10000000; // esto deberia llegar por parametro (dato simple o struct?).
+	int tiempo = 5000000; // esto deberia llegar por parametro (dato simple o struct?).
 
 	int bytes_enviados = -1;
 
@@ -420,7 +418,7 @@ void esperar_aviso_fin_de_io(int fd_conexion_io)
         return;
     }
 	log_debug(logger_kernel, "Se recibieron %d bytes.", bytes_recibidos);
-	log_info(logger_kernel, "Fin de IO."); // tratar casos: FIN_DE_IO o DESCONEXION.
+	log_info(logger_kernel, "Fin de IO."); // TODO: tratar casos FIN_DE_IO / DESCONEXION.
 }
 
 void imprimir_dispositivo(void* dispositivo)
