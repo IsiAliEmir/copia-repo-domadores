@@ -7,13 +7,21 @@
 #include <pthread.h>
 #include "procesos.h"
 
+
+typedef struct{
+    char* algoritmo;
+    int conexion;
+
+} struct_parametros_planificador_largo_plazo;
+
 extern pthread_t thr_largo_plazo;
 
-void iniciar_planificador_largo_plazo(t_log*, char*);
+void iniciar_planificador_largo_plazo(t_log*, struct_parametros_planificador_largo_plazo*);
 void presionar_enter();
 void* ejecutar_planificador_largo_plazo(void*);
-void planificar_largo_plazo_segun_algoritmo(char*);
-void planificar_largo_plazo_con_fifo();
+void intentar_inicializar_procesos_bloqueados(int);
+void planificar_largo_plazo_con_fifo(int);
 void planificar_largo_plazo_con_pmcp();
 
+//void planificar_largo_plazo_segun_algoritmo(char*);
 #endif /* PLANIFICADOR_LARGO_PLAZO_H_ */

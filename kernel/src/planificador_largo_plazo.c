@@ -2,12 +2,13 @@
 
 pthread_t thr_largo_plazo;
 
-void iniciar_planificador_largo_plazo(t_log* logger, char* algoritmo){
+void iniciar_planificador_largo_plazo(t_log* logger, struct_parametros_planificador_largo_plazo* parametros){
     presionar_enter();
     log_info(logger, "Inicio de planificador de largo plazo");
-    pthread_create(&thr_largo_plazo, NULL, (void*)ejecutar_planificador_largo_plazo, (void*)algoritmo);
+    pthread_create(&thr_largo_plazo, NULL, (void*)ejecutar_planificador_largo_plazo, (void*)parametros);
+    //pthread_join(thr_largo_plazo); // o detach?
 }
-//El parametro del hilo sera el char* algoritmo_ingreso_a_ready de main.
+//El parametro del hilo sera el char* algoritmo_ingreso_a_ready del config de main.
 
 
 void presionar_enter(){
@@ -20,52 +21,127 @@ void presionar_enter(){
 //Old way con getchar(). No restringe caracteres que no sean \n del enter. Elegir dspues
 
 
-void* ejecutar_planificador_largo_plazo(void* algoritmo){
-    char* algoritmo_str = (char*) algoritmo; //casteo
-    bool respuesta_memoria;
-    t_pcb* proceso;
+void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
+    struct_parametros_planificador_largo_plazo* parametros = (struct_parametros_planificador_largo_plazo*)parametros_a_castear;
+    
+    if(strcmp(parametros->algoritmo, "FIFO") == 0) {
+        planificar_largo_plazo_con_fifo(parametros->conexion);
+    } else if(strcmp(parametros->algoritmo, "PMCP") == 0) {
+        planificar_largo_plazo_con_pmcp(parametros->conexion);
+    }
 
-    while(1){
-        sem_wait(&hay_pcbs_en_new);
+    return NULL; //?
+}
 
-        if(list_size(cola_new) == 1){ //PRIMER PROCESO DE LA LISTA.
-            proceso = list_get(cola_new, 0);
-            int socket_memoria = -1;// handshake y conexion con memoria
-            respuesta_memoria = iniciar_peticion_memoria(proceso,socket_memoria);
-        
-            if(respuesta_memoria == 1){
-                //RTA POSITIVA
-                //Logica para pasar proceso de NEW a READY
+//PLANIFICADOR DE LARGO PLAZO: FIFO
 
-                //Aniadir proceso a cola ready
-                //Quitar proceso de cola new
+//Falta establecer conexion a memoria previamente asi utilizo el socket.
 
-                //Aca sirve funcion devolver pid del proceso, para poder utilizar list_add y list_remove del proceso con ese pid
-            } else{
-                //RTA NEGATIVA
-                //Logica esperar que finalize otro proceso para volver a intentarlo
-            }
-        } else{ //HAY OTROS PROCESOS EN LISTA.
-            //Usar algoritmo definido en el archivo. Puede ser FIFO o Proceso mas chico primero
-            planificar_largo_plazo_segun_algoritmo(algoritmo_str);
+void intentar_inicializar_procesos_bloqueados(int socket_memoria){
+    int i = 0;
+    while (i < list_size(cola_new_bloqueados_por_memoria)){
+        t_pcb* proceso_a_inicializar = list_get(cola_new_bloqueados_por_memoria, i);
+
+        if (pedir_crear_proceso_en_memoria(proceso_a_inicializar, socket_memoria)) {
+
+            pthread_mutex_lock(&mutex_ready);
+            proceso_a_inicializar->estado = READY;
+            //proceso_a_inicializar->temporal = temporal_create();
+            list_add(cola_ready, proceso_a_inicializar);
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_nuevo_proceso_en_ready);
+
+            list_remove(cola_new_bloqueados_por_memoria, i);
+            //No se incrementa i porque el proceso fue eliminado de la lista
+        } else {
+            //Si el primero que se encuentra no puede avanzar, se respeta FIFO y sale del ciclo
+            break;
         }
     }
-    //caso lista vacia list_size == 0 todavia no contemplado
-
-    //CPU: Al recibir una instruccion de EXIT (SYSCALL) debe devolver el control al kernel
-    //Esto debe suceder con todas las syscalls, como por ejemplo INIT_PROC
-    //https://github.com/sisoputnfrba/foro/issues/4617
 }
 
-void planificar_largo_plazo_segun_algoritmo(char* algoritmo){
-    if(strcmp(algoritmo, "FIFO") == 0) {
-        planificar_largo_plazo_con_fifo();
-    } else if(strcmp(algoritmo, "PMCP") == 0) {
-        planificar_largo_plazo_con_pmcp();
+void planificar_largo_plazo_con_fifo(int socket_memoria){
+    while (1){
+        sem_wait(&sem_nuevo_proceso_o_finalizado);
+
+        pthread_mutex_lock(&mutex_new);
+        pthread_mutex_lock(&mutex_new_bloqueados_memoria);
+
+        //Si ambas listas estan vacias, no hay nada que hacer. Ciclo en el while deteniendome en el primer wait.
+        if (list_is_empty(cola_new) && list_is_empty(cola_new_bloqueados_por_memoria)){
+            pthread_mutex_unlock(&mutex_new_bloqueados_memoria);
+            pthread_mutex_unlock(&mutex_new);
+            continue;
+        }
+
+        //Intento de inicializar aquellos procesos rechazados por memoria debudo a su tamanio previamente
+        intentar_inicializar_procesos_bloqueados(socket_memoria);
+
+        //Si no hay más procesos bloqueados por memoria, proceso la cola NEW
+        if (list_is_empty(cola_new_bloqueados_por_memoria)){
+            while (!list_is_empty(cola_new)) {
+                t_pcb* pcb = list_get(cola_new,0);
+
+                if (pedir_crear_proceso_en_memoria(pcb, socket_memoria)){
+
+                    pthread_mutex_lock(&mutex_ready);
+                    pcb->estado = READY;
+                    printf("## (%d) Pasa del estado NEW al estado READY",pcb->pid);
+                    //pcb->temporal = temporal_create();
+                    list_add(cola_ready, pcb);
+                    pthread_mutex_unlock(&mutex_ready);
+
+                    sem_post(&sem_nuevo_proceso_en_ready);
+
+                    list_remove(cola_new, 0); //Eliminar de NEW porque ya fue procesado
+                } else {
+                    //No pudo ser inicializado, se bloquea por memoria
+                    list_remove(cola_new, 0);// Eliminar de NEW para no intentar de nuevo
+                    list_add(cola_new_bloqueados_por_memoria, pcb); //Se va a bloqueados por memoria
+                    break; // Importante: dejar de procesar NEW si uno no pudo iniciar
+                }
+            }
+        }
+
+        pthread_mutex_unlock(&mutex_new_bloqueados_memoria);
+        pthread_mutex_unlock(&mutex_new);
     }
 }
 
-void planificar_largo_plazo_con_fifo(){}
 void planificar_largo_plazo_con_pmcp(){}
 
+
+
+
 //CONTEMPLAR JOIN/DETACH DEL HILO. Cuando terminaria?
+
+
+/*
+//Old notes
+----16 05 25----
+
+//sem_wait(&sem_nuevo_proceso_o_finalizado);
+//PROBLEMA: Puede que el ultimo proceso haya finalizado pero ya no hayan mas procesos nuevos e igual pasaria el semaforo.
+
+//CORRECION:
+//sem_wait(&sem_nuevo_proceso_en_new);
+//sem_wait(&sem_finalizo_un_proceso);
+
+//pthread_mutex_lock(&mutex_new);
+if(!list_is_empty(cola_new)){
+    proceso = seleccionar_proceso_segun_algoritmo(cola_new, algoritmo);
+
+    int respuesta_memoria = pedir_crear_proceso_en_memoria(proceso, socket_memoria);
+    if(respuesta_memoria == 1){
+        //cambiar_estado_proceso(proceso, READY);
+        proceso->estado = READY;
+        list_add(cola_ready, proceso);
+        sem_post(&sem_nuevo_proceso_en_ready)
+    } else{
+        printf("PID %d no pudo inicializarse. Queda esperando.", proceso->pid);
+        list_add(cola_new_bloqueados_por_memoria)
+    }
+}
+//pthread_mutex_unlock(&mutex_new);
+*/

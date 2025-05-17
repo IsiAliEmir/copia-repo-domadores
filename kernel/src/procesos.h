@@ -50,7 +50,8 @@ typedef enum{
 
 typedef struct{
     uint32_t pid;
-    char* pc;
+    uint32_t pc;
+    char* archivo;
     uint32_t tamanio;
     t_estado estado;
     t_motivo_devolucion motivo_devolucion;
@@ -67,22 +68,26 @@ typedef enum{
 
 extern int pid_counter;
 
-extern pthread_mutex_t mutex_new;
-extern pthread_mutex_t mutex_ready;
-extern pthread_mutex_t mutex_blocked;
-extern pthread_mutex_t mutex_susp_blocked;
-extern pthread_mutex_t mutex_susp_ready;
-
-extern sem_t hay_pcbs_en_new;
-extern sem_t hay_pcbs_en_ready;
-extern sem_t hay_pcbs_en_blocked;
-
 extern t_list* cola_new;
+extern t_list* cola_new_bloqueados_por_memoria;
 extern t_list* cola_ready;
-extern t_list* cola_susp_ready;
-extern t_list* cola_susp_blocked;
-extern t_list* cola_blocked;
+//extern t_list* cola_susp_ready;
+//extern t_list* cola_susp_blocked;
+//extern t_list* cola_blocked;
 extern t_list* procesos_existentes_en_sistema;
+
+extern pthread_mutex_t mutex_new;
+extern pthread_mutex_t mutex_new_bloqueados_memoria;
+extern pthread_mutex_t mutex_ready;
+//extern pthread_mutex_t mutex_blocked;
+//extern pthread_mutex_t mutex_susp_blocked;
+//extern pthread_mutex_t mutex_susp_ready;
+
+extern sem_t sem_nuevo_proceso_o_finalizado;
+extern sem_t sem_nuevo_proceso_en_ready;
+extern sem_t hay_pcbs_en_new; //funcion encolar_en_new
+extern sem_t hay_pcbs_en_ready; //funcion encolar_en_ready
+//extern sem_t hay_pcbs_en_blocked;
 
 t_pcb* crear_pcb(char*, int, t_log*);
 void liberar_pcb(t_pcb*);

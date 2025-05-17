@@ -2,6 +2,7 @@
 #include <utils/servidor.h>
 #include <utils/structsHS.h>
 #include "procesos.h" //tiene serializar_mensajes.h adentro
+#include "planificador_largo_plazo.h"
 
 #define MAX_BUFFER_SIZE 50
 #define MAX_CONEXIONES 2
@@ -51,52 +52,8 @@ int main(){
     crear_config_kernel();
     extraer_parametros_kernel();
 
-    /*-------- Ejemplo de funcionamiento de pos() y wait() --------*/
-    sem_init(&hay_pcbs_en_new, 0, 0);
-
-    procesos_existentes_en_sistema = list_create();
-    cola_new = list_create();
-
-    //Descomentar cuantos pcbs desee crear. El post()/signal del semaforo esta dentro de crear_pcb()
-    crear_pcb("Archivo_random 1", 10, logger_kernel);
-    //crear_pcb("Archivo_random 2", 30, logger_kernel);
-    //crear_pcb("Archivo_random 3", 5, logger_kernel);
-
-    sem_wait(&hay_pcbs_en_new);
-
-    t_pcb *proceso = list_get(cola_new, 0);
-    printf("Longitud de lista: %d\n",list_size(cola_new));
-    printf("Nombre del archivo: %s\n",proceso->pc);
-
-    if(list_size(cola_new) == 0){
-        printf("Lista vacia\n");
-    } else if(list_size(cola_new) == 1){
-        printf("Lista con 1 elemento\n");
-    } else if(list_size(cola_new) > 1){
-        printf("Lista con mas de 1 elemento\n");
-    }
-    
-    liberar_pcb(proceso);
-    list_remove(cola_new, 0);
-    list_remove(procesos_existentes_en_sistema, 0);
-    printf("Longitud de lista despues de liberar el primer pcb de la lista: %d\n",list_size(cola_new));
-    //printf("\nNombre del archivo: %s\n",proceso->pc); Como fue liberado da segmentation fault
-
-    list_destroy(procesos_existentes_en_sistema);
-    list_destroy(cola_new);
-    /*-------- Ejemplo de funcionamiento de pos() y wait() --------*/
-
-
-    /* Chequear si todas las listas son utiles logica/teoricamente. Por ej, EXEC no es una lista. */
-    //cola_ready = list_create();
-    //cola_blocked = list_create();
-    //cola_susp_ready = list_create();
-    //cola_susp_blocked = list_create();
-
-
 	// -------------------------------------------------------
 	// Conexion con Memoria. 
-    // Pareciera que en realidad esta conexion la hace dentro de los planificadores, como por ej el de Largo Plazo al crear un nuevo proceso en memoria, y no asi externamente por si sola.
 	// -------------------------------------------------------
 
 	log_trace(logger_kernel, "Inicio de conexion con Memoria.");
@@ -105,13 +62,23 @@ int main(){
 	if(fd_conexion_memoria != -1){
         //log_info(logger_kernel, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
-		close(fd_conexion_memoria);
+		//no cerrar socket
+		//close(fd_conexion_memoria);
     }
 	else{
         log_error(logger_kernel, "Error al conectar con la memoria.");
 		//se hace close del socket -1?
         //return;
     }
+
+	struct_parametros_planificador_largo_plazo* parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
+
+	parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
+	parametros->conexion = fd_conexion_memoria;
+
+	//Como es un hilo que nunca termina, crear el pcb antes x el momento
+	//crear_pcb("random", 15, logger_kernel);
+	//iniciar_planificador_largo_plazo(logger_kernel, parametros);
 
 	// -------------------------------------------------------
 	// Conexion con IO (como server)

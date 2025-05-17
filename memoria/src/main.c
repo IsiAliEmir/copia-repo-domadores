@@ -236,6 +236,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
 
 op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso){
     if(tam_memoria >= tamanio_del_proceso){
+         tam_memoria = tam_memoria - tamanio_del_proceso; 
         return SUCCESS;
     } else{
         return MAX_SIZE_ERROR;
