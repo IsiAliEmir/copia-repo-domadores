@@ -1,4 +1,4 @@
-#include <utils/servidor.h>
+#include <utils/utils.h>
 #include <utils/structsHS.h>
 #include <utils/serializar_mensajes.h>
 
@@ -79,7 +79,7 @@ void crear_logger_memoria(){
 }
 
 void crear_config_memoria(){
-    if((config_memoria = config_create("../memoria.config")) == NULL){
+    if((config_memoria = config_create("./memoria.config")) == NULL){ // ejecutar desde /src.
         log_error(logger_memoria, "Error. No se pudo crear el config.");
         abort();
     }

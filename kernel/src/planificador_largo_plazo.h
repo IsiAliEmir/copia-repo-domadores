@@ -7,7 +7,6 @@
 #include <pthread.h>
 #include "procesos.h"
 
-
 typedef struct{
     char* algoritmo;
     int conexion;

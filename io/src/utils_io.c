@@ -1,4 +1,4 @@
-#include "utils.h"
+#include "utils_io.h"
 
 t_log* logger_io = NULL;
 t_config* config_io = NULL;
@@ -174,26 +174,4 @@ void enviar_mensaje_kernel(t_opcode opcode)
         default:
             log_error(logger_io, "Error. Codigo de operacion invalido.");
     }
-}
-
-void enviar_saludo(int fd_socket, t_log* logger) // mandarla a un utils general.
-{
-    int buffer = HANDSHAKE;
-	int resultado;
-	if(send(fd_socket, &buffer, sizeof(int), 0) == -1)
-    {
-        log_error(logger, "Error. No se pudo enviar el saludo (%s).", strerror(errno));
-        return;
-    }
-    log_info(logger, "Esperando respuesta del servidor...");
-	if(recv(fd_socket, &resultado, sizeof(int), MSG_WAITALL) == -1)
-    {
-        log_error(logger, "Error. No se pudo recibir la respuesta (%s).", strerror(errno));
-        return;
-    }
-	if(resultado != 1)
-    {   log_error(logger, "Error en el handshake (los protocolos no coinciden).");
-        return;
-    }
-	log_info(logger, "Handshake exitoso.");
 }

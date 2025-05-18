@@ -1,4 +1,4 @@
-#include <utils/cliente.h>
+#include <utils/utils.h>
 #include <utils/structsHS.h>
 
 // -------------------------------------------------------
@@ -23,7 +23,6 @@ char* log_level;
 void crear_logger_cpu(void);
 void crear_config_cpu(void);
 void extraer_parametros_cpu(void);
-void enviar_saludo(int, t_log*);
 
 bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*); //mejor void no?
 
@@ -93,7 +92,7 @@ int main(int argc, char* argv[]){
     }
     */
     
-    log_info(logger_cpu, "Fin de CPU.");
+    log_info(logger_cpu, "Fin del programa.");
     log_destroy(logger_cpu);
     config_destroy(config_cpu);
     return 0;
@@ -106,13 +105,13 @@ int main(int argc, char* argv[]){
 void crear_logger_cpu(){
     if((logger_cpu = log_create("cpu.log", "CPU", true, LOG_LEVEL_TRACE)) == NULL)
     {
-        printf("Error. No se pudo crear el logger."); // es el unico printf. Luego siempre usamos logs.
+        printf("Error. No se pudo crear el logger.");
         abort();
     }
 }
 
 void crear_config_cpu(){
-    if((config_cpu = config_create("../cpu.config")) == NULL) // ejecutar desde /bin y en Bash.
+    if((config_cpu = config_create("./cpu.config")) == NULL) // ejecutar desde /src.
     {
         log_error(logger_cpu, "Error. No se pudo crear el config.");
         abort();
@@ -131,27 +130,6 @@ void extraer_parametros_cpu(){
     reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
     retardo_cache = config_get_string_value(config_cpu, "RETARDO_CACHE");
     log_level = config_get_string_value(config_cpu, "LOG_LEVEL");
-}
-
-void enviar_saludo(int fd_conexion, t_log* logger) // se puede dejar en /utils/cliente.c y /utils/cliente.h
-{
-    int handshake = 777;
-	int result;
-	if(send(fd_conexion, &handshake, sizeof(int), 0) == -1)
-    {
-        log_error(logger, "Error. No se pudo enviar el saludo (%s).", strerror(errno));
-        return;
-    }
-    log_info(logger, "Esperando respuesta del servidor...");
-	if(recv(fd_conexion, &result, sizeof(int), MSG_WAITALL) == -1)
-    {
-        log_error(logger, "Error. No se pudo recibir la respuesta (%s).", strerror(errno));
-        return;
-    }
-	if(result == 1)
-		log_info(logger, "Handshake exitoso.");
-	else
-		log_error(logger, "Error. Lo recibido y lo enviado no coinciden.");
 }
 
 bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_code hs_module_expected, t_log *logger){

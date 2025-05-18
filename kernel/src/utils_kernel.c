@@ -1,0 +1,54 @@
+#include "utils_kernel.h"
+
+t_log* logger_kernel = NULL;
+t_config* config_kernel = NULL;
+char* ip_memoria = NULL;
+char* puerto_memoria = NULL;
+char* puerto_escucha_dispatch = NULL;
+char* puerto_escucha_interrupt = NULL;
+char* puerto_escucha_io = NULL;
+char* algoritmo_corto_plazo = NULL;
+char* algoritmo_ingreso_a_ready = NULL;
+char* alfa = NULL;
+char* tiempo_suspension = NULL;
+char* log_level = NULL;
+
+void crear_logger_kernel()
+{
+    if((logger_kernel = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_TRACE)) == NULL)
+    {
+        printf("Error. No se pudo crear el logger.");
+        exit(EXIT_FAILURE);
+    }
+}
+
+void crear_config_kernel()
+{
+    if((config_kernel = config_create("./kernel.config")) == NULL) // ejecutar desde /src.
+    {
+        log_error(logger_kernel, "Error. No se pudo crear el config.");
+        log_destroy(logger_kernel);
+        exit(EXIT_FAILURE);
+    }
+}
+
+void extraer_parametros_kernel()
+{
+	ip_memoria = config_get_string_value(config_kernel, "IP_MEMORIA");
+    puerto_memoria = config_get_string_value(config_kernel, "PUERTO_MEMORIA");
+    puerto_escucha_dispatch = config_get_string_value(config_kernel, "PUERTO_ESCUCHA_DISPATCH");
+    puerto_escucha_interrupt = config_get_string_value(config_kernel, "PUERTO_ESCUCHA_INTERRUPT");
+    puerto_escucha_io = config_get_string_value(config_kernel, "PUERTO_ESCUCHA_IO");
+    algoritmo_corto_plazo = config_get_string_value(config_kernel, "ALGORITMO_CORTO_PLAZO");
+    algoritmo_ingreso_a_ready = config_get_string_value(config_kernel, "ALGORITMO_INGRESO_A_READY");
+    alfa = config_get_string_value(config_kernel, "ALFA");
+    tiempo_suspension = config_get_string_value(config_kernel, "TIEMPO_SUSPENSION");
+    log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
+}
+
+void cerrar_socket(int fd_socket)
+{
+	if(fd_socket != -1)
+		if(close(fd_socket) == -1)
+			log_error(logger_kernel, "Error. No se pudo cerrar el socket (%s).", strerror(errno)); // OJO que usa un logger global.
+}

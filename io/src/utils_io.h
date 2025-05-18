@@ -1,7 +1,7 @@
-#ifndef UTILS_H
-#define UTILS_H
+#ifndef UTILS_IO_H
+#define UTILS_IO_H
 
-#include <utils/cliente.h>
+#include <utils/utils.h>
 
 typedef enum{
     SALUDO,
@@ -32,7 +32,5 @@ void enviar_aviso_fin_de_IO(void);
 void enviar_aviso_desconexion(void);
 void cerrar_socket(int);
 void finalizar_programa(int);
-
-void enviar_saludo(int, t_log*); // mandarlo a un utils general.
 
 #endif
