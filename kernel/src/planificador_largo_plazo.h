@@ -11,6 +11,7 @@
 typedef struct{
     char* algoritmo;
     int conexion;
+    t_log* logger;
 
 } struct_parametros_planificador_largo_plazo;
 
@@ -20,7 +21,7 @@ void iniciar_planificador_largo_plazo(t_log*, struct_parametros_planificador_lar
 void presionar_enter();
 void* ejecutar_planificador_largo_plazo(void*);
 void intentar_inicializar_procesos_bloqueados(int);
-void planificar_largo_plazo_con_fifo(int);
+void planificar_largo_plazo_con_fifo(struct_parametros_planificador_largo_plazo*);
 void planificar_largo_plazo_con_pmcp();
 
 //void planificar_largo_plazo_segun_algoritmo(char*);

@@ -5,14 +5,16 @@ pthread_t thr_largo_plazo;
 void iniciar_planificador_largo_plazo(t_log* logger, struct_parametros_planificador_largo_plazo* parametros){
     presionar_enter();
     log_info(logger, "Inicio de planificador de largo plazo");
-    pthread_create(&thr_largo_plazo, NULL, (void*)ejecutar_planificador_largo_plazo, (void*)parametros);
-    //pthread_join(thr_largo_plazo); // o detach?
+    pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)parametros);
+    pthread_join(thr_largo_plazo, NULL);
+    //pthread_detach(thr_largo_plazo); Da seg fault
 }
-//El parametro del hilo sera el char* algoritmo_ingreso_a_ready del config de main.
+//El parametro del hilo es un struct con el socket de conexion a memoria y el string del algoritmo a utilizar para el planificador de largo plazo
 
 
 void presionar_enter(){
     char buffer[10];
+    printf("Planificador en STOP. Presione ENTER para iniciar.");
     fgets(buffer, sizeof(buffer), stdin);
     while(strcmp(buffer, "\n") != 0){
         fgets(buffer, sizeof(buffer), stdin);
@@ -25,7 +27,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
     struct_parametros_planificador_largo_plazo* parametros = (struct_parametros_planificador_largo_plazo*)parametros_a_castear;
     
     if(strcmp(parametros->algoritmo, "FIFO") == 0) {
-        planificar_largo_plazo_con_fifo(parametros->conexion);
+        planificar_largo_plazo_con_fifo(parametros);
     } else if(strcmp(parametros->algoritmo, "PMCP") == 0) {
         planificar_largo_plazo_con_pmcp(parametros->conexion);
     }
@@ -61,7 +63,7 @@ void intentar_inicializar_procesos_bloqueados(int socket_memoria){
     }
 }
 
-void planificar_largo_plazo_con_fifo(int socket_memoria){
+void planificar_largo_plazo_con_fifo(struct_parametros_planificador_largo_plazo* parametros){
     while (1){
         sem_wait(&sem_nuevo_proceso_o_finalizado);
 
@@ -76,18 +78,19 @@ void planificar_largo_plazo_con_fifo(int socket_memoria){
         }
 
         //Intento de inicializar aquellos procesos rechazados por memoria debudo a su tamanio previamente
-        intentar_inicializar_procesos_bloqueados(socket_memoria);
+        intentar_inicializar_procesos_bloqueados(parametros->conexion);
 
         //Si no hay más procesos bloqueados por memoria, proceso la cola NEW
         if (list_is_empty(cola_new_bloqueados_por_memoria)){
             while (!list_is_empty(cola_new)) {
                 t_pcb* pcb = list_get(cola_new,0);
 
-                if (pedir_crear_proceso_en_memoria(pcb, socket_memoria)){
+                if (pedir_crear_proceso_en_memoria(pcb, parametros->conexion)){
 
                     pthread_mutex_lock(&mutex_ready);
                     pcb->estado = READY;
-                    printf("## (%d) Pasa del estado NEW al estado READY",pcb->pid);
+                    log_info(parametros->logger, "## (%d) Pasa del estado NEW al estado READY",pcb->pid);
+                    //printf("## (%d) Pasa del estado NEW al estado READY",pcb->pid);
                     //pcb->temporal = temporal_create();
                     list_add(cola_ready, pcb);
                     pthread_mutex_unlock(&mutex_ready);

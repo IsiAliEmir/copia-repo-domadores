@@ -55,6 +55,12 @@ int main(){
 	// -------------------------------------------------------
 	// Conexion con Memoria. 
 	// -------------------------------------------------------
+	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
+
+    procesos_existentes_en_sistema = list_create();
+    cola_new = list_create();
+	cola_new_bloqueados_por_memoria = list_create();
+	cola_ready = list_create();
 
 	log_trace(logger_kernel, "Inicio de conexion con Memoria.");
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
@@ -75,10 +81,28 @@ int main(){
 
 	parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
 	parametros->conexion = fd_conexion_memoria;
+	parametros->logger = logger_kernel;
 
 	//Como es un hilo que nunca termina, crear el pcb antes x el momento
-	//crear_pcb("random", 15, logger_kernel);
+	t_pcb* procesito1 = crear_pcb("random", 15, logger_kernel);
+	encolar_en_new(procesito1, logger_kernel);
+	
 	//iniciar_planificador_largo_plazo(logger_kernel, parametros);
+
+	free(parametros->algoritmo);
+	free(parametros);
+
+	//NOTA: Al no poder cerrar el socket de memoria porque el hilo nunca termina, si se quiere levantar nuevamente el modulo de memoria dara error (Address already in use)
+	//Capaz por eso otra opcion era hacer una conexion cada vez que se necesite a memoria, y luego cerrar enseguida dicho socket. Kernel necesita a memoria cada vez que un proceso pase de NEW a READY,
+	//y cada vez que pase de RUNNING a EXIT
+	//SOLUCIONADO:
+	//Se aniadio una linea a la funcion iniciar_servidor() en Servidor.c:
+	//setsockopt(fd_escucha, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
+	//Libera el socket
+
+	//iniciar_planificador_largo_plazo() tiene un pthread_join adentro.
+	//Si se quiere probar las conexione siguientes comentarlo. Sino se queda como ciclando...
+	//Con pthread_detach da seg fault al final
 
 	// -------------------------------------------------------
 	// Conexion con IO (como server)

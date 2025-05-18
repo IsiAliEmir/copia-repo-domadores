@@ -189,6 +189,7 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
 void procesar_peticion_kernel(int socket){
     printf("Esperando mensaje de kernel\n");
     t_package* paquete = recibir_paquete(socket);
+    printf("Paquete recibido de kernel\n");
     //Borre un log de op code como string
     switch (paquete->codigo_operacion){
         case CREAR_PROCESO:
@@ -236,7 +237,8 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
 
 op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso){
     if(tam_memoria >= tamanio_del_proceso){
-         tam_memoria = tam_memoria - tamanio_del_proceso; 
+         tam_memoria = tam_memoria - tamanio_del_proceso;
+         printf("Nuevo tamanio de memoria: %d", tam_memoria); 
         return SUCCESS;
     } else{
         return MAX_SIZE_ERROR;

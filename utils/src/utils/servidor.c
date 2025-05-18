@@ -24,6 +24,9 @@ int iniciar_servidor(char* puerto, t_log* logger)
 		freeaddrinfo(server_info);
         return -1;
     }
+
+	setsockopt(fd_escucha, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
+
 	if(bind(fd_escucha, server_info->ai_addr, server_info->ai_addrlen) == -1)
 	{
         log_error(logger, "Error. No se pudo asociar la direccion al socket (%s).", strerror(errno));

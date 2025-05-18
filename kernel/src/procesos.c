@@ -37,8 +37,8 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->motivo_devolucion = NONE;
 
     pid_counter++;
-    list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
-    encolar_en_new(pcb, logger);
+    //list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
+    //encolar_en_new(pcb, logger);
     return pcb;
 } //parametro int prioridad
 
@@ -165,7 +165,7 @@ void encolar_en_new(t_pcb* proceso, t_log* logger){
     pthread_mutex_unlock(&mutex_new);
     //A modo de chequear el estado, logueo
     //log_info(logger, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
-    printf("## (%d) Se crea el proceso - Estado: NEW", proceso->pid);
+    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", proceso->pid);
     sem_post(&sem_nuevo_proceso_o_finalizado);
     //sem_post(&hay_pcbs_en_new); //signal()
 }
