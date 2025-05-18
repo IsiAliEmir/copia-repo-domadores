@@ -7,7 +7,7 @@ void iniciar_planificador_largo_plazo(t_log* logger, struct_parametros_planifica
     log_info(logger, "Inicio de planificador de largo plazo");
     pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)parametros);
     pthread_join(thr_largo_plazo, NULL);
-    //pthread_detach(thr_largo_plazo); Da seg fault
+    //pthread_detach(thr_largo_plazo); //Da seg fault
 }
 //El parametro del hilo es un struct con el socket de conexion a memoria y el string del algoritmo a utilizar para el planificador de largo plazo
 

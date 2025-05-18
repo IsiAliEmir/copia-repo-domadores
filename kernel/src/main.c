@@ -86,6 +86,12 @@ int main(){
 	//PARA TESTEAR EL PLANI: Creo un proceso y lo encolo en new como prueba
 	t_pcb* procesito1 = crear_pcb("random", 15, logger_kernel);
 	encolar_en_new(procesito1, logger_kernel);
+
+	t_pcb* procesito2 = crear_pcb("random", 4, logger_kernel);
+	encolar_en_new(procesito2, logger_kernel);
+
+	t_pcb* procesito3 = crear_pcb("random", 5, logger_kernel);
+	encolar_en_new(procesito3, logger_kernel);
 	
 	//(Descomentar si se desea probar el planificador de largo plazo)
 	//iniciar_planificador_largo_plazo(logger_kernel, parametros);

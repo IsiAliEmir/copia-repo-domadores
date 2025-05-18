@@ -163,6 +163,7 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
             log_info(logger_memoria, "Se conecto el Kernel. FD del socket: %d", conn->socket);
             procesar_peticion_kernel(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo Kernel");
+            //Cerrar socket aca?
             break;
         case HSCPU:
             log_info(logger_memoria, "Se conecto una CPU. FD del socket: %d", conn->socket);
@@ -187,10 +188,10 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
 
 
 void procesar_peticion_kernel(int socket){
-    printf("Esperando mensaje de kernel\n");
+    //printf("Esperando mensaje de kernel\n");
+    while(1){
     t_package* paquete = recibir_paquete(socket);
-    printf("Paquete recibido de kernel\n");
-    //Borre un log de op code como string
+    //printf("Paquete recibido de kernel\n");
     switch (paquete->codigo_operacion){
         case CREAR_PROCESO:
             peticion_para_crear_proceso(paquete, socket);
@@ -202,6 +203,7 @@ void procesar_peticion_kernel(int socket){
             break;
         }
     eliminar_paquete(paquete);
+    }
 }
 
 
@@ -245,9 +247,9 @@ op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger
          //printf("Nuevo tamanio de memoria: %d", tam_memoria); 
         return SUCCESS;
     } else{
-        log_info(logger_memoria, "No hay suficiente espacio disponible en Memoria");
-        log_info(logger_memoria, "Tamanio disponible en memoria: %d", tam_memoria);
-        log_info(logger_memoria, "Tamanio del proceso a ser inicializado: %d", tamanio_del_proceso);
+        //log_info(logger_memoria, "No hay suficiente espacio disponible en Memoria");
+        //log_info(logger_memoria, "Tamanio disponible en memoria: %d", tam_memoria);
+        //log_info(logger_memoria, "Tamanio del proceso a ser inicializado: %d", tamanio_del_proceso);
         return MAX_SIZE_ERROR;
     }
 }
