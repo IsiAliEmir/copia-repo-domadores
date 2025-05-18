@@ -84,7 +84,7 @@ int esperar_cliente(int fd_escucha, t_log* logger){
 		log_error(logger, "Error. No se pudo conectar con el cliente.");
 		return -1;
 	}
-	log_info(logger, "Se conecto un cliente por el socket %d.", fd_conexion);
+	log_trace(logger, "Se conecto un cliente por el socket %d.", fd_conexion);
 	return fd_conexion;
 }
 

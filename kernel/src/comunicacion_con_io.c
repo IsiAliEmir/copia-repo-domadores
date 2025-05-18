@@ -9,11 +9,10 @@ void* atender_conexiones_io(void* arg)
 	if(fd_escucha_io == -1)
 		return NULL;
 
-	dispositivos_io = list_create(); // inicializo lista global (luego podria ser necesario sincronizar su acceso).
+	// dispositivos_io = list_create(); // inicializo lista global (PRIMERO SINCRONIZAR PARA QUE NO ROMPA).
 
-	for(int i=0; i<2; i++) // loop de escucha. Por ahora simulo dos conexiones en total, pero luego sera un while(true).
+	while(true) // loop de escucha.
 	{
-		printf("DISPOSITIVO NUMERO %d\n", i+1);
 		log_info(logger_kernel, "Esperando solicitudes de conexion...");
 		int fd_conexion_io = esperar_cliente(fd_escucha_io, logger_kernel); // se queda en accept().
 		if(fd_conexion_io == -1)
@@ -24,22 +23,22 @@ void* atender_conexiones_io(void* arg)
 
 		pthread_t hilo_solicitudes_io; // hilo para manejar multiples solicitudes a un unico dispositivo de IO.
 
-		int res_create = pthread_create(&hilo_solicitudes_io, NULL, manejar_solicitudes_io, fd_conexion_io_ptr);
+		int res_create = pthread_create(&hilo_solicitudes_io, NULL, manejar_solicitudes_io, (void*)fd_conexion_io_ptr);
 		if(res_create != 0)
 		{
 			log_error(logger_kernel, "Error. No se pudo crear el hilo para manejar solicitudes de IO (%s).", strerror(res_create));
 			pthread_exit(NULL);
 		}
-		int res_join = pthread_join(hilo_solicitudes_io, NULL); // TODO: deberia ser un detach!!!
+		int res_join = pthread_detach(hilo_solicitudes_io);
 		if(res_join != 0)
 		{
-			log_error(logger_kernel, "Error. No se pudo joinear el hilo para manejar solicitudes de IO (%s).", strerror(res_join));
+			log_error(logger_kernel, "Error. No se pudo detachear el hilo para manejar solicitudes de IO (%s).", strerror(res_join));
 			pthread_exit(NULL);
 		}
 	}
-	log_info(logger_kernel, "Lista de dispositivos de IO registrados:");
-	list_iterate(dispositivos_io, imprimir_dispositivo);
-	list_destroy_and_destroy_elements(dispositivos_io, eliminar_dispositivo);
+	// log_info(logger_kernel, "Lista de dispositivos de IO registrados:"); // PRIMERO SINCRONIZAR.
+	// list_iterate(dispositivos_io, imprimir_dispositivo); // PRIMERO SINCRONIZAR.
+	// list_destroy_and_destroy_elements(dispositivos_io, eliminar_dispositivo); // PRIMERO SINCRONIZAR.
 
 	cerrar_socket(fd_escucha_io);
 	return NULL;
@@ -53,11 +52,11 @@ void* manejar_solicitudes_io (void* arg)
 	esperar_saludo(fd_conexion_io, logger_kernel);
 	esperar_identificacion(fd_conexion_io);
 
-	for(int i=0; i<2; i++) // loop de peticiones. Por ahora simulo dos peticiones por dispositivo, pero luego sera un while(true).
+	for(int i=0; i<2; i++) // loop de peticiones. POR AHORA SIMULO DOS PETICIONES POR DISPOSITIVO CONECTADO, PERO LUEGO SERA UN WHILE(TRUE).
 	{
-		log_warning(logger_kernel, "Inicio de peticion a IO.");
-		// esperar_aviso_inicio_de_io() // debe recibir (del planificador?) pid y tiempo a enviar (datos simples o un struct?).
-		enviar_peticion_io(fd_conexion_io); // debe aceptar pid y tiempo como parametros (datos simples o un struct?).
+		// esperar_solicitud_io() // debe recibir una solicitud de IO (DEL PLANIFICADOR) con PID y tiempo de uso.
+		log_warning(logger_kernel, "Enviando peticion de uso a un dispositivo de IO.");
+		enviar_peticion_io(fd_conexion_io); // debe poder enviar la peticion como parametro (un struct).
 		esperar_aviso_fin_de_io(fd_conexion_io);
 	}
 	cerrar_socket(fd_conexion_io);
@@ -87,14 +86,14 @@ void esperar_identificacion(int fd_conexion_io)
 		return;
 	}
 	log_info(logger_kernel, "Se registro el dispositivo '%s'.", dispositivo);
-	list_add(dispositivos_io, dispositivo);
+	// list_add(dispositivos_io, dispositivo); // PRIMERO SINCRONIZAR.
 } 
 // Nota: al hacer return, la referencia 'char* dispositivo' desaparece pero la memoria sigue reservada en el heap. Liberar al eliminar la lista!
 
 void enviar_peticion_io(int fd_conexion_io)
 {
-	int pid = 5; // esto deberia llegar por parametro (dato simple o struct?).
-	int tiempo = 5000000; // esto deberia llegar por parametro (dato simple o struct?).
+	int pid = 5; // esto deberia llegar por parametro (en el struct peticion).
+	int tiempo = 10000000; // esto deberia llegar por parametro (en el struct peticion).
 
 	int bytes_enviados = -1;
 
@@ -135,12 +134,12 @@ void esperar_aviso_fin_de_io(int fd_conexion_io)
 	log_debug(logger_kernel, "Se recibieron %d bytes.", bytes_recibidos);
 	if(buffer_fin_de_io == 1)
 	{
-		log_info(logger_kernel, "Fin de IO.");
+		log_info(logger_kernel, "Fin de IO (success).");
 		return;
 	}
 	else if(buffer_fin_de_io == 0)
 	{
-		log_info(logger_kernel, "Fin de IO.");
+		log_info(logger_kernel, "Fin de IO (desconexion).");
 		return;
 	}
 }

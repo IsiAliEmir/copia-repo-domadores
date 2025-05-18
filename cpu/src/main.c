@@ -36,6 +36,10 @@ int main(int argc, char* argv[]){
     extraer_parametros_cpu();
     log_info(logger_cpu, "Inicio de CPU.");
 
+    // -------------------------------------------------------
+    // Conexion con Memoria
+    // -------------------------------------------------------
+
     log_trace(logger_cpu, "Inicio de conexion con Memoria.");
     int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_cpu);
 
@@ -50,12 +54,7 @@ int main(int argc, char* argv[]){
         //se hace close del socket -1?
         //return;
     }
-
     /*
-    // -------------------------------------------------------
-    // Conexion y handshake con Memoria
-    // -------------------------------------------------------
-    
     log_trace(logger_cpu, "Inicio de conexion con Memoria.");
     int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_cpu);
     if(fd_conexion_memoria != -1)
@@ -64,9 +63,9 @@ int main(int argc, char* argv[]){
         enviar_saludo(fd_conexion_memoria, logger_cpu);
         close(fd_conexion_memoria);
     }
-    
+    */
     // -------------------------------------------------------
-    // Conexion y handshake con Kernel (Dispatch)
+    // Conexion con Kernel (Dispatch)
     // -------------------------------------------------------
 
     log_trace(logger_cpu, "Inicio de conexion con Kernel (Dispatch).");
@@ -79,7 +78,7 @@ int main(int argc, char* argv[]){
     }
     
     // -------------------------------------------------------
-    // Conexion y handshake con Kernel (Interrupt)
+    // Conexion con Kernel (Interrupt)
     // -------------------------------------------------------
 
     log_trace(logger_cpu, "Inicio de conexion con Kernel (Interrupt).");
@@ -90,7 +89,6 @@ int main(int argc, char* argv[]){
         enviar_saludo(fd_conexion_kernel_interrupt, logger_cpu);
         close(fd_conexion_kernel_interrupt);
     }
-    */
     
     log_info(logger_cpu, "Fin del programa.");
     log_destroy(logger_cpu);
@@ -99,7 +97,7 @@ int main(int argc, char* argv[]){
 }
 
 // -------------------------------------------------------
-// Cuerpo de funciones auxiliares (cpu_utils.c)
+// Cuerpo de funciones auxiliares (utils_cpu.c)
 // -------------------------------------------------------
 
 void crear_logger_cpu(){

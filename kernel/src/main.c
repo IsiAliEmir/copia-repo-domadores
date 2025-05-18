@@ -77,10 +77,6 @@ int main(){
 	if(res_create_io != 0)
 		log_error(logger_kernel, "Error. No se pudo crear el hilo para atender conexiones de IO (%s).", strerror(res_create_io));
 
-	int res_join_io = pthread_join(hilo_conexiones_io, NULL); // habria que joinearlo al final del programa para que no bloquee a CPU.
-	if(res_join_io != 0)
-		log_error(logger_kernel, "Error. No se pudo joinear el hilo para atender conexiones de IO (%s).", strerror(res_join_io));
-
 	// -------------------------------------------------------
 	// Conexion con CPU (Dispatch) (como server)
 	// -------------------------------------------------------
@@ -123,7 +119,16 @@ int main(){
 		close(fd_escucha_cpu_interrupt);
     }
 
+	// -------------------------------------------------------
+	// Fin del programa (cerrar hilos y liberar recursos)
+	// -------------------------------------------------------
+	
 	log_info(logger_kernel, "Fin del programa.");
+
+	int res_join_io = pthread_join(hilo_conexiones_io, NULL);
+	if(res_join_io != 0)
+		log_error(logger_kernel, "Error. No se pudo joinear el hilo (%s).", strerror(res_join_io));
+
 	log_destroy(logger_kernel);
 	config_destroy(config_kernel);
 	return EXIT_SUCCESS;
