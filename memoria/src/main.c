@@ -41,7 +41,7 @@ void* procesar_cliente(void*);
 
 void procesar_peticion_kernel(int);
 void peticion_para_crear_proceso(t_package*, int);
-op_code verificar_espacio_para_el_proceso(int);
+op_code verificar_espacio_para_el_proceso(int, t_log*);
 
 /*------------------------Mauri------------------------*/
 
@@ -208,11 +208,14 @@ void procesar_peticion_kernel(int socket){
 void peticion_para_crear_proceso(t_package* paquete, int socket){
     //Des-serializar el paquete del proceso
     //codigo de operacion HSKERNEL, tamanio pid, pid, tamanio ruta, ruta de archivo, tamanio tamanio, tamanio a memoria.
-    t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
 
-    //int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
-    //char *pc = (char*)list_get(lista_de_elementos_del_paquete, 1);
-    int tamanio = *(int*)list_get(lista_de_elementos_del_paquete, 2);
+    t_list* lista_de_elementos_del_paquete = NULL;
+    lista_de_elementos_del_paquete = list_create();
+    lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
+
+    int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
+    int tamanio = *(int*)list_get(lista_de_elementos_del_paquete, 1);
+    char *archivo = (char*)list_get(lista_de_elementos_del_paquete, 2);
 
     //Explicacion de los * en los casteos (para los int)
     //-list_get(lista, 0) devuelve un void*
@@ -222,7 +225,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
     //Logica de responder sobre el tamanio
     //Hago funcion para comparar tamanio con el del proceso ingresado: verificar_espacio_para_el_proceso()
     //Esta funcion me va a retornar un op_code de exitoso o error
-    op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(tamanio);
+    op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(tamanio, logger_memoria);
     list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
     t_package* respuesta_a_kernel = crear_paquete(respuesta_del_espacio, buffer_vacio());
     enviar_paquete(respuesta_a_kernel, socket);
@@ -235,12 +238,16 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
 //NOTA: Check last eliminar_paquete
 
 
-op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso){
+op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger){
     if(tam_memoria >= tamanio_del_proceso){
          tam_memoria = tam_memoria - tamanio_del_proceso;
-         printf("Nuevo tamanio de memoria: %d", tam_memoria); 
+         log_info(logger_memoria, "Nuevo tamanio de memoria: %d", tam_memoria);
+         //printf("Nuevo tamanio de memoria: %d", tam_memoria); 
         return SUCCESS;
     } else{
+        log_info(logger_memoria, "No hay suficiente espacio disponible en Memoria");
+        log_info(logger_memoria, "Tamanio disponible en memoria: %d", tam_memoria);
+        log_info(logger_memoria, "Tamanio del proceso a ser inicializado: %d", tamanio_del_proceso);
         return MAX_SIZE_ERROR;
     }
 }

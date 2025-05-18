@@ -83,11 +83,13 @@ int main(){
 	parametros->conexion = fd_conexion_memoria;
 	parametros->logger = logger_kernel;
 
-	//Como es un hilo que nunca termina, crear el pcb antes x el momento
+	//PARA TESTEAR EL PLANI: Creo un proceso y lo encolo en new como prueba
 	t_pcb* procesito1 = crear_pcb("random", 15, logger_kernel);
 	encolar_en_new(procesito1, logger_kernel);
 	
+	//(Descomentar si se desea probar el planificador de largo plazo)
 	//iniciar_planificador_largo_plazo(logger_kernel, parametros);
+	//NOTA: tiene un pthread_join adentro. Se queda ciclando... Con pthread_detach da seg fault al final
 
 	free(parametros->algoritmo);
 	free(parametros);
@@ -99,10 +101,6 @@ int main(){
 	//Se aniadio una linea a la funcion iniciar_servidor() en Servidor.c:
 	//setsockopt(fd_escucha, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
 	//Libera el socket
-
-	//iniciar_planificador_largo_plazo() tiene un pthread_join adentro.
-	//Si se quiere probar las conexione siguientes comentarlo. Sino se queda como ciclando...
-	//Con pthread_detach da seg fault al final
 
 	// -------------------------------------------------------
 	// Conexion con IO (como server)

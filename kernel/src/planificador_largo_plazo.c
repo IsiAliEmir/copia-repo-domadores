@@ -39,15 +39,16 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
 
 //Falta establecer conexion a memoria previamente asi utilizo el socket.
 
-void intentar_inicializar_procesos_bloqueados(int socket_memoria){
+void intentar_inicializar_procesos_bloqueados(struct_parametros_planificador_largo_plazo* parametros){
     int i = 0;
     while (i < list_size(cola_new_bloqueados_por_memoria)){
         t_pcb* proceso_a_inicializar = list_get(cola_new_bloqueados_por_memoria, i);
 
-        if (pedir_crear_proceso_en_memoria(proceso_a_inicializar, socket_memoria)) {
+        if (pedir_crear_proceso_en_memoria(proceso_a_inicializar, parametros->conexion) == SUCCESS) {
 
             pthread_mutex_lock(&mutex_ready);
             proceso_a_inicializar->estado = READY;
+            log_info(parametros->logger, "## (%d) Pasa del estado NEW al estado READY",proceso_a_inicializar->pid);
             //proceso_a_inicializar->temporal = temporal_create();
             list_add(cola_ready, proceso_a_inicializar);
             pthread_mutex_unlock(&mutex_ready);
@@ -78,14 +79,14 @@ void planificar_largo_plazo_con_fifo(struct_parametros_planificador_largo_plazo*
         }
 
         //Intento de inicializar aquellos procesos rechazados por memoria debudo a su tamanio previamente
-        intentar_inicializar_procesos_bloqueados(parametros->conexion);
+        intentar_inicializar_procesos_bloqueados(parametros);
 
         //Si no hay más procesos bloqueados por memoria, proceso la cola NEW
         if (list_is_empty(cola_new_bloqueados_por_memoria)){
             while (!list_is_empty(cola_new)) {
                 t_pcb* pcb = list_get(cola_new,0);
 
-                if (pedir_crear_proceso_en_memoria(pcb, parametros->conexion)){
+                if (pedir_crear_proceso_en_memoria(pcb, parametros->conexion) == SUCCESS){
 
                     pthread_mutex_lock(&mutex_ready);
                     pcb->estado = READY;
@@ -102,6 +103,7 @@ void planificar_largo_plazo_con_fifo(struct_parametros_planificador_largo_plazo*
                     //No pudo ser inicializado, se bloquea por memoria
                     list_remove(cola_new, 0);// Eliminar de NEW para no intentar de nuevo
                     list_add(cola_new_bloqueados_por_memoria, pcb); //Se va a bloqueados por memoria
+                    log_info(parametros->logger, "Proceso (%d) es aniadido a la lista de procesos en espera por espacio en Memoria",pcb->pid);
                     break; // Importante: dejar de procesar NEW si uno no pudo iniciar
                 }
             }
