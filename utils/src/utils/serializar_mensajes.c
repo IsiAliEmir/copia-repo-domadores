@@ -113,3 +113,5 @@ void eliminar_paquete(t_package* paquete){
 }
 
 
+//NOTA: Check last enviar_paquete
+//NOTA: Check last eliminar_paquete

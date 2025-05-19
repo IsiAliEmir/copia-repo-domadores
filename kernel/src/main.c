@@ -39,18 +39,20 @@ int main(){
 	parametros->logger = logger_kernel;
 
 	//PARA TESTEAR EL PLANI: Creo un proceso y lo encolo en new como prueba
-	t_pcb* procesito1 = crear_pcb("random", 15, logger_kernel);
+	t_pcb* procesito1 = crear_pcb("Instrucciones", 15, logger_kernel);
 	encolar_en_new(procesito1, logger_kernel);
+	//En el caso del primer proceso el nombre del Archivo vendra del segundo parametro de consola
+	//El resto de los nombres de los demas procesos es el segundo parametro de la syscall INIT_PROC
 
-	t_pcb* procesito2 = crear_pcb("random", 4, logger_kernel);
-	encolar_en_new(procesito2, logger_kernel);
+	//t_pcb* procesito2 = crear_pcb("NOMBRE_PROCESO2", 4, logger_kernel);
+	//encolar_en_new(procesito2, logger_kernel);
 
-	t_pcb* procesito3 = crear_pcb("random", 5, logger_kernel);
-	encolar_en_new(procesito3, logger_kernel);
+	//t_pcb* procesito3 = crear_pcb("NOMBRE_PROCESO3", 5, logger_kernel);
+	//encolar_en_new(procesito3, logger_kernel);
 	
 	//(Descomentar si se desea probar el planificador de largo plazo)
-	//iniciar_planificador_largo_plazo(logger_kernel, parametros);
-	//NOTA: tiene un pthread_join adentro. Se queda ciclando... Con pthread_detach da seg fault al final
+	iniciar_planificador_largo_plazo(logger_kernel, parametros);
+	//NOTA: tiene un pthread_join adentro. Se queda ciclando...
 
 	free(parametros->algoritmo);
 	free(parametros);

@@ -1,6 +1,10 @@
 #include <utils/utils.h>
 #include <utils/structsHS.h>
 #include <utils/serializar_mensajes.h>
+#include "proceso_en_memoria.h"
+
+#include <sys/types.h>
+//tiene ssize_t
 
 //#include "../../utils/src/utils/serializar_mensajes.h"
 //PASAR TODOS ESTOS INCLUDE, PROTOTIPOS Y VARIABLES A MAIN.H
@@ -20,6 +24,7 @@ char* path_swapfile;
 char* retard_swap;
 char* log_level;
 char* dump_path;
+char* path_instrucciones;
 
 void crear_logger_memoria(void);
 void crear_config_memoria(void);
@@ -95,6 +100,7 @@ void extraer_parametros_memoria(){
     retard_swap = config_get_string_value(config_memoria, "RETARDO_SWAP");
     log_level = config_get_string_value(config_memoria, "LOG_LEVEL");
     dump_path = config_get_string_value(config_memoria, "DUMP_PATH");
+    path_instrucciones = config_get_string_value(config_memoria, "PATH_INSTRUCCIONES");
 }
 
 /*------------------------Mauri------------------------*/
@@ -217,28 +223,79 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
 
     int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
     int tamanio = *(int*)list_get(lista_de_elementos_del_paquete, 1);
-    char *archivo = (char*)list_get(lista_de_elementos_del_paquete, 2);
+    char *archivo = (char*)list_get(lista_de_elementos_del_paquete, 2); //Nombre del archivo
+    char* ruta_archivo = string_new();
+    string_append(&ruta_archivo, path_instrucciones);
+    string_append(&ruta_archivo, archivo);
+    //No olvidar liberar char* archivo
+    //No olvidar liberar char* ruta_archivo
 
     //Explicacion de los * en los casteos (para los int)
     //-list_get(lista, 0) devuelve un void*
     //-Lo casteás a int* porque sabés que apunta a un int
     //-El * te da el valor al que apunta ese puntero
 
-    //Logica de responder sobre el tamanio
-    //Hago funcion para comparar tamanio con el del proceso ingresado: verificar_espacio_para_el_proceso()
-    //Esta funcion me va a retornar un op_code de exitoso o error
+    //Funcion comparar tamanio memoria disponible con el del proceso ingresado. Retornar un op_code de exitoso o error
     op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(tamanio, logger_memoria);
+    
+    if(respuesta_del_espacio == SUCCESS){
+
+        //Creo un t_proceso en memoria con los datos de arriba
+        t_proceso* proceso = crear_proceso_en_memoria(pid, tamanio, ruta_archivo);
+
+        t_list* lista_de_instrucciones = NULL;
+        lista_de_instrucciones = list_create();
+
+        FILE* file_instrucciones = fopen(proceso->archivo, "r");
+        if(file_instrucciones == NULL){
+            list_destroy_and_destroy_elements(lista_de_instrucciones, free);
+            log_error(logger_memoria, "No se pudo leer el archivo");
+
+            //Mensaje de error a kernel. Motivo PATH ERROR
+            //t_package* respuesta = crear_paquete(PATH_ERROR, buffer_vacio());
+            //enviar_paquete(respuesta, socket);
+            //eliminar_paquete(respuesta);
+
+            //free de cada debido campo de t_proceso* proceso 
+            free(proceso); // borramos memoria
+            return;
+        }
+
+        /* Funcion ssize_t getline(char **line, size_t *len, FILE *archivo; */
+        // Primer parametro **line: Puntero a buffer donde se almacena la línea leída. Si es NULL, la función lo asignará dinámicamente (usa malloc).
+        // Segundo parametro *len: Puntero a longitud del buffer. Si *lineptr es NULL, getline lo usará para asignar memoria.
+        // Tercer parametro archivo: El flujo de entrada (archivo).
+        
+        size_t len = 0;    //tamanio de la linea leida
+        char* line = NULL; //linea leida
+
+        ssize_t read; //cant de caracteres leido
+        
+        while((read = getline(&line, &len, file_instrucciones)) != -1){
+            char *token_sin_salto_de_linea = strtok(line, "\n");
+            char* instruccion = string_duplicate(token_sin_salto_de_linea);
+            list_add(lista_de_instrucciones, instruccion);
+        }
+        free(line);
+        fclose(file_instrucciones);
+
+        proceso->instrucciones = lista_de_instrucciones;
+
+        //A modo de verificacion, printeo en consola las instrucciones de este proceso
+        list_iterate(lista_de_instrucciones, mostrar_instruccion);
+
+        //DEBERIA TENER UNA LISTA DE PROCESOS EN MEMORIA? Cada nodo es un proceso con su pid y sus instrucciones
+        //list_add(list_procesos_activos_en_memoria, proceso);
+
+        //Nota: No olvidar eliminar lista de instrucciones cuando finalize el proceso. (En Alg. Corto Plazo)
+        //list_destroy_and_destroy_elements(lista_de_instrucciones, free);
+    }
+    
     list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
     t_package* respuesta_a_kernel = crear_paquete(respuesta_del_espacio, buffer_vacio());
     enviar_paquete(respuesta_a_kernel, socket);
     eliminar_paquete(respuesta_a_kernel);
-
-    //Camino feliz. Crearia el proceso en lo de multipaginacion etc... checkpoint 3
-    //Camino del error. Casi terminado como arriba.
 }
-//NOTA: Check last enviar_paquete
-//NOTA: Check last eliminar_paquete
-
 
 op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger){
     if(tam_memoria >= tamanio_del_proceso){
