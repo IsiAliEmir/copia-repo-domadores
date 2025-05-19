@@ -1,11 +1,12 @@
 #ifndef COMUNICACION_CON_IO_H
 #define COMUNICACION_CON_IO_H
 
-#include "utils_kernel.h"
-
 #define MAX_BUFFER_SIZE 50
 
+#include <utils/utils.h>
+
 extern t_list* dispositivos_io;
+extern pthread_t hilo_conexiones_io;
 
 void* atender_conexiones_io(void*);
 void* manejar_solicitudes_io (void*);

@@ -1,15 +1,11 @@
-#include <utils/structsHS.h>
 #include "utils_kernel.h"
 #include "comunicacion_con_io.h"
 #include "planificador_largo_plazo.h"
 #include "procesos.h" //tiene serializar_mensajes.h adentro
 
-bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*); //mejor void no?
-
 int main(){
-	crear_logger_kernel();
-    crear_config_kernel();
-    extraer_parametros_kernel();
+
+	iniciar_programa();
 
 	// -------------------------------------------------------
 	// Conexion con Memoria. 
@@ -22,7 +18,7 @@ int main(){
 	cola_new_bloqueados_por_memoria = list_create();
 	cola_ready = list_create();
 
-	log_trace(logger_kernel, "Inicio de conexion con Memoria.");
+	log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
 
 	if(fd_conexion_memoria != -1){
@@ -70,8 +66,6 @@ int main(){
 	// -------------------------------------------------------
 	// Conexion con IO (como server)
 	// -------------------------------------------------------
-	
-	pthread_t hilo_conexiones_io; // hilo para atender conexiones de multiples dispositivos de IO.
 
 	int res_create_io = pthread_create(&hilo_conexiones_io, NULL, atender_conexiones_io, NULL);
 	if(res_create_io != 0)
@@ -81,7 +75,7 @@ int main(){
 	// Conexion con CPU (Dispatch) (como server)
 	// -------------------------------------------------------
 
-	log_trace(logger_kernel, "Inicio de conexion con CPU (Dispatch).");
+	log_trace(logger_kernel, "Inicio de comunicacion con CPU (Dispatch).");
 	int fd_escucha_cpu_dispatch = iniciar_servidor(puerto_escucha_dispatch, logger_kernel);
 	int fd_conexion_cpu_dispatch = -1;
 	
@@ -92,7 +86,6 @@ int main(){
 	}
 	if(fd_conexion_cpu_dispatch != -1)
     {
-        log_info(logger_kernel, "Inicio de handshake.");
         esperar_saludo(fd_conexion_cpu_dispatch, logger_kernel);
 		close(fd_conexion_cpu_dispatch);
 		close(fd_escucha_cpu_dispatch);
@@ -102,7 +95,7 @@ int main(){
 	// Conexion con CPU (Interrupt) (como server)
 	// -------------------------------------------------------
 
-	log_trace(logger_kernel, "Inicio de conexion con CPU (Interrupt).");
+	log_trace(logger_kernel, "Inicio de comunicacion con CPU (Interrupt).");
 	int fd_escucha_cpu_interrupt = iniciar_servidor(puerto_escucha_interrupt, logger_kernel);
 	int fd_conexion_cpu_interrupt = -1;
 	
@@ -113,55 +106,10 @@ int main(){
 	}
 	if(fd_conexion_cpu_interrupt != -1)
     {
-        log_info(logger_kernel, "Inicio de handshake.");
         esperar_saludo(fd_conexion_cpu_interrupt, logger_kernel);
 		close(fd_conexion_cpu_interrupt);
 		close(fd_escucha_cpu_interrupt);
     }
 
-	// -------------------------------------------------------
-	// Fin del programa (cerrar hilos y liberar recursos)
-	// -------------------------------------------------------
-	
-	log_info(logger_kernel, "Fin del programa.");
-
-	int res_join_io = pthread_join(hilo_conexiones_io, NULL);
-	if(res_join_io != 0)
-		log_error(logger_kernel, "Error. No se pudo joinear el hilo (%s).", strerror(res_join_io));
-
-	log_destroy(logger_kernel);
-	config_destroy(config_kernel);
-	return EXIT_SUCCESS;
-}
-
-// -------------------------------------------------------
-// Cuerpo de funciones auxiliares
-// -------------------------------------------------------
-
-bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_code hs_module_expected, t_log *logger){
-    int HS_Recv_A = -1;
-    int HS_Send_A = -1;
-    int HS_Origin = hs_module_origin;
-    int HS_Expected = hs_module_expected;
-
-    // Mando quien soy
-    send(socket_server, &HS_Origin, sizeof(int), 0);
-
-    // Recibo quien es el otro
-    recv(socket_server, &HS_Recv_A, sizeof(int), MSG_WAITALL);
-
-    // Chequeo si es el modulo que espero
-    if (HS_Recv_A == HS_Expected){
-        log_info(logger, "Handshake valido - Conexion aceptada");
-        HS_Send_A = HSOK;
-    }
-    else{
-        log_warning(logger, "Handshake invalido - Conexion rechazada");
-        HS_Send_A = HSFAIL;
-    }
-    
-    // Mando estado del handshake. Confirmacion o no de la conexion.
-    send(socket_server, &HS_Send_A, sizeof(int), 0);
-
-    return (HS_Send_A == HSOK);
+	finalizar_programa();
 }

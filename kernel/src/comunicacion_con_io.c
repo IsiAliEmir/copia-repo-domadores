@@ -1,6 +1,8 @@
 #include "comunicacion_con_io.h"
+#include "utils_kernel.h"
 
 t_list* dispositivos_io = NULL;
+pthread_t hilo_conexiones_io = -1;
 
 void* atender_conexiones_io(void* arg)
 {
@@ -9,20 +11,19 @@ void* atender_conexiones_io(void* arg)
 	if(fd_escucha_io == -1)
 		return NULL;
 
-	// dispositivos_io = list_create(); // inicializo lista global (PRIMERO SINCRONIZAR PARA QUE NO ROMPA).
-
 	while(true) // loop de escucha.
 	{
 		log_info(logger_kernel, "Esperando solicitudes de conexion...");
 		int fd_conexion_io = esperar_cliente(fd_escucha_io, logger_kernel); // se queda en accept().
 		if(fd_conexion_io == -1)
 			break;
+		esperar_saludo(fd_conexion_io, logger_kernel);
+		esperar_identificacion(fd_conexion_io);
 
 		int* fd_conexion_io_ptr = malloc(sizeof(int)); // se necesita para, y se libera dentro de, menejar_solicitudes_io().
 		*fd_conexion_io_ptr = fd_conexion_io;
 
-		pthread_t hilo_solicitudes_io; // hilo para manejar multiples solicitudes a un unico dispositivo de IO.
-
+		pthread_t hilo_solicitudes_io;
 		int res_create = pthread_create(&hilo_solicitudes_io, NULL, manejar_solicitudes_io, (void*)fd_conexion_io_ptr);
 		if(res_create != 0)
 		{
@@ -36,10 +37,6 @@ void* atender_conexiones_io(void* arg)
 			pthread_exit(NULL);
 		}
 	}
-	// log_info(logger_kernel, "Lista de dispositivos de IO registrados:"); // PRIMERO SINCRONIZAR.
-	// list_iterate(dispositivos_io, imprimir_dispositivo); // PRIMERO SINCRONIZAR.
-	// list_destroy_and_destroy_elements(dispositivos_io, eliminar_dispositivo); // PRIMERO SINCRONIZAR.
-
 	cerrar_socket(fd_escucha_io);
 	return NULL;
 }
@@ -48,9 +45,6 @@ void* manejar_solicitudes_io (void* arg)
 {
 	int fd_conexion_io = *(int*)arg;
 	free(arg);
-
-	esperar_saludo(fd_conexion_io, logger_kernel);
-	esperar_identificacion(fd_conexion_io);
 
 	for(int i=0; i<2; i++) // loop de peticiones. POR AHORA SIMULO DOS PETICIONES POR DISPOSITIVO CONECTADO, PERO LUEGO SERA UN WHILE(TRUE).
 	{
@@ -86,7 +80,7 @@ void esperar_identificacion(int fd_conexion_io)
 		return;
 	}
 	log_info(logger_kernel, "Se registro el dispositivo '%s'.", dispositivo);
-	// list_add(dispositivos_io, dispositivo); // PRIMERO SINCRONIZAR.
+	list_add(dispositivos_io, dispositivo);
 } 
 // Nota: al hacer return, la referencia 'char* dispositivo' desaparece pero la memoria sigue reservada en el heap. Liberar al eliminar la lista!
 

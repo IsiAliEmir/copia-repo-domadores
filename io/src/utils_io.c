@@ -7,6 +7,18 @@ char* puerto_kernel = NULL;
 char* log_level = NULL;
 int fd_conexion = -1;
 
+void iniciar_programa(int argc)
+{
+    crear_logger_io();
+    crear_config_io();
+    extraer_parametros_io();
+    if (argc != 2)
+    {
+        log_error(logger_io, "Error. Debe ingresarse un nombre de dispositivo de IO como parametro de entrada.");
+        finalizar_programa(EXIT_FAILURE);
+    }
+}
+
 void crear_logger_io()
 {
     if((logger_io = log_create("io.log", "IO", true, LOG_LEVEL_TRACE)) == NULL)
@@ -31,18 +43,6 @@ void extraer_parametros_io()
     ip_kernel = config_get_string_value(config_io, "IP_KERNEL");
     puerto_kernel = config_get_string_value(config_io, "PUERTO_KERNEL");
     log_level = config_get_string_value(config_io, "LOG_LEVEL");
-}
-
-void iniciar_programa(int argc)
-{
-    crear_logger_io();
-    crear_config_io();
-    extraer_parametros_io();
-    if (argc != 2)
-    {
-        log_error(logger_io, "Error. Debe ingresarse un nombre de dispositivo de IO como parametro de entrada.");
-        finalizar_programa(EXIT_FAILURE);
-    }
 }
 
 void finalizar_programa(int status)
