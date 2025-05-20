@@ -14,3 +14,13 @@
 06-05-2025
 - [ ] Chequear que todo los sockets de conexion, punteros, estructuras declaradas se liberen. Elses de validaciones
 
+20-05-2025
+(Habiendo creado el archivo "Instrucciones" con las instrucciones en /home/utnso/scripts/)
+
+Orden de ejecucion:
+1- Levantar modulo Memoria
+2- Levantar modulo Kernel
+3- En Kernel, apretar ENTER para iniciar el planificador
+4- Levantar modulo CPU
+5- En Kernel, apretar ENTER para enviar proceso a ejecutar a la CPU. (Esto es temporal hasta que el planificador de corto plazo sea quien envie los procesos a ejecutar a las CPUs disponibles)
+

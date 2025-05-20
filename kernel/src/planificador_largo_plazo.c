@@ -3,7 +3,7 @@
 pthread_t thr_largo_plazo;
 
 void iniciar_planificador_largo_plazo(t_log* logger, struct_parametros_planificador_largo_plazo* parametros){
-    presionar_enter();
+    presionar_enter(logger);
     log_info(logger, "Inicio de planificador de largo plazo");
     pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)parametros);
     pthread_join(thr_largo_plazo, NULL);
@@ -12,9 +12,9 @@ void iniciar_planificador_largo_plazo(t_log* logger, struct_parametros_planifica
 //El parametro del hilo es un struct con el socket de conexion a memoria y el string del algoritmo a utilizar para el planificador de largo plazo
 
 
-void presionar_enter(){
+void presionar_enter(t_log* logger){
     char buffer[10];
-    printf("Planificador en STOP. Presione ENTER para iniciar.\n");
+    log_debug(logger, "Planificador en STOP. Presione ENTER para iniciar.\n");
     fgets(buffer, sizeof(buffer), stdin);
     while(strcmp(buffer, "\n") != 0){
         fgets(buffer, sizeof(buffer), stdin);

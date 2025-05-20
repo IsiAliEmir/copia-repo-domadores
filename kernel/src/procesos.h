@@ -14,6 +14,8 @@
 
 #include <utils/serializar_mensajes.h>
 
+#include <utils/structs_hs.h>
+
 //#include <commons/collections/queue.h> Seria si solo necesitaramos implementar colas FIFO, en vez de listas ?
 
 typedef enum{
@@ -26,27 +28,10 @@ typedef enum{
     EXIT
 } t_estado;
 
-//typedef enum{
-//    FIFO,
-//    PMCP
-//} t_algoritmo;
-
 typedef enum{
     NONE,
     MOTIVO_X
 } t_motivo_devolucion;
-
-/*
-
-typedef enum{
-    check
-} t_motivo_bloqueo;
-
-typedef enum{
-    check
-} t_motivo_desalojo;
-
-*/
 
 typedef struct{
     uint32_t pid;
@@ -58,13 +43,6 @@ typedef struct{
     t_temporal* temporal; //De aca se sacan las metricas del estado: MT y ME
 } t_pcb;
 
-typedef enum{
-    CREAR_PROCESO,
-    SUCCESS,
-    MAX_SIZE_ERROR,
-    SIZE_ERROR
-    //PATH_ERROR
-} op_code;
 
 extern int pid_counter;
 

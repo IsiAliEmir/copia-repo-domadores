@@ -1,0 +1,6 @@
+#ifndef OPERACIONES_CPU_H
+#define OPERACIONES_CPU_H
+
+
+
+#endif /* OPERACIONES_CPU_H_ */

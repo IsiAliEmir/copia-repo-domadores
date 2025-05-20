@@ -1,5 +1,6 @@
 #include <utils/utils.h>
 #include <utils/structs_hs.h>
+#include "ciclo_de_instrucciones.h"
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (cpu_utils.h)
@@ -44,7 +45,7 @@ int main(int argc, char* argv[]){
     if(fd_conexion_memoria != -1){
         log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_memoria, HSCPU, HSMEMORIA, logger_cpu);
-        close(fd_conexion_memoria);
+        //close(fd_conexion_memoria);
     }
 
     // -------------------------------------------------------
@@ -56,7 +57,7 @@ int main(int argc, char* argv[]){
     if(fd_conexion_kernel_dispatch != -1){
         log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_kernel_dispatch, HSCPU, HSKERNEL, logger_cpu);
-        close(fd_conexion_kernel_dispatch);
+        //close(fd_conexion_kernel_dispatch);
         } else{
         log_error(logger_cpu, "Error al conectar con Kernel Interrupt");
     }
@@ -73,7 +74,38 @@ int main(int argc, char* argv[]){
         close(fd_conexion_kernel_interrupt);
     }
     
+    // -------------------------------------------------------
+    // Ciclo de instrucciones
+    // -------------------------------------------------------
+    
+    t_contexto_cpu* cpu = malloc(sizeof(t_contexto_cpu));
 
+    recibir_proceso_a_ejecutar(logger_cpu, fd_conexion_kernel_dispatch, cpu);
+    //bool flag_interrupt = false;
+    //bool flag_desalojo = false;
+
+    fetch(logger_cpu, cpu, fd_conexion_memoria);
+    //do{
+    //    fetch();
+    //    decode();
+    //    execute();
+        
+        /*if(!flag_desalojo && !flag_interrupt){
+            free(contexto->instruccion);
+            contexto->instruccion = NULL;
+            string_array_destroy(contexto->instruccion_parametros);
+            contexto->instruccion_parametros = NULL;
+        }*/
+    //    } while(!flag_desalojo && !flag_interrupt);
+
+    /*
+    if (flag_interrupt){
+        if(motivo_desalojo == CONTINUE){
+            motivo_desalojo = INTERRUPCION;
+        }
+        // flag_interrupt = false;
+    }*/
+    
 
     log_info(logger_cpu, "Fin del programa.");
     log_destroy(logger_cpu);

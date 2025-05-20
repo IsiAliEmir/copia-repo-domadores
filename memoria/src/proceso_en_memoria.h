@@ -17,7 +17,7 @@ typedef struct{
 } t_proceso;
 
 t_proceso* crear_proceso_en_memoria(int, int, char* );
-
+t_proceso* buscar_pid_en_memoria(int, t_list*);
 void mostrar_instruccion(void*);
 
 #endif /* PROCESO_EN_MEMORIA_H_ */

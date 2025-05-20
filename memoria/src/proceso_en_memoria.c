@@ -17,3 +17,13 @@ void mostrar_instruccion(void* instruccion_void){
     char* instruccion = (char*)instruccion_void;
     printf("Instrucción: %s\n", instruccion);
 }
+
+t_proceso* buscar_pid_en_memoria(int pid_buscado, t_list* lista_de_pids){
+    for (int i = 0; i < list_size(lista_de_pids); i++){
+        t_proceso* proceso= list_get(lista_de_pids, i);
+        if (proceso->pid == pid_buscado){
+            return proceso;
+        }
+    }
+    return NULL;
+}

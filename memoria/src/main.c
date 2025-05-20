@@ -40,6 +40,8 @@ pthread_t thr_server; // Hilo principal del servidor. Ncesario ya que en el main
 pthread_t thr_server_conn; // Hilo para manejar conexiones individuales de clientes
 t_client_connection *connection_info = NULL;
 
+t_list* lista_de_pids = NULL;
+
 int hs_server_to_module_get_type(int, hs_code, t_log*);
 void* comenzar_servidor_escucha();
 void* procesar_cliente(void*);
@@ -47,6 +49,11 @@ void* procesar_cliente(void*);
 void procesar_peticion_kernel(int);
 void peticion_para_crear_proceso(t_package*, int);
 op_code verificar_espacio_para_el_proceso(int, t_log*);
+
+void procesar_peticion_cpu(int);
+void obtener_instruccion(t_log*, t_package*, int, t_list*);
+void read_mem(t_package*, int);
+void write_mem(t_package*, int);
 
 /*------------------------Mauri------------------------*/
 
@@ -56,6 +63,7 @@ int main(){
     extraer_parametros_memoria();
 
 	log_info(logger_memoria, "Inicio de Memoria.");
+    lista_de_pids = list_create();
 
     pthread_create(&thr_server, 0, comenzar_servidor_escucha, NULL);
 
@@ -145,7 +153,7 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
             break;
         case HSCPU:
             log_info(logger_memoria, "Se conecto una CPU. FD del socket: %d", conn->socket);
-            //procesar_peticion_cpu(conn->socket);
+            procesar_peticion_cpu(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo CPU");
             break;
         default:
@@ -257,7 +265,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
         list_iterate(lista_de_instrucciones, mostrar_instruccion);
 
         //DEBERIA TENER UNA LISTA DE PROCESOS EN MEMORIA? Cada nodo es un proceso con su pid y sus instrucciones
-        //list_add(list_procesos_activos_en_memoria, proceso);
+        list_add(lista_de_pids, proceso);
 
         //Nota: No olvidar eliminar lista de instrucciones cuando finalize el proceso. (En Alg. Corto Plazo)
         //list_destroy_and_destroy_elements(lista_de_instrucciones, free);
@@ -282,3 +290,83 @@ op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger
         return MAX_SIZE_ERROR;
     }
 }
+
+/*---- Operaciones Memoria con CPU ----*/
+
+void procesar_peticion_cpu(int socket_cliente){
+    // Mantengo conectada la CPU hasta que haya un error o un mensaje desconocido
+    bool error = false;
+    while(!error){
+        log_debug(logger_memoria, "Esperando mensaje de CPU");
+        t_package* paquete = recibir_paquete(socket_cliente);
+        log_info(logger_memoria, "Paquete con codigo de operacion recibido de CPU");
+        switch (paquete->codigo_operacion){
+            case OBTENER_INSTRUCCION:
+                obtener_instruccion(logger_memoria, paquete, socket_cliente, lista_de_pids);
+                break;
+            case READ_MEM:
+                read_mem(paquete, socket_cliente);
+                break;
+            case WRITE_MEM:
+                write_mem(paquete, socket_cliente);
+                break;
+            default:
+                error = true;
+                break;
+        }
+        eliminar_paquete(paquete);
+    }
+}
+
+
+void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, t_list* lista_de_pids){
+
+    t_list* lista = NULL;
+    lista = list_create();
+    lista = deserealizar_paquete(paquete);
+
+    int pid = *((int *)list_get(lista, 0));
+    int pc = *((int *)list_get(lista, 1));
+
+    t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
+
+    if (proceso == NULL){
+        list_destroy_and_destroy_elements(lista, free);
+        log_error(logger, "Proceso no encontrado: %d", pid);
+        t_package* paquete_respuesta = crear_paquete(PID_NOT_FOUND, buffer_vacio());
+        enviar_paquete(paquete_respuesta, socket_cliente);
+        eliminar_paquete(paquete_respuesta);
+        return;
+    }
+
+    //Validacion PC obtenido mayor a la cant de instruciones del proceso
+    /*
+    if (pc >= list_size(proceso->instrucciones)){
+        list_destroy_and_destroy_elements(lista, free);
+        log_error(logger, "No existe la instruccion a la que se desea acceder pid: %d. pc: %d", pid, pc);
+        t_package* paquete_respuesta = crear_paquete(INSTRUCCION_NOT_FOUND, buffer_vacio());
+        enviar_paquete(paquete_respuesta, socket_cliente);
+        eliminar_paquete(paquete_respuesta);
+        return;
+    }
+    */
+
+    //Obtengo la instruccion de la lista de instrucciones del proceso de acuerdo al PC. 
+    //char* instruccion = string_duplicate( (char*)list_get(proceso->instrucciones, pc) );
+    char* instruccion = string_duplicate( strtok((char*)list_get(proceso->instrucciones, pc), "\n") );
+
+    t_package* paquete_respuesta = crear_paquete(INSTRUCCION, buffer_vacio());
+    int32_t tamanio = string_length(instruccion) + 1;
+    agregar_a_paquete(paquete_respuesta, instruccion, tamanio);
+    enviar_paquete(paquete_respuesta, socket_cliente);
+
+    log_info(logger, "## Obtener instrucción PID: %d - Instrucción: %s", pid, instruccion);
+
+    eliminar_paquete(paquete_respuesta);
+    list_destroy_and_destroy_elements(lista, free);
+    free(instruccion);
+}
+
+void read_mem(t_package* paquete, int socket_cliente){}
+
+void write_mem(t_package* paquete, int socket_cliente){}

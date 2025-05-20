@@ -7,6 +7,8 @@
 int server_kernel_dispatch = -1;
 int server_kernel_interrupt = -1;
 
+int socket_una_cpu = -1;
+
 pthread_t thr_server_kernel_dispatch;
 pthread_t thr_cpu_dispatch;
 
@@ -14,9 +16,10 @@ pthread_t thr_server_kernel_interrupt;
 pthread_t thr_cpu_interrupt;
 
 void* comenzar_servidor_kernel_dispatch();
-void* atender_dispatch_cpu();
+void* atender_dispatch_cpu(void*);
 void* comenzar_servidor_kernel_interrupt();
 void* atender_interrupt_cpu();
+void enviar_proceso_a_cpu(t_pcb*, int);
 
 int main(){
 
@@ -88,9 +91,13 @@ int main(){
 	
 	//(Descomentar si se desea probar el planificador de largo plazo)
 	//iniciar_planificador_largo_plazo(logger_kernel, parametros);
-	presionar_enter();
+	presionar_enter(logger_kernel);
     log_info(logger_kernel, "Inicio de planificador de largo plazo");
     pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)parametros);
+
+	log_debug(logger_kernel, "Conecte la CPU y presione ENTER para enviarle el proceso\n");
+	getchar();
+	enviar_proceso_a_cpu(procesito1, socket_una_cpu);
 
     pthread_join(thr_largo_plazo, NULL);
 	//pthread_detach(thr_largo_plazo);
@@ -124,6 +131,7 @@ void* comenzar_servidor_kernel_dispatch(){
 		t_client_connection *connection_info_dispatch = NULL;
 		connection_info_dispatch = malloc(sizeof(t_client_connection));
         connection_info_dispatch->socket = esperar_cliente(server_kernel_dispatch, logger_kernel);
+		socket_una_cpu = connection_info_dispatch->socket;
 
         if (connection_info_dispatch->socket != -1){
             //Handshake. Soy Servidor y me dice quien es el cliente.
@@ -144,7 +152,7 @@ void* comenzar_servidor_kernel_dispatch(){
     pthread_exit(0); //funcionamiento ?
 }
 
-void* atender_dispatch_cpu(){
+void* atender_dispatch_cpu(void* connection_info){
 	log_info(logger_kernel, "Se conecto una CPU por puerto DISPATCH.");
 	return NULL;
 }
