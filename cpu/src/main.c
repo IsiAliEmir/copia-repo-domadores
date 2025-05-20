@@ -70,11 +70,13 @@ int main(int argc, char* argv[]){
 
     log_trace(logger_cpu, "Inicio de conexion con Kernel (Dispatch).");
     int fd_conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_kernel_dispatch, logger_cpu);
-    if(fd_conexion_kernel_dispatch != -1)
-    {
+    if(fd_conexion_kernel_dispatch != -1){
         log_info(logger_cpu, "Inicio de handshake.");
-        enviar_saludo(fd_conexion_kernel_dispatch, logger_cpu);
+        hs_client_to_module_valid(fd_conexion_kernel_dispatch, HSCPU, HSKERNEL, logger_cpu);
+        //enviar_saludo(fd_conexion_kernel_dispatch, logger_cpu);
         close(fd_conexion_kernel_dispatch);
+        } else{
+        log_error(logger_cpu, "Error al conectar con la memoria");
     }
     
     // -------------------------------------------------------
