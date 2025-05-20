@@ -10,9 +10,14 @@ int server_kernel_interrupt = -1;
 pthread_t thr_server_kernel_dispatch;
 pthread_t thr_cpu_dispatch;
 
+pthread_t thr_server_kernel_interrupt;
+pthread_t thr_cpu_interrupt;
+
 int hs_server_to_module_get_type(int, hs_code, t_log*); //structHS.c
 void* comenzar_servidor_kernel_dispatch();
 void* atender_dispatch_cpu();
+void* comenzar_servidor_kernel_interrupt();
+void* atender_interrupt_cpu();
 
 int main(){
 
@@ -30,6 +35,7 @@ int main(){
 	// -------------------------------------------------------
 
 	pthread_create(&thr_server_kernel_dispatch, 0, comenzar_servidor_kernel_dispatch, NULL);
+	
 	/*
 	log_trace(logger_kernel, "Inicio de comunicacion con CPU (Dispatch).");
 	int fd_escucha_cpu_dispatch = iniciar_servidor(puerto_escucha_dispatch, logger_kernel);
@@ -46,11 +52,14 @@ int main(){
 		close(fd_conexion_cpu_dispatch);
 		close(fd_escucha_cpu_dispatch);
     }
+	*/
 
 	// -------------------------------------------------------
 	// Conexion con CPU (Interrupt) (como server)
 	// -------------------------------------------------------
+	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
 
+	/*
 	log_trace(logger_kernel, "Inicio de comunicacion con CPU (Interrupt).");
 	int fd_escucha_cpu_interrupt = iniciar_servidor(puerto_escucha_interrupt, logger_kernel);
 	int fd_conexion_cpu_interrupt = -1;
@@ -200,5 +209,45 @@ void* comenzar_servidor_kernel_dispatch(){
 
 void* atender_dispatch_cpu(){
 	log_info(logger_kernel, "Se conecto una CPU por puerto DISPATCH.");
+	return NULL;
+}
+
+void* comenzar_servidor_kernel_interrupt(){
+
+	log_trace(logger_kernel, "Inicio de comunicacion con CPU para Interrupciones.");
+
+    server_kernel_interrupt = iniciar_servidor(puerto_escucha_interrupt, logger_kernel); 
+    if (server_kernel_interrupt == -1){
+        pthread_exit(0); //funcionamiento ?
+    }
+
+	//Como pueden haber muchas CPUs, hago While.
+    while(1){
+		log_info(logger_kernel, "Esperando solicitudes de interrupcion de CPUs...");
+		t_client_connection *connection_info_interrupt = NULL;
+		connection_info_interrupt = malloc(sizeof(t_client_connection));
+        connection_info_interrupt->socket = esperar_cliente(server_kernel_interrupt, logger_kernel);
+
+        if (connection_info_interrupt->socket != -1){
+            //Handshake. Soy Servidor y me dice quien es el cliente.
+            connection_info_interrupt->HS_module = hs_server_to_module_get_type(connection_info_interrupt->socket, HSKERNEL, logger_kernel);
+
+			if(connection_info_interrupt->HS_module == HSCPUINTERRUPTION){
+            //Por cada CPU, utilizo un hilo para mantener la conexion en paralelo
+            pthread_create(&thr_cpu_interrupt, 0, atender_interrupt_cpu, (void*)connection_info_interrupt);
+			} else{
+				free(connection_info_interrupt);
+			}
+        }
+        else{
+            free(connection_info_interrupt);
+        }
+    }
+    
+    pthread_exit(0); //funcionamiento ?
+}
+
+void* atender_interrupt_cpu(){
+	log_info(logger_kernel, "Se conecto una CPU por puerto Interrupt.");
 	return NULL;
 }

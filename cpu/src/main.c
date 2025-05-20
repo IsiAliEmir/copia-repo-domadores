@@ -76,7 +76,7 @@ int main(int argc, char* argv[]){
         //enviar_saludo(fd_conexion_kernel_dispatch, logger_cpu);
         close(fd_conexion_kernel_dispatch);
         } else{
-        log_error(logger_cpu, "Error al conectar con la memoria");
+        log_error(logger_cpu, "Error al conectar con Kernel Interrupt");
     }
     
     // -------------------------------------------------------
@@ -85,13 +85,15 @@ int main(int argc, char* argv[]){
 
     log_trace(logger_cpu, "Inicio de conexion con Kernel (Interrupt).");
     int fd_conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_kernel_interrupt, logger_cpu);
-    if(fd_conexion_kernel_interrupt != -1)
-    {
+    if(fd_conexion_kernel_interrupt != -1){
         log_info(logger_cpu, "Inicio de handshake.");
-        enviar_saludo(fd_conexion_kernel_interrupt, logger_cpu);
+        hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu);
+        //enviar_saludo(fd_conexion_kernel_interrupt, logger_cpu);
         close(fd_conexion_kernel_interrupt);
     }
     
+
+
     log_info(logger_cpu, "Fin del programa.");
     log_destroy(logger_cpu);
     config_destroy(config_cpu);
