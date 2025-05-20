@@ -1,5 +1,5 @@
 #include <utils/utils.h>
-#include <utils/structsHS.h>
+#include <utils/structs_hs.h>
 #include <utils/serializar_mensajes.h>
 #include "proceso_en_memoria.h"
 
@@ -104,34 +104,6 @@ void extraer_parametros_memoria(){
 }
 
 /*------------------------Mauri------------------------*/
-
-//Handshake de Servidor a Cliente. Permite saber a traves del hs_code quien es el Cliente, si una CPU o Kernel
-int hs_server_to_module_get_type(int socket_client, hs_code hs_module_origin, t_log *logger){
-    int HS_Recv_A = -1;
-    int HS_Recv_B = -1;
-    int HS_Origin = hs_module_origin;
-
-    // Recibo conexion
-    recv(socket_client, &HS_Recv_A, sizeof(int), MSG_WAITALL);
-
-    // Mando quien soy
-    send(socket_client, &HS_Origin, sizeof(int), 0);
-
-    // Espero confirmacion
-    recv(socket_client, &HS_Recv_B, sizeof(int), MSG_WAITALL);
-
-    // Chequeo si es el modulo se desconecta
-    if (HS_Recv_B == HSOK){
-        log_info(logger, "Handshake valido - Conexion aceptada");
-        return HS_Recv_A;
-    }
-    else{
-        log_warning(logger, "Handshake invalido - Conexion rechazada");
-        return -1;
-    }
-}
-
-
 void* comenzar_servidor_escucha(){
     server_socket = iniciar_servidor(puerto_escucha, logger_memoria); 
     if (server_socket == -1){

@@ -1,5 +1,5 @@
 #include <utils/utils.h>
-#include <utils/structsHS.h>
+#include <utils/structs_hs.h>
 
 // -------------------------------------------------------
 // Variables globales y prototipos de funciones (cpu_utils.h)
@@ -24,8 +24,6 @@ void crear_logger_cpu(void);
 void crear_config_cpu(void);
 void extraer_parametros_cpu(void);
 
-bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*); //mejor void no?
-
 // -------------------------------------------------------
 // Programa principal (cpu_main.c)
 // -------------------------------------------------------
@@ -44,26 +42,11 @@ int main(int argc, char* argv[]){
     int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_cpu);
 
     if(fd_conexion_memoria != -1){
-        //log_info(logger_cpu, "Inicio de handshake.");
-        //enviar_saludo(fd_conexion_memoria, logger_cpu);
+        log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_memoria, HSCPU, HSMEMORIA, logger_cpu);
         close(fd_conexion_memoria);
     }
-    else{
-        log_error(logger_cpu, "Error al conectar con la memoria");
-        //se hace close del socket -1?
-        //return;
-    }
-    /*
-    log_trace(logger_cpu, "Inicio de conexion con Memoria.");
-    int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_cpu);
-    if(fd_conexion_memoria != -1)
-    {
-        log_info(logger_cpu, "Inicio de handshake.");
-        enviar_saludo(fd_conexion_memoria, logger_cpu);
-        close(fd_conexion_memoria);
-    }
-    */
+
     // -------------------------------------------------------
     // Conexion con Kernel (Dispatch)
     // -------------------------------------------------------
@@ -73,7 +56,6 @@ int main(int argc, char* argv[]){
     if(fd_conexion_kernel_dispatch != -1){
         log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_kernel_dispatch, HSCPU, HSKERNEL, logger_cpu);
-        //enviar_saludo(fd_conexion_kernel_dispatch, logger_cpu);
         close(fd_conexion_kernel_dispatch);
         } else{
         log_error(logger_cpu, "Error al conectar con Kernel Interrupt");
@@ -88,7 +70,6 @@ int main(int argc, char* argv[]){
     if(fd_conexion_kernel_interrupt != -1){
         log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu);
-        //enviar_saludo(fd_conexion_kernel_interrupt, logger_cpu);
         close(fd_conexion_kernel_interrupt);
     }
     
@@ -132,32 +113,4 @@ void extraer_parametros_cpu(){
     reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
     retardo_cache = config_get_string_value(config_cpu, "RETARDO_CACHE");
     log_level = config_get_string_value(config_cpu, "LOG_LEVEL");
-}
-
-bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_code hs_module_expected, t_log *logger){
-    int HS_Recv_A = -1;
-    int HS_Send_A = -1;
-    int HS_Origin = hs_module_origin;
-    int HS_Expected = hs_module_expected;
-
-    // Mando quien soy
-    send(socket_server, &HS_Origin, sizeof(int), 0);
-
-    // Recibo quien es el otro
-    recv(socket_server, &HS_Recv_A, sizeof(int), MSG_WAITALL);
-
-    // Chequeo si es el modulo que espero
-    if (HS_Recv_A == HS_Expected){
-        log_info(logger, "Handshake valido - Conexion aceptada");
-        HS_Send_A = HSOK;
-    }
-    else{
-        log_warning(logger, "Handshake invalido - Conexion rechazada");
-        HS_Send_A = HSFAIL;
-    }
-    
-    // Mando estado del handshake. Confirmacion o no de la conexion.
-    send(socket_server, &HS_Send_A, sizeof(int), 0);
-
-    return (HS_Send_A == HSOK);
 }

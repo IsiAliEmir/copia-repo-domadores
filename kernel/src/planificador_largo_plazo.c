@@ -8,19 +8,6 @@ void iniciar_planificador_largo_plazo(t_log* logger, struct_parametros_planifica
     pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)parametros);
     pthread_join(thr_largo_plazo, NULL);
     //pthread_detach(thr_largo_plazo); //Da seg fault
-
-
-    /*
-    
-    En main creo
-    2 hilos de atender cpu dispatch, cpu interrupt
-    2 hilos de planificador
-
-    Si se pone los join antes se bloquea
-    2 join
-    2 join
-    
-    */
 }
 //El parametro del hilo es un struct con el socket de conexion a memoria y el string del algoritmo a utilizar para el planificador de largo plazo
 

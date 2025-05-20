@@ -1,5 +1,8 @@
-#ifndef STRUCTSHS_H
-#define STRUCTSHS_H
+#ifndef STRUCTS_HS_H
+#define STRUCTS_HS_H
+
+#include <sys/socket.h>
+#include <commons/log.h>
 
 typedef struct{
     int socket; //Socket de conexion
@@ -15,5 +18,8 @@ typedef enum{
     HSOK,
     HSFAIL
 } hs_code;
+
+int hs_server_to_module_get_type(int, hs_code, t_log*);
+bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*);
 
 #endif /* STRUCTSHS_H_ */

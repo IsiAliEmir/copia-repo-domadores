@@ -2,7 +2,7 @@
 #include "comunicacion_con_io.h"
 #include "planificador_largo_plazo.h"
 #include "procesos.h" //tiene serializar_mensajes.h adentro
-#include <utils/structsHS.h>
+#include <utils/structs_hs.h>
 
 int server_kernel_dispatch = -1;
 int server_kernel_interrupt = -1;
@@ -13,7 +13,6 @@ pthread_t thr_cpu_dispatch;
 pthread_t thr_server_kernel_interrupt;
 pthread_t thr_cpu_interrupt;
 
-int hs_server_to_module_get_type(int, hs_code, t_log*); //structHS.c
 void* comenzar_servidor_kernel_dispatch();
 void* atender_dispatch_cpu();
 void* comenzar_servidor_kernel_interrupt();
@@ -35,47 +34,11 @@ int main(){
 	// -------------------------------------------------------
 
 	pthread_create(&thr_server_kernel_dispatch, 0, comenzar_servidor_kernel_dispatch, NULL);
-	
-	/*
-	log_trace(logger_kernel, "Inicio de comunicacion con CPU (Dispatch).");
-	int fd_escucha_cpu_dispatch = iniciar_servidor(puerto_escucha_dispatch, logger_kernel);
-	int fd_conexion_cpu_dispatch = -1;
-	
-	if(fd_escucha_cpu_dispatch != -1)
-	{
-		log_info(logger_kernel, "Esperando solicitudes de conexion...");
-		fd_conexion_cpu_dispatch = esperar_cliente(fd_escucha_cpu_dispatch, logger_kernel);
-	}
-	if(fd_conexion_cpu_dispatch != -1)
-    {
-        esperar_saludo(fd_conexion_cpu_dispatch, logger_kernel);
-		close(fd_conexion_cpu_dispatch);
-		close(fd_escucha_cpu_dispatch);
-    }
-	*/
 
 	// -------------------------------------------------------
 	// Conexion con CPU (Interrupt) (como server)
 	// -------------------------------------------------------
 	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
-
-	/*
-	log_trace(logger_kernel, "Inicio de comunicacion con CPU (Interrupt).");
-	int fd_escucha_cpu_interrupt = iniciar_servidor(puerto_escucha_interrupt, logger_kernel);
-	int fd_conexion_cpu_interrupt = -1;
-	
-	if(fd_escucha_cpu_interrupt != -1)
-	{
-		log_info(logger_kernel, "Esperando solicitudes de conexion...");
-		fd_conexion_cpu_interrupt = esperar_cliente(fd_escucha_cpu_interrupt, logger_kernel);
-	}
-	if(fd_conexion_cpu_interrupt != -1)
-    {
-        esperar_saludo(fd_conexion_cpu_interrupt, logger_kernel);
-		close(fd_conexion_cpu_interrupt);
-		close(fd_escucha_cpu_interrupt);
-    }
-	*/
 
 	// -------------------------------------------------------
 	// Conexion con Memoria. 
@@ -99,7 +62,6 @@ int main(){
     }
 	else{
         log_error(logger_kernel, "Error al conectar con la memoria.");
-        //return;
     }
 
 	// -------------------------------------------------------
@@ -145,31 +107,6 @@ int main(){
 	//Libera el socket
 
 	finalizar_programa();
-}
-
-int hs_server_to_module_get_type(int socket_client, hs_code hs_module_origin, t_log *logger){
-    int HS_Recv_A = -1;
-    int HS_Recv_B = -1;
-    int HS_Origin = hs_module_origin;
-
-    // Recibo conexion
-    recv(socket_client, &HS_Recv_A, sizeof(int), MSG_WAITALL);
-
-    // Mando quien soy
-    send(socket_client, &HS_Origin, sizeof(int), 0);
-
-    // Espero confirmacion
-    recv(socket_client, &HS_Recv_B, sizeof(int), MSG_WAITALL);
-
-    // Chequeo si es el modulo se desconecta
-    if (HS_Recv_B == HSOK){
-        log_info(logger, "Handshake valido - Conexion aceptada");
-        return HS_Recv_A;
-    }
-    else{
-        log_warning(logger, "Handshake invalido - Conexion rechazada");
-        return -1;
-    }
 }
 
 void* comenzar_servidor_kernel_dispatch(){

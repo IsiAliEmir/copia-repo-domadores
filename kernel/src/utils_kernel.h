@@ -2,7 +2,6 @@
 #define UTILS_KERNEL_H
 
 #include <utils/utils.h>
-#include <utils/structsHS.h>
 
 extern t_log* logger_kernel;
 extern t_config* config_kernel;
@@ -24,6 +23,5 @@ void crear_config_kernel(void);
 void extraer_parametros_kernel(void);
 void cerrar_socket(int);
 void finalizar_programa(void);
-bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*); //mejor void no?
 
 #endif

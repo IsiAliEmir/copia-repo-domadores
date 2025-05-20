@@ -1,6 +1,5 @@
 #include "utils_kernel.h"
 #include "comunicacion_con_io.h"
-#include <utils/structsHS.h>
 
 t_log* logger_kernel = NULL;
 t_config* config_kernel = NULL;
@@ -77,32 +76,4 @@ void finalizar_programa()
 	config_destroy(config_kernel);
 	log_destroy(logger_kernel);
 	exit(EXIT_SUCCESS);
-}
-
-bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_code hs_module_expected, t_log *logger){
-    int HS_Recv_A = -1;
-    int HS_Send_A = -1;
-    int HS_Origin = hs_module_origin;
-    int HS_Expected = hs_module_expected;
-
-    // Mando quien soy
-    send(socket_server, &HS_Origin, sizeof(int), 0);
-
-    // Recibo quien es el otro
-    recv(socket_server, &HS_Recv_A, sizeof(int), MSG_WAITALL);
-
-    // Chequeo si es el modulo que espero
-    if (HS_Recv_A == HS_Expected){
-        log_info(logger, "Handshake valido - Conexion aceptada");
-        HS_Send_A = HSOK;
-    }
-    else{
-        log_warning(logger, "Handshake invalido - Conexion rechazada");
-        HS_Send_A = HSFAIL;
-    }
-    
-    // Mando estado del handshake. Confirmacion o no de la conexion.
-    send(socket_server, &HS_Send_A, sizeof(int), 0);
-
-    return (HS_Send_A == HSOK);
 }

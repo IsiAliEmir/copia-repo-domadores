@@ -2,7 +2,7 @@
 #define SERIALIZAR_MENSAJES_H
 
 #include "../../kernel/src/procesos.h"
-#include "structsHS.h"
+#include "structs_hs.h"
 #include <string.h>
 
 #include <sys/socket.h>
