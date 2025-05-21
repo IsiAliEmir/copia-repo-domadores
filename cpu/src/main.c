@@ -91,10 +91,10 @@ int main(int argc, char* argv[]){
     //    execute();
         
         /*if(!flag_desalojo && !flag_interrupt){
-            free(contexto->instruccion);
-            contexto->instruccion = NULL;
-            string_array_destroy(contexto->instruccion_parametros);
-            contexto->instruccion_parametros = NULL;
+            free(cpu->instruccion);
+            cpu->instruccion = NULL;
+            string_array_destroy(cpu->instruccion_parametros);
+            cpu->instruccion_parametros = NULL;
         }*/
     //    } while(!flag_desalojo && !flag_interrupt);
 
@@ -105,6 +105,16 @@ int main(int argc, char* argv[]){
         }
         // flag_interrupt = false;
     }*/
+
+    /*
+    flag_desalojo: se activa cuando el Kernel decide desalojar el proceso (por ejemplo, por fin de quantum en Round Robin).
+    flag_interrupt: se activa cuando llega una interrupción externa (por ejemplo, una señal desde el Kernel).
+    flag_fin_programa: se activa cuando el proceso finaliza su ejecución (instrucción EXIT o error irrecuperable).
+
+    En execute(), si se ejecuta una instrucción EXIT, ahí deberías setear flag_fin_programa = true.
+    Si en execute() se ejecuta una instrucción bloqueante (como I/O), podrías setear flag_desalojo = true.
+    Si en otro hilo llega una interrupción, puede setear flag_interrupt = true.
+    */
     
 
     log_info(logger_cpu, "Fin del programa.");

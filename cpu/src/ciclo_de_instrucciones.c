@@ -2,7 +2,7 @@
 
 //El send del paquete que recibe esta funcion lo hara el algoritmo de corto plazo de Kernel
 void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_contexto_cpu* cpu){
-    log_info(logger, "Recibiendo hilo a ejecutar del kernel.");
+    log_info(logger, "Recibiendo proceso a ejecutar del kernel.");
     t_package* paquete = recibir_paquete(socket_kernel_dispatch);
     t_list* datos = NULL;
     datos = list_create();
@@ -85,5 +85,106 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     free(instruccion);
 }
 
-void decode(){}
-void execute(){}
+
+void decode(t_contexto_cpu* cpu){
+    char **array_instruccion_separada = string_n_split(cpu->instruccion, 4, " "); //Separa un string por su separador y retorna un array con los strings
+	cpu->instruccion_parametros = string_array_new(); //Crea un array de strings vacio
+
+	free(cpu->instruccion); //Libero para almacenar unicamente el primer token de la instruccion
+	cpu->instruccion = string_duplicate(array_instruccion_separada[0]);
+
+	int cant_params = string_array_size(array_instruccion_separada) - 1; //Cantidad de parametros de la instruccion, sin contar el primer token ya guardado.
+	for(int i = 1; i <= cant_params; i++){
+		string_array_push(&cpu->instruccion_parametros, string_duplicate(array_instruccion_separada[i]));
+    }
+	string_array_destroy(array_instruccion_separada);
+    
+    //Transformo el String en Enum para usarlo en el execute()
+    if (strcmp(cpu->instruccion, "NOOP") == 0){
+        cpu->instruccion_tipo = NOOP;}
+    
+    else if (strcmp(cpu->instruccion, "WRITE") == 0){
+    cpu->instruccion_tipo = WRITE;}
+    
+    else if (strcmp(cpu->instruccion, "READ") == 0){
+        cpu->instruccion_tipo = READ;}
+
+    else if (strcmp(cpu->instruccion, "GOTO") == 0){
+        cpu->instruccion_tipo = GOTO;}
+
+    else if (strcmp(cpu->instruccion, "IO") == 0){
+        cpu->instruccion_tipo = IO;}
+
+    else if (strcmp(cpu->instruccion, "INIT_PROC") == 0){
+        cpu->instruccion_tipo = INIT_PROC;}
+
+    else if (strcmp(cpu->instruccion, "DUMP_MEMORY") == 0){
+        cpu->instruccion_tipo = DUMP_MEMORY;}
+
+    else if (strcmp(cpu->instruccion, "EXIT") == 0){
+        cpu->instruccion_tipo = EXIT_PROC;}
+
+    else{
+        cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;
+        //flag_desalojo = true;
+        //motivo_desalojo = SEGFAULT;
+    }
+        
+    //mmu
+}
+
+
+void execute(t_log* logger, t_contexto_cpu* cpu){
+    switch(cpu->instruccion_tipo){
+        case NOOP:
+            log_info(logger, "## PID: %d - Ejecutando: %s", cpu->pid, cpu->instruccion);
+            noop();
+            break;
+        case WRITE:
+            log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
+            write_mem();
+            break;
+        case READ:
+            log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
+            read_mem();
+            break;
+        case GOTO:
+            log_info(logger, "## PID: %d - Ejecutando: %s - %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0]);
+            go_to();
+            break;
+        case IO:
+            log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
+            //flag_desalojo = true;
+            check_desalojo(M_IO);
+            break;
+        case INIT_PROC:
+            log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
+            //flag_desalojo = true;
+            check_desalojo(M_INIT_PROC);
+            break;
+        case DUMP_MEMORY:
+            log_info(logger, "## PID: %d - Ejecutando: %s", cpu->pid, cpu->instruccion);
+            //flag_desalojo = true;
+            check_desalojo(M_DUMP_MEMORY);
+            break;
+        case EXIT_PROC:
+            log_info(logger, "## PID: %d - Ejecutando: %s", cpu->pid, cpu->instruccion);
+            //flag_desalojo = true;
+            check_desalojo(M_EXIT);
+            break;
+        default:
+            //flag_desalojo = true;
+            check_desalojo(SEGFAULT);
+            break;
+    }
+}
+
+//Los check_desalojo son Syscalls, devuelven el control a Kernel. Ponen la bandera en true para poder salir del do_while de CPU.
+
+/*Instrucciones propiamente dichas*/
+void noop(){}
+void write_mem(){}
+void read_mem(){}
+void go_to(){}
+
+void check_desalojo(t_motivo_desalojo motivo){}

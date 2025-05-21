@@ -98,6 +98,7 @@ int main(){
 	log_debug(logger_kernel, "Conecte la CPU y presione ENTER para enviarle el proceso\n");
 	getchar();
 	enviar_proceso_a_cpu(procesito1, socket_una_cpu);
+	log_debug(logger_kernel, "Proceso enviado a CPU\n");
 
     pthread_join(thr_largo_plazo, NULL);
 	//pthread_detach(thr_largo_plazo);

@@ -26,11 +26,11 @@ typedef enum{
     MAX_SIZE_ERROR,
     SIZE_ERROR,
     //PATH_ERROR
-    //Memoria - CPU
+    //Memoria recibe de CPU: procesar_peticion_cpu()
     OBTENER_INSTRUCCION,
     READ_MEM,
     WRITE_MEM,
-    //Memoria - CPU
+    //Memoria envia a CPU: Instruccion del PID recibido o le dice que PID no encontrado. En memoria obtener_instruccion()
     INSTRUCCION,
     PID_NOT_FOUND
 } op_code;
