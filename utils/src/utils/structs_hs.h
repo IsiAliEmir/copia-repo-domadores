@@ -20,6 +20,7 @@ typedef enum{
 } hs_code;
 
 typedef enum{
+    CPU_ID,
     DISPATCH_PROCESO,
     CREAR_PROCESO,
     SUCCESS,

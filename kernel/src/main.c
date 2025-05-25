@@ -1,8 +1,10 @@
 #include "utils_kernel.h"
 #include "comunicacion_con_io.h"
 #include "planificador_largo_plazo.h"
+#include "planificador_corto_plazo.h"
 #include "procesos.h" //tiene serializar_mensajes.h adentro
 #include <utils/structs_hs.h>
+#include "comunicacion_con_cpu.h"
 
 int server_kernel_dispatch = -1;
 int server_kernel_interrupt = -1;
@@ -19,7 +21,6 @@ void* comenzar_servidor_kernel_dispatch();
 void* atender_dispatch_cpu(void*);
 void* comenzar_servidor_kernel_interrupt();
 void* atender_interrupt_cpu();
-void enviar_proceso_a_cpu(t_pcb*, int);
 
 int main(){
 
@@ -126,6 +127,8 @@ void* comenzar_servidor_kernel_dispatch(){
         pthread_exit(0); //funcionamiento ?
     }
 
+	lista_cpus = list_create();
+
 	//Como pueden haber muchas CPUs, hago While.
     while(1){
 		log_info(logger_kernel, "Esperando solicitudes de dispatch de CPUs...");
@@ -137,6 +140,22 @@ void* comenzar_servidor_kernel_dispatch(){
         if (connection_info_dispatch->socket != -1){
             //Handshake. Soy Servidor y me dice quien es el cliente.
             connection_info_dispatch->HS_module = hs_server_to_module_get_type(connection_info_dispatch->socket, HSKERNEL, logger_kernel);
+			
+			t_package* paquete_id_cpu = recibir_paquete(connection_info_dispatch->socket);
+			t_list* lista_id_cpu = deserealizar_paquete(paquete_id_cpu);
+
+			t_cpu_conexion* cpu = malloc(sizeof(t_cpu_conexion));
+			char* id_temp_cpu = ((char*)list_get(lista_id_cpu, 0));
+			cpu->id = strdup(id_temp_cpu);
+			cpu->socket = connection_info_dispatch->socket;
+			cpu->estado = DISPONIBLE;
+
+			list_add(lista_cpus, cpu);
+			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d.",cpu->id, cpu->socket);
+
+			eliminar_paquete(paquete_id_cpu);
+			//destroy_list(lista_id_cpu)
+
 
 			if(connection_info_dispatch->HS_module == HSCPU){
             //Por cada CPU, utilizo un hilo para mantener la conexion en paralelo

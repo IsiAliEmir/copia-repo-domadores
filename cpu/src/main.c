@@ -34,6 +34,7 @@ int main(int argc, char* argv[]){
     crear_config_cpu();
     extraer_parametros_cpu();
     log_info(logger_cpu, "Inicio de CPU.");
+    char* id_cpu = argv[1];
 
     // -------------------------------------------------------
     // Conexion con Memoria
@@ -56,7 +57,16 @@ int main(int argc, char* argv[]){
     int fd_conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_kernel_dispatch, logger_cpu);
     if(fd_conexion_kernel_dispatch != -1){
         log_info(logger_cpu, "Inicio de handshake.");
-        hs_client_to_module_valid(fd_conexion_kernel_dispatch, HSCPU, HSKERNEL, logger_cpu);
+        if(hs_client_to_module_valid(fd_conexion_kernel_dispatch, HSCPU, HSKERNEL, logger_cpu)){
+            t_package* paquete_id = crear_paquete(CPU_ID, buffer_vacio());
+
+            int32_t tamanio_id = string_length(id_cpu) + 1;
+
+            agregar_a_paquete(paquete_id, id_cpu, tamanio_id);
+            enviar_paquete(paquete_id, fd_conexion_kernel_dispatch);
+            eliminar_paquete(paquete_id);
+        }
+
         //close(fd_conexion_kernel_dispatch);
         } else{
         log_error(logger_cpu, "Error al conectar con Kernel Interrupt");
@@ -71,6 +81,16 @@ int main(int argc, char* argv[]){
     if(fd_conexion_kernel_interrupt != -1){
         log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu);
+        /*if(hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu) == HSOK){
+            t_package* paquete_id = crear_paquete(CPU_ID, buffer_vacio());
+
+            int32_t tamanio_id = string_length(tamanio_id) + 1;
+
+            agregar_a_paquete(paquete_id, id_cpu, tamanio_id);
+            enviar_paquete(paquete_id, fd_conexion_kernel_interrupt);
+            eliminar_paquete(paquete_id);
+        }*/
+        //send(fd_conexion_kernel_interrupt, id_cpu, strlen(id_cpu)+1, 0);}
         close(fd_conexion_kernel_interrupt);
     }
     

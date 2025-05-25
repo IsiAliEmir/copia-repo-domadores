@@ -32,7 +32,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
         planificar_largo_plazo_con_pmcp(parametros->conexion);
     }
 
-    return NULL; //?
+    return NULL;
 }
 
 //PLANIFICADOR DE LARGO PLAZO: FIFO

@@ -1,8 +1,17 @@
 #ifndef PLANIFICADOR_CORTO_PLAZO_H
 #define PLANIFICADOR_CORTO_PLAZO_H
 
+#include "comunicacion_con_cpu.h"
 #include "procesos.h"
 
-void enviar_proceso_a_cpu(t_pcb*, int);
+extern pthread_t thr_corto_plazo;
+extern t_list* lista_cpus;
+
+void iniciar_planificador_corto_plazo(t_log*);
+void* ejecutar_planificador_corto_plazo();
+t_pcb* planificar_corto_plazo_segun_algoritmo(char*);
+t_pcb* planificar_corto_plazo_con_fifo(t_list*);
+t_pcb* planificar_corto_plazo_con_sjf();
+t_pcb* planificar_corto_plazo_con_srt();
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

@@ -24,3 +24,10 @@ Orden de ejecucion:
 4- Levantar modulo CPU
 5- En Kernel, apretar ENTER para enviar proceso a ejecutar a la CPU. (Esto es temporal hasta que el planificador de corto plazo sea quien envie los procesos a ejecutar a las CPUs disponibles)
 
+25-05-2025
+Luego de haber levantado los modulos, hacer "ctrl" + "c" en este orden en cada consola:
+-CPU/s levantada/s.
+-Kernel
+-Memoria
+
+Aclaro porque si se cierra primero Memoria por ej. la VM se freezea
