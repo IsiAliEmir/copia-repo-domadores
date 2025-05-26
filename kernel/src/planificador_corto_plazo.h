@@ -14,4 +14,10 @@ t_pcb* planificar_corto_plazo_con_fifo(t_list*);
 t_pcb* planificar_corto_plazo_con_sjf();
 t_pcb* planificar_corto_plazo_con_srt();
 
+typedef struct{
+    char* algoritmo;
+    t_log* logger;
+
+} struct_parametros_planificador_corto_plazo;
+
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

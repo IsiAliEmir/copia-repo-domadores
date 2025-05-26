@@ -3,9 +3,6 @@
 pthread_t thr_corto_plazo;
 t_list* lista_cpus = NULL;
 
-char* algoritmo_de_config; //Eliminar. Solo para que compile commit
-t_list* cola_ready1; //Eliminar. Solo para que compile commit
-
 void iniciar_planificador_corto_plazo(t_log* logger){
     //presionar_enter(logger);
     log_info(logger, "Inicio de planificador de corto plazo");
@@ -15,16 +12,18 @@ void iniciar_planificador_corto_plazo(t_log* logger){
 }
 
 
-void* ejecutar_planificador_corto_plazo(){
+void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
+struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
    while(1){
 
     sem_wait(&sem_nuevo_proceso_en_ready);
 
     if(hay_cpus_disponibles(lista_cpus)){
         t_cpu_conexion* cpu = tomar_primera_cpu_disponible(lista_cpus);
-        t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(algoritmo_de_config);
+        t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
         //enviar_proceso_a_cpu(cpu, proceso);
         cpu->estado = NO_DISPONIBLE;
+        ejecutar_proceso(cpu, proceso);
         }
     }
 
@@ -33,7 +32,7 @@ void* ejecutar_planificador_corto_plazo(){
 
 t_pcb* planificar_corto_plazo_segun_algoritmo(char* algoritmo){
     if(strcmp(algoritmo, "FIFO") == 0) {
-        return planificar_corto_plazo_con_fifo(cola_ready1);
+        return planificar_corto_plazo_con_fifo(cola_ready);
     } else if(strcmp(algoritmo, "SJF") == 0) {
         return planificar_corto_plazo_con_sjf();
     } else if(strcmp(algoritmo, "SRT") == 0) {
@@ -57,3 +56,78 @@ t_pcb* planificar_corto_plazo_con_sjf(){
 t_pcb* planificar_corto_plazo_con_srt(){
     return NULL;
 }
+
+void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
+
+    log_debug(logger, "Ejecutando proceso <PID>: %d", proceso->pid);
+    enviar_proceso_a_cpu(cpu, proceso);
+
+    t_package* paquete = recibir_paquete(cpu->socket);
+    if (paquete->codigo_operacion != MOTIVO_DESALOJO){
+        log_error(logger, "Error en la respuesta de la CPU - PID: %d", proceso->pid);
+        //process_exit();
+        return;
+    }
+
+    t_list* datos = deserealizar_paquete(paquete);
+    uint32_t pid = *((uint32_t*)list_get(datos, 0));
+    t_motivo_desalojo motivo_desalojo = *((t_motivo_desalojo*)list_get(datos, 1));
+
+    char* nombre_io = NULL;
+    char* nombre_archivo = NULL;
+    uint32_t tamanio_archivo = 0;
+
+    if (motivo_desalojo != SEGFAULT && motivo_desalojo != CONTINUE){
+        log_info(logger, "## (%d) - Solicitó syscall: NOMBRE", proceso->pid);
+    }
+    //else{
+    //    log_debug(logger, "Motivo desalojo: %s", nombre_syscall(motivo_desalojo));
+    //}
+
+    switch (motivo_desalojo){
+        case M_IO:
+            nombre_io = (char*)list_get(datos, 2);
+            int tiempo_uso = atoi((char*)list_get(datos, 3));
+            peticion_IO(nombre_io, tiempo_uso);
+            //Para devolver el control a la CPU y seguir las instrucciones restantes
+            ejecutar_proceso(cpu, proceso, logger);
+            break;
+        case M_INIT_PROC:
+            nombre_archivo = (char*)list_get(datos, 2);
+            tamanio_archivo = atoi((char*)list_get(datos, 3));
+            crear_pcb(nombre_archivo, tamanio_archivo, logger);
+            //Para devolver el control a la CPU y seguir las instrucciones restantes
+            ejecutar_proceso(cpu, proceso, logger);
+            break;
+        case M_DUMP_MEMORY:
+            dump_memory();
+            //Para devolver el control a la CPU y seguir las instrucciones restantes
+            ejecutar_proceso(cpu, proceso, logger);
+            break;
+        case M_EXIT:
+            finalizar_proceso(proceso->pid, cpu->socket);
+            //Para devolver el control a la CPU y seguir las instrucciones restantes
+            ejecutar_proceso(cpu, proceso, logger);
+            break;
+        default:
+            log_error(logger, "El motivo de desalojo no es valido: %d", motivo_desalojo);
+            finalizar_proceso(proceso->pid, cpu->socket);
+            break;
+    }
+
+    list_destroy_and_destroy_elements(datos, free);
+    eliminar_paquete(paquete);
+}
+
+void peticion_IO(char* nombre_io, int tiempo_uso){}
+void dump_memory(){}
+
+/*---WIP---*/
+void finalizar_proceso(int pid, int socket_cpu){
+    //si//t_pcb *proceso = buscar_proceso(pid);
+
+    //Desencolar proceso de todas las colas
+    //Pedir liberar proceso en memoria
+    //De acuerdo a rta, libero pcb o no
+}
+

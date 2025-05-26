@@ -18,15 +18,6 @@ t_cpu_conexion* tomar_primera_cpu_disponible(t_list* lista_cpus){
 	return list_get(lista_cpus_disponibles,0);
 }
 
-void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu_dispatch){
-    t_package* paquete = crear_paquete(DISPATCH_PROCESO, buffer_vacio());
-    agregar_a_paquete(paquete, &(proceso->pid), sizeof(uint32_t));
-    agregar_a_paquete(paquete, &(proceso->pc), sizeof(uint32_t));
-    enviar_paquete(paquete, socket_cpu_dispatch);
-    eliminar_paquete(paquete);
-}
-
-/* //New
 void enviar_proceso_a_cpu(t_cpu_conexion* cpu, t_pcb* proceso){
     t_package* paquete = crear_paquete(DISPATCH_PROCESO, buffer_vacio());
     agregar_a_paquete(paquete, &(proceso->pid), sizeof(uint32_t));
@@ -34,4 +25,4 @@ void enviar_proceso_a_cpu(t_cpu_conexion* cpu, t_pcb* proceso){
     enviar_paquete(paquete, cpu->socket);
     eliminar_paquete(paquete);
 }
-*/
+

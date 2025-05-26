@@ -37,10 +37,10 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->motivo_devolucion = NONE;
 
     pid_counter++;
-    //list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
-    //encolar_en_new(pcb, logger);
+    encolar_en_new(pcb, logger);
+    list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
     return pcb;
-} //parametro int prioridad
+}
 
 void liberar_pcb(t_pcb* proceso){
     if (proceso == NULL) return;

@@ -22,9 +22,13 @@ void* atender_dispatch_cpu(void*);
 void* comenzar_servidor_kernel_interrupt();
 void* atender_interrupt_cpu();
 
-int main(){
-
+int main(int argc, char* argv[]){
 	iniciar_programa();
+	char* nombre_pseudocodigo_inicial = argv[1]; //strdup
+	char* tamanio_pseudocodigo_inicial_string = argv[2];
+	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string); 
+
+
 	// -------------------------------------------------------
 	// Conexion con IO (como server)
 	// -------------------------------------------------------
@@ -42,18 +46,12 @@ int main(){
 	// -------------------------------------------------------
 	// Conexion con CPU (Interrupt) (como server)
 	// -------------------------------------------------------
+
 	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
 
 	// -------------------------------------------------------
 	// Conexion con Memoria. 
 	// -------------------------------------------------------
-
-	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
-
-    procesos_existentes_en_sistema = list_create();
-    cola_new = list_create();
-	cola_new_bloqueados_por_memoria = list_create();
-	cola_ready = list_create();
 
 	log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
@@ -72,48 +70,45 @@ int main(){
 	// Inicio de Planificadores
 	// -------------------------------------------------------
 
-	struct_parametros_planificador_largo_plazo* parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
+	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
+	sem_init(&sem_nuevo_proceso_en_ready, 0, 0);
 
-	parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
-	parametros->conexion = fd_conexion_memoria;
-	parametros->logger = logger_kernel;
+    cola_new = list_create();
+	cola_new_bloqueados_por_memoria = list_create();
 
-	//PARA TESTEAR EL PLANI: Creo un proceso y lo encolo en new como prueba
-	t_pcb* procesito1 = crear_pcb("Instrucciones", 15, logger_kernel);
-	encolar_en_new(procesito1, logger_kernel);
-	//En el caso del primer proceso el nombre del Archivo vendra del segundo parametro de consola
-	//El resto de los nombres de los demas procesos es el segundo parametro de la syscall INIT_PROC
+	cola_ready = list_create();
 
-	//t_pcb* procesito2 = crear_pcb("NOMBRE_PROCESO2", 4, logger_kernel);
-	//encolar_en_new(procesito2, logger_kernel);
+    procesos_existentes_en_sistema = list_create();
 
-	//t_pcb* procesito3 = crear_pcb("NOMBRE_PROCESO3", 5, logger_kernel);
-	//encolar_en_new(procesito3, logger_kernel);
-	
+	//Parametros que utiliza el planificador de Largo PLazo (Algoritmo utilizado, socket memoria, logger)
+	struct_parametros_planificador_largo_plazo* p_largo_parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
+	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
+	p_largo_parametros->conexion = fd_conexion_memoria;
+	p_largo_parametros->logger = logger_kernel;
+
+	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));
+	p_corto_parametros->algoritmo = strdup(algoritmo_corto_plazo);
+
+	//Primer proceso se crea con el 2do y 3er parametro de consola
+	t_pcb* proceso_inicial = crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);
+	//El resto de los demas procesos se crean a partir de este proceso, a traves de las instruciones privilegiadas syscall INIT_PROC
+
 	//(Descomentar si se desea probar el planificador de largo plazo)
 	//iniciar_planificador_largo_plazo(logger_kernel, parametros);
 	presionar_enter(logger_kernel);
-    log_info(logger_kernel, "Inicio de planificador de largo plazo");
-    pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)parametros);
 
-	log_debug(logger_kernel, "Conecte la CPU y presione ENTER para enviarle el proceso\n");
-	getchar();
-	enviar_proceso_a_cpu(procesito1, socket_una_cpu);
-	log_debug(logger_kernel, "Proceso enviado a CPU\n");
+    log_info(logger_kernel, "Inicio de planificador de largo plazo");
+    pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
+
+	log_info(logger_kernel, "Inicio de planificador de corto plazo");
+	pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
 
     pthread_join(thr_largo_plazo, NULL);
+	pthread_join(thr_corto_plazo, NULL);
 	//pthread_detach(thr_largo_plazo);
 
-	free(parametros->algoritmo);
-	free(parametros);
-
-	//NOTA: Al no poder cerrar el socket de memoria porque el hilo nunca termina, si se quiere levantar nuevamente el modulo de memoria dara error (Address already in use)
-	//Capaz por eso otra opcion era hacer una conexion cada vez que se necesite a memoria, y luego cerrar enseguida dicho socket. Kernel necesita a memoria cada vez que un proceso pase de NEW a READY,
-	//y cada vez que pase de RUNNING a EXIT
-	//SOLUCIONADO:
-	//Se aniadio una linea a la funcion iniciar_servidor() en Servidor.c:
-	//setsockopt(fd_escucha, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
-	//Libera el socket
+	free(p_largo_parametros->algoritmo);
+	free(p_largo_parametros);
 
 	finalizar_programa();
 }
