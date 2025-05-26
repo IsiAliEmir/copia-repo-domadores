@@ -99,32 +99,56 @@ int main(int argc, char* argv[]){
     // -------------------------------------------------------
     
     t_contexto_cpu* cpu = malloc(sizeof(t_contexto_cpu));
+    cpu->flag_desalojo = 0;
+    cpu->fin_de_pseucodigo = 0;
+    cpu->pc = 0;
 
-    recibir_proceso_a_ejecutar(logger_cpu, fd_conexion_kernel_dispatch, cpu);
-    //bool flag_interrupt = false;
-    //bool flag_desalojo = false;
+    while(cpu->fin_de_pseucodigo == 0){
+        //Recibro proceso a ejecutar
+        recibir_proceso_a_ejecutar(logger_cpu, fd_conexion_kernel_dispatch, cpu);
 
-    fetch(logger_cpu, cpu, fd_conexion_memoria);
-    //do{
-    //    fetch();
-    //    decode();
-    //    execute();
-        
-        /*if(!flag_desalojo && !flag_interrupt){
-            free(cpu->instruccion);
-            cpu->instruccion = NULL;
-            string_array_destroy(cpu->instruccion_parametros);
-            cpu->instruccion_parametros = NULL;
-        }*/
-    //    } while(!flag_desalojo && !flag_interrupt);
+        //Ciclo de Instrucciones
+        do{
+            fetch(logger_cpu, cpu, fd_conexion_memoria);
+            decode(cpu);
+            execute(logger_cpu, cpu);
+            //cpu->pc++;
+        } while(cpu->flag_desalojo == 0);
 
-    /*
-    if (flag_interrupt){
-        if(motivo_desalojo == CONTINUE){
-            motivo_desalojo = INTERRUPCION;
+        //If motivo_de_desalojo != Nada Envio a Kernel
+        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT ){
+            comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
         }
-        // flag_interrupt = false;
-    }*/
+    }
+
+/*
+    for(int i= 0; i<4; i++){
+            //Recibro proceso a ejecutar
+        recibir_proceso_a_ejecutar(logger_cpu, fd_conexion_kernel_dispatch, cpu);
+
+        //Ciclo de Instrucciones
+        do{
+            fetch(logger_cpu, cpu, fd_conexion_memoria);
+            decode(cpu);
+            execute(logger_cpu, cpu);
+            cpu->pc++;
+        } while(cpu->flag_desalojo == 0);
+
+        //If motivo_de_desalojo != Nada Envio a Kernel
+        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT ){
+            comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
+        }
+    }
+*/
+
+
+
+
+
+
+
+
+    //Nota: La CPU finalizaria cuando lea que la ultima instruccion es vacio. Cambiaria Flag fin de pseucodigo. Caso segFault
 
     /*
     flag_desalojo: se activa cuando el Kernel decide desalojar el proceso (por ejemplo, por fin de quantum en Round Robin).

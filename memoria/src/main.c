@@ -340,7 +340,7 @@ void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, 
     }
 
     //Validacion PC obtenido mayor a la cant de instruciones del proceso
-    /*
+    //Sirve para que la CPU deje de pedir mas instrucciones y finalize la ejecucion del proceso
     if (pc >= list_size(proceso->instrucciones)){
         list_destroy_and_destroy_elements(lista, free);
         log_error(logger, "No existe la instruccion a la que se desea acceder pid: %d. pc: %d", pid, pc);
@@ -349,7 +349,7 @@ void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, 
         eliminar_paquete(paquete_respuesta);
         return;
     }
-    */
+    
 
     //Obtengo la instruccion de la lista de instrucciones del proceso de acuerdo al PC. 
     //char* instruccion = string_duplicate( (char*)list_get(proceso->instrucciones, pc) );

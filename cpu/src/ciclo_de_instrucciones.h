@@ -6,6 +6,7 @@
 #include <utils/structs_hs.h>
 
 
+/*Movido a structs_hs.h porque tmb Kernel lo utiliza en el P. Corto Plazo
 typedef enum{
     CONTINUE,
     M_DUMP_MEMORY,
@@ -16,6 +17,7 @@ typedef enum{
     SEGFAULT
 } t_motivo_desalojo;
 
+*/
 typedef enum{
     NOOP,
     WRITE,
@@ -37,6 +39,10 @@ typedef struct{
 
     char **instruccion_parametros; //Parametros de la instruccion
 
+    int flag_desalojo;
+    t_motivo_desalojo motivo_desalojo;
+
+    int fin_de_pseucodigo;
     //uint32_t base;
     //uint32_t limite;
     //uint32_t direccion_fisica;

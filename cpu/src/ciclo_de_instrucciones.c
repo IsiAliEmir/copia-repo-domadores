@@ -14,11 +14,14 @@ void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_con
         return;
     }
 
+    //Permite volver de syscalls ejecutadas en Kernel
+    cpu->flag_desalojo = 0;
+
     uint32_t pid = *((uint32_t *)list_get(datos, 0));
     uint32_t pc = *((uint32_t *)list_get(datos, 1));
 
     cpu->pid = pid;
-    cpu->pc = pc;
+    //cpu->pc = pc;
 
     eliminar_paquete(paquete);
     list_destroy_and_destroy_elements(datos, free);
@@ -28,7 +31,7 @@ void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_con
 void fetch(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     log_info(logger, "## PID: %d - FETCH - Program Counter: %d", cpu->pid, cpu->pc);
     obtener_intruccion(logger, cpu, socket_memoria);
-    //cpu->pc++;
+    cpu->pc++;
 }
 
 //Pido a memoria una instruccion. Send
@@ -52,14 +55,15 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         {
         case PID_NOT_FOUND:
             log_error(logger, "El PID %d no fue encontrado al obtener la instruccion", cpu->pid);
-            //flag_desalojo = true;
-            //motivo_desalojo = SEGFAULT;
+            cpu->flag_desalojo = 1;
+            cpu->motivo_desalojo = SEGFAULT;
             break;
-        //case INSTRUCCION_NOT_FOUND:
-        //    log_error(logger, "La instruccion %d no fue encontrada al obtener la instruccion", contexto->pc);
-            //flag_desalojo = true;
-            //motivo_desalojo = SEGFAULT;
-        //    break;
+        case INSTRUCCION_NOT_FOUND:
+            log_error(logger, "La instruccion %d no fue encontrada al obtener la instruccion", cpu->pc);
+            cpu->flag_desalojo = 1;
+            cpu->motivo_desalojo = SEGFAULT;
+            cpu->fin_de_pseucodigo = 1; //TERMINA LA CPU AL SOBREPASAR EL ULTIMO PC POSIBLE DEL PROCESO
+            break;
         default:
             log_error(logger, "El codigo de operacion es invalido al obtener la instruccion");
             //flag_fin_programa = true;
@@ -154,27 +158,22 @@ void execute(t_log* logger, t_contexto_cpu* cpu){
             break;
         case IO:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
-            //flag_desalojo = true;
-            check_desalojo(M_IO);
+            desalojar_cpu(cpu, M_IO);
             break;
         case INIT_PROC:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
-            //flag_desalojo = true;
-            check_desalojo(M_INIT_PROC);
+            desalojar_cpu(cpu, M_INIT_PROC);
             break;
         case DUMP_MEMORY:
             log_info(logger, "## PID: %d - Ejecutando: %s", cpu->pid, cpu->instruccion);
-            //flag_desalojo = true;
-            check_desalojo(M_DUMP_MEMORY);
+            desalojar_cpu(cpu, M_DUMP_MEMORY);
             break;
         case EXIT_PROC:
             log_info(logger, "## PID: %d - Ejecutando: %s", cpu->pid, cpu->instruccion);
-            //flag_desalojo = true;
-            check_desalojo(M_EXIT);
+            desalojar_cpu(cpu, M_EXIT);
             break;
         default:
-            //flag_desalojo = true;
-            check_desalojo(SEGFAULT);
+            desalojar_cpu(cpu, SEGFAULT);
             break;
     }
 }
@@ -187,4 +186,44 @@ void write_mem(){}
 void read_mem(){}
 void go_to(){}
 
-void check_desalojo(t_motivo_desalojo motivo){}
+void desalojar_cpu(t_contexto_cpu* cpu, t_motivo_desalojo motivo_desalojo){
+    cpu->flag_desalojo = 1;
+    cpu->motivo_desalojo = motivo_desalojo;
+}
+
+//Envio de desalojo a Kernel
+void comunicar_desalojo_a_kernel(t_contexto_cpu* cpu, int socket_kernel){
+
+    char *primer_parametro = NULL;
+    char *segundo_parametro = NULL;
+
+    t_package* paquete = crear_paquete(MOTIVO_DESALOJO, buffer_vacio());
+    agregar_a_paquete(paquete, &cpu->pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &cpu->motivo_desalojo, sizeof(t_motivo_desalojo));
+
+    switch(cpu->motivo_desalojo){
+        case M_IO:
+            primer_parametro = string_duplicate(cpu->instruccion_parametros[0]);
+            segundo_parametro = string_duplicate(cpu->instruccion_parametros[1]);
+            agregar_a_paquete(paquete, primer_parametro, string_length(primer_parametro) + 1);
+            agregar_a_paquete(paquete, segundo_parametro, string_length(segundo_parametro) + 1);
+            break;
+        case M_INIT_PROC:
+            primer_parametro = string_duplicate(cpu->instruccion_parametros[0]);
+            segundo_parametro = string_duplicate(cpu->instruccion_parametros[1]);
+            agregar_a_paquete(paquete, primer_parametro, string_length(primer_parametro) + 1);
+            agregar_a_paquete(paquete, segundo_parametro, string_length(segundo_parametro) + 1);
+            break;
+        default:
+            break;
+    }
+    
+    enviar_paquete(paquete, socket_kernel);
+
+    eliminar_paquete(paquete);
+    if (primer_parametro != NULL)
+        free(primer_parametro);
+    if (segundo_parametro != NULL)
+        free(segundo_parametro);
+
+}

@@ -31,3 +31,10 @@ Luego de haber levantado los modulos, hacer "ctrl" + "c" en este orden en cada c
 -Memoria
 
 Aclaro porque si se cierra primero Memoria por ej. la VM se freezea
+
+26-05
+Para ejecutar:
+-Levantar memoria ./bin/memoria
+-Levantar Kernel ./bin/kernel Instrucciones 15
+-Levantar CPU ./bin/cpu nombrecpu
+-En Kernel, apretar ENTER para iniciar los planificadores

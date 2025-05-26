@@ -33,8 +33,21 @@ typedef enum{
     WRITE_MEM,
     //Memoria envia a CPU: Instruccion del PID recibido o le dice que PID no encontrado. En memoria obtener_instruccion()
     INSTRUCCION,
-    PID_NOT_FOUND
+    PID_NOT_FOUND,
+    INSTRUCCION_NOT_FOUND,
+    //CPU
+    MOTIVO_DESALOJO
 } op_code;
+
+typedef enum{
+    CONTINUE,
+    M_DUMP_MEMORY,
+    M_IO,
+    M_INIT_PROC,
+    M_EXIT,
+    INTERRUPCION,
+    SEGFAULT
+} t_motivo_desalojo;
 
 int hs_server_to_module_get_type(int, hs_code, t_log*);
 bool hs_client_to_module_valid(int, hs_code, hs_code, t_log*);
