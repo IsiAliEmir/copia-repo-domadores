@@ -104,7 +104,7 @@ int main(int argc, char* argv[]){
     cpu->pc = 0;
 
     while(cpu->fin_de_pseucodigo == 0){
-        //Recibro proceso a ejecutar
+        //Recibo proceso a ejecutar. Aca  tambien llego cuando kernel me devuelve el control
         recibir_proceso_a_ejecutar(logger_cpu, fd_conexion_kernel_dispatch, cpu);
 
         //Ciclo de Instrucciones
@@ -115,51 +115,11 @@ int main(int argc, char* argv[]){
             //cpu->pc++;
         } while(cpu->flag_desalojo == 0);
 
-        //If motivo_de_desalojo != Nada Envio a Kernel
+        //Si existe un motivo de desalojo, comunico a kernel para que tome el control
         if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT ){
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
         }
     }
-
-/*
-    for(int i= 0; i<4; i++){
-            //Recibro proceso a ejecutar
-        recibir_proceso_a_ejecutar(logger_cpu, fd_conexion_kernel_dispatch, cpu);
-
-        //Ciclo de Instrucciones
-        do{
-            fetch(logger_cpu, cpu, fd_conexion_memoria);
-            decode(cpu);
-            execute(logger_cpu, cpu);
-            cpu->pc++;
-        } while(cpu->flag_desalojo == 0);
-
-        //If motivo_de_desalojo != Nada Envio a Kernel
-        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT ){
-            comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
-        }
-    }
-*/
-
-
-
-
-
-
-
-
-    //Nota: La CPU finalizaria cuando lea que la ultima instruccion es vacio. Cambiaria Flag fin de pseucodigo. Caso segFault
-
-    /*
-    flag_desalojo: se activa cuando el Kernel decide desalojar el proceso (por ejemplo, por fin de quantum en Round Robin).
-    flag_interrupt: se activa cuando llega una interrupción externa (por ejemplo, una señal desde el Kernel).
-    flag_fin_programa: se activa cuando el proceso finaliza su ejecución (instrucción EXIT o error irrecuperable).
-
-    En execute(), si se ejecuta una instrucción EXIT, ahí deberías setear flag_fin_programa = true.
-    Si en execute() se ejecuta una instrucción bloqueante (como I/O), podrías setear flag_desalojo = true.
-    Si en otro hilo llega una interrupción, puede setear flag_interrupt = true.
-    */
-    
 
     log_info(logger_cpu, "Fin del programa.");
     log_destroy(logger_cpu);

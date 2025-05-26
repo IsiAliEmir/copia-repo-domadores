@@ -21,7 +21,6 @@ void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_con
     uint32_t pc = *((uint32_t *)list_get(datos, 1));
 
     cpu->pid = pid;
-    //cpu->pc = pc;
 
     eliminar_paquete(paquete);
     list_destroy_and_destroy_elements(datos, free);

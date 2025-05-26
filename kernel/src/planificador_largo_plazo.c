@@ -2,16 +2,6 @@
 
 pthread_t thr_largo_plazo;
 
-void iniciar_planificador_largo_plazo(t_log* logger, struct_parametros_planificador_largo_plazo* parametros){
-    presionar_enter(logger);
-    log_info(logger, "Inicio de planificador de largo plazo");
-    pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)parametros);
-    pthread_join(thr_largo_plazo, NULL);
-    //pthread_detach(thr_largo_plazo); //Da seg fault
-}
-//El parametro del hilo es un struct con el socket de conexion a memoria y el string del algoritmo a utilizar para el planificador de largo plazo
-
-
 void presionar_enter(t_log* logger){
     char buffer[10];
     log_debug(logger, "Planificador en STOP. Presione ENTER para iniciar.\n");
@@ -20,7 +10,7 @@ void presionar_enter(t_log* logger){
         fgets(buffer, sizeof(buffer), stdin);
     }
 }
-//Old way con getchar(). No restringe caracteres que no sean \n del enter. Elegir dspues
+//getchar().
 
 
 void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
@@ -115,38 +105,3 @@ void planificar_largo_plazo_con_fifo(struct_parametros_planificador_largo_plazo*
 }
 
 void planificar_largo_plazo_con_pmcp(){}
-
-
-
-
-//CONTEMPLAR JOIN/DETACH DEL HILO. Cuando terminaria?
-
-
-/*
-//Old notes
-----16 05 25----
-
-//sem_wait(&sem_nuevo_proceso_o_finalizado);
-//PROBLEMA: Puede que el ultimo proceso haya finalizado pero ya no hayan mas procesos nuevos e igual pasaria el semaforo.
-
-//CORRECION:
-//sem_wait(&sem_nuevo_proceso_en_new);
-//sem_wait(&sem_finalizo_un_proceso);
-
-//pthread_mutex_lock(&mutex_new);
-if(!list_is_empty(cola_new)){
-    proceso = seleccionar_proceso_segun_algoritmo(cola_new, algoritmo);
-
-    int respuesta_memoria = pedir_crear_proceso_en_memoria(proceso, socket_memoria);
-    if(respuesta_memoria == 1){
-        //cambiar_estado_proceso(proceso, READY);
-        proceso->estado = READY;
-        list_add(cola_ready, proceso);
-        sem_post(&sem_nuevo_proceso_en_ready)
-    } else{
-        printf("PID %d no pudo inicializarse. Queda esperando.", proceso->pid);
-        list_add(cola_new_bloqueados_por_memoria)
-    }
-}
-//pthread_mutex_unlock(&mutex_new);
-*/

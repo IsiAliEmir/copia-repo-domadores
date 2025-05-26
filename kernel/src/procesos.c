@@ -5,25 +5,16 @@ int pid_counter = 0; //Funcion crear_pcb modifica la variable global con cada nu
 t_list* cola_new = NULL;
 t_list* cola_new_bloqueados_por_memoria = NULL;
 t_list* cola_ready = NULL;
-//t_list* cola_susp_ready = NULL;
-//t_list* cola_susp_blocked = NULL;
-//t_list* cola_blocked = NULL;
 t_list* procesos_existentes_en_sistema = NULL; //check
 
 //Semaforos para mutua exclusion al compartir las listas (recurso comapartido)
 pthread_mutex_t mutex_new;
 pthread_mutex_t mutex_new_bloqueados_memoria;
 pthread_mutex_t mutex_ready;
-//pthread_mutex_t mutex_blocked;
-//pthread_mutex_t mutex_susp_blocked;
-//pthread_mutex_t mutex_susp_ready;
 
 //Semaforos para indicar coordinar tareas. Si hay o no en las listas. Nota: inicializar en 0 al usarlos en main
 sem_t sem_nuevo_proceso_o_finalizado;
 sem_t sem_nuevo_proceso_en_ready;
-//sem_t hay_pcbs_en_new;
-//sem_t hay_pcbs_en_ready;
-//sem_t hay_pcbs_en_blocked;
 
 //Cada proceso (pcb) debe ser un nodo ya que es lo que se aniade con list_add en cada lista
 t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
@@ -68,10 +59,6 @@ t_pcb* buscar_proceso_por_pid(uint32_t pid){
     }
     return NULL;
 }
-//old nota
-//Rompe momentaneamente por procesos_existentes_en_sistema. Esta en ../../kernel/src/procesos.h y no la encuentra al estar en utils. por makefile
-//Corregible acomodando funciones genericas en utils y propias a kernel en la carpeta /kernel
-//old nota
 
 
 //Envio un proceso serializado con pid, ruta de archivo y tamanio a memoria. Memoria me responde en el return si puede crear el proceso o no
@@ -103,9 +90,6 @@ op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear, int socket_memori
 //-RUTA DEL ARCHIVO
 //-TAMANIO DE TAMANIO
 //-TAMANIO
-
-//Todo esto antes de crear un proceso nuevo en new?
-
 
 
 char* obtener_estado_proceso(t_estado estado){

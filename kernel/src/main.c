@@ -9,8 +9,6 @@
 int server_kernel_dispatch = -1;
 int server_kernel_interrupt = -1;
 
-int socket_una_cpu = -1;
-
 pthread_t thr_server_kernel_dispatch;
 pthread_t thr_cpu_dispatch;
 
@@ -50,7 +48,7 @@ int main(int argc, char* argv[]){
 	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
 
 	// -------------------------------------------------------
-	// Conexion con Memoria. 
+	// Conexion con Memoria. //TP: Conexiones efimeras?
 	// -------------------------------------------------------
 
 	log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
@@ -93,8 +91,6 @@ int main(int argc, char* argv[]){
 	t_pcb* proceso_inicial = crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);
 	//El resto de los demas procesos se crean a partir de este proceso, a traves de las instruciones privilegiadas syscall INIT_PROC
 
-	//(Descomentar si se desea probar el planificador de largo plazo)
-	//iniciar_planificador_largo_plazo(logger_kernel, parametros);
 	presionar_enter(logger_kernel);
 
     log_info(logger_kernel, "Inicio de planificador de largo plazo");
@@ -105,10 +101,12 @@ int main(int argc, char* argv[]){
 
     pthread_join(thr_largo_plazo, NULL);
 	pthread_join(thr_corto_plazo, NULL);
-	//pthread_detach(thr_largo_plazo);
 
 	free(p_largo_parametros->algoritmo);
 	free(p_largo_parametros);
+
+	free(p_corto_parametros->algoritmo);
+	free(p_corto_parametros);
 
 	finalizar_programa();
 }
@@ -130,12 +128,12 @@ void* comenzar_servidor_kernel_dispatch(){
 		t_client_connection *connection_info_dispatch = NULL;
 		connection_info_dispatch = malloc(sizeof(t_client_connection));
         connection_info_dispatch->socket = esperar_cliente(server_kernel_dispatch, logger_kernel);
-		socket_una_cpu = connection_info_dispatch->socket;
 
         if (connection_info_dispatch->socket != -1){
             //Handshake. Soy Servidor y me dice quien es el cliente.
             connection_info_dispatch->HS_module = hs_server_to_module_get_type(connection_info_dispatch->socket, HSKERNEL, logger_kernel);
 			
+			/*--- Logica para ir almacenando cada cpu conectada a Kernel (Dispatch) ---*/
 			t_package* paquete_id_cpu = recibir_paquete(connection_info_dispatch->socket);
 			t_list* lista_id_cpu = deserealizar_paquete(paquete_id_cpu);
 
@@ -163,8 +161,7 @@ void* comenzar_servidor_kernel_dispatch(){
             free(connection_info_dispatch);
         }
     }
-    
-    pthread_exit(0); //funcionamiento ?
+    pthread_exit(0);
 }
 
 void* atender_dispatch_cpu(void* connection_info){
@@ -203,8 +200,7 @@ void* comenzar_servidor_kernel_interrupt(){
             free(connection_info_interrupt);
         }
     }
-    
-    pthread_exit(0); //funcionamiento ?
+    pthread_exit(0);
 }
 
 void* atender_interrupt_cpu(){
