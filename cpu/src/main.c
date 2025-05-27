@@ -99,9 +99,14 @@ int main(int argc, char* argv[]){
     // -------------------------------------------------------
     
     t_contexto_cpu* cpu = malloc(sizeof(t_contexto_cpu));
-    cpu->flag_desalojo = 0;
-    cpu->fin_de_pseucodigo = 0;
+    cpu->pid = -1;
     cpu->pc = 0;
+    cpu->instruccion = NULL;
+    cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;
+    cpu->instruccion_parametros = NULL;
+    cpu->flag_desalojo = 0;
+    cpu->motivo_desalojo = CONTINUE;
+    cpu->fin_de_pseucodigo = 0;
 
     while(cpu->fin_de_pseucodigo == 0){
         //Recibo proceso a ejecutar. Aca  tambien llego cuando kernel me devuelve el control
@@ -112,12 +117,20 @@ int main(int argc, char* argv[]){
             fetch(logger_cpu, cpu, fd_conexion_memoria);
             decode(cpu);
             execute(logger_cpu, cpu);
-            //cpu->pc++;
+
+            if (cpu->flag_desalojo == 0){
+                cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;
+                free(cpu->instruccion);
+                cpu->instruccion = NULL;
+                string_array_destroy(cpu->instruccion_parametros);
+                cpu->instruccion_parametros = NULL;
+            }
         } while(cpu->flag_desalojo == 0);
 
         //Si existe un motivo de desalojo, comunico a kernel para que tome el control
-        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT ){
+        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT && cpu->flag_desalojo == 1){
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
+            limpiar_contexto_cpu(cpu);
         }
     }
 

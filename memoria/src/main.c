@@ -115,12 +115,10 @@ void extraer_parametros_memoria(){
 void* comenzar_servidor_escucha(){
     server_socket = iniciar_servidor(puerto_escucha, logger_memoria); 
     if (server_socket == -1){
-        aceptar_clientes = false;
-        //flag_fin_programa = true;
-        pthread_exit(0); //funcionamiento ?
+        pthread_exit(0);
     }
 
-    while (aceptar_clientes){
+    while (1){
         connection_info = malloc(sizeof(t_client_connection));
         connection_info->socket = esperar_cliente(server_socket, logger_memoria);
 
@@ -137,7 +135,7 @@ void* comenzar_servidor_escucha(){
         }
     }
     
-    pthread_exit(0); //funcionamiento ?
+    pthread_exit(0);
 }
 
 
@@ -165,12 +163,6 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
     free(conn);
     pthread_exit(0);
 }
-
-//Funcion hay espacio en memoria? (La utiliza Kernel para poder inicializar procesos en la cola NEW.)
-
-//Checkpoint 2. Devolver lista de instrucciones
-
-/*------------------------Mauri------------------------*/
 
 
 void procesar_peticion_kernel(int socket){

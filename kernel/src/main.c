@@ -117,7 +117,7 @@ void* comenzar_servidor_kernel_dispatch(){
 
     server_kernel_dispatch = iniciar_servidor(puerto_escucha_dispatch, logger_kernel); 
     if (server_kernel_dispatch == -1){
-        pthread_exit(0); //funcionamiento ?
+        pthread_exit(0);
     }
 
 	lista_cpus = list_create();

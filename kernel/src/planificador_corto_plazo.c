@@ -105,9 +105,9 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
             ejecutar_proceso(cpu, proceso, logger);
             break;
         case M_EXIT:
-            finalizar_proceso(proceso->pid, cpu->socket);
+            //finalizar_proceso(proceso->pid, cpu->socket);
             //Para devolver el control a la CPU y seguir las instrucciones restantes
-            ejecutar_proceso(cpu, proceso, logger);
+            //ejecutar_proceso(cpu, proceso, logger);
             break;
         default:
             log_error(logger, "El motivo de desalojo no es valido: %d", motivo_desalojo);

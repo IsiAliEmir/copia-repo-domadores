@@ -226,3 +226,16 @@ void comunicar_desalojo_a_kernel(t_contexto_cpu* cpu, int socket_kernel){
         free(segundo_parametro);
 
 }
+
+void limpiar_contexto_cpu(t_contexto_cpu* cpu){
+    cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;
+    if(cpu->instruccion != NULL){
+        free(cpu->instruccion);
+        cpu->instruccion = NULL;
+    }
+    
+    if(cpu->instruccion_parametros != NULL){
+        string_array_destroy(cpu->instruccion_parametros);
+        cpu->instruccion_parametros = NULL;
+    }
+}
