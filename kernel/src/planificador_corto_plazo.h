@@ -3,9 +3,16 @@
 
 #include "comunicacion_con_cpu.h"
 #include "procesos.h"
+#include "syscalls.h"
 
 extern pthread_t thr_corto_plazo;
 extern t_list* lista_cpus;
+
+typedef struct{
+    char* algoritmo;
+    t_log* logger;
+
+} struct_parametros_planificador_corto_plazo;
 
 void iniciar_planificador_corto_plazo(t_log*);
 void* ejecutar_planificador_corto_plazo();
@@ -13,11 +20,5 @@ t_pcb* planificar_corto_plazo_segun_algoritmo(char*);
 t_pcb* planificar_corto_plazo_con_fifo(t_list*);
 t_pcb* planificar_corto_plazo_con_sjf();
 t_pcb* planificar_corto_plazo_con_srt();
-
-typedef struct{
-    char* algoritmo;
-    t_log* logger;
-
-} struct_parametros_planificador_corto_plazo;
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

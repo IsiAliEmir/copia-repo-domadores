@@ -86,6 +86,7 @@ int main(int argc, char* argv[]){
 
 	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));
 	p_corto_parametros->algoritmo = strdup(algoritmo_corto_plazo);
+	p_corto_parametros->logger = logger_kernel;
 
 	//Primer proceso se crea con el 2do y 3er parametro de consola
 	t_pcb* proceso_inicial = crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);

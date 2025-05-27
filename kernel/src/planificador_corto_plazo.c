@@ -21,9 +21,11 @@ struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_plan
     if(hay_cpus_disponibles(lista_cpus)){
         t_cpu_conexion* cpu = tomar_primera_cpu_disponible(lista_cpus);
         t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
-        //enviar_proceso_a_cpu(cpu, proceso);
         cpu->estado = NO_DISPONIBLE;
-        ejecutar_proceso(cpu, proceso);
+        proceso->estado = EXEC;
+        log_info(parametros->logger,"## (%d) Pasa del estado READY al estado %s", proceso->pid, obtener_estado_proceso(proceso->estado)); //READY
+        //Ejecutar proceso envio el mismo a la cpu
+        ejecutar_proceso(cpu, proceso, parametros->logger);
         }
     }
 
@@ -44,7 +46,6 @@ t_pcb* planificar_corto_plazo_con_fifo(t_list* cola_ready){
     pthread_mutex_lock(&mutex_ready);
     t_pcb* proceso = (t_pcb*)list_remove(cola_ready, 0);
     pthread_mutex_unlock(&mutex_ready);
-    proceso->estado = EXEC;
 
     return proceso;
 }
@@ -78,11 +79,8 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
     uint32_t tamanio_archivo = 0;
 
     if (motivo_desalojo != SEGFAULT && motivo_desalojo != CONTINUE){
-        log_info(logger, "## (%d) - Solicitó syscall: NOMBRE", proceso->pid);
+        log_info(logger, "## (%d) - Solicitó syscall: %s", proceso->pid, syscall_enum_to_string(motivo_desalojo));
     }
-    //else{
-    //    log_debug(logger, "Motivo desalojo: %s", nombre_syscall(motivo_desalojo));
-    //}
 
     switch (motivo_desalojo){
         case M_IO:
