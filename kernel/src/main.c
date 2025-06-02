@@ -48,23 +48,6 @@ int main(int argc, char* argv[]){
 	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
 
 	// -------------------------------------------------------
-	// Conexion con Memoria. //TP: Conexiones efimeras?
-	// -------------------------------------------------------
-
-	log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
-	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
-
-	if(fd_conexion_memoria != -1){
-        //log_info(logger_kernel, "Inicio de handshake.");
-        hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
-		//no cerrar socket
-		//close(fd_conexion_memoria);
-    }
-	else{
-        log_error(logger_kernel, "Error al conectar con la memoria.");
-    }
-
-	// -------------------------------------------------------
 	// Inicio de Planificadores
 	// -------------------------------------------------------
 
@@ -81,7 +64,7 @@ int main(int argc, char* argv[]){
 	//Parametros que utiliza el planificador de Largo PLazo (Algoritmo utilizado, socket memoria, logger)
 	struct_parametros_planificador_largo_plazo* p_largo_parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
-	p_largo_parametros->conexion = fd_conexion_memoria;
+	//p_largo_parametros->conexion = fd_conexion_memoria;
 	p_largo_parametros->logger = logger_kernel;
 
 	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));

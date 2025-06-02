@@ -16,6 +16,8 @@
 
 #include <utils/structs_hs.h>
 
+#include "utils_kernel.h"
+
 //#include <commons/collections/queue.h> Seria si solo necesitaramos implementar colas FIFO, en vez de listas ?
 
 typedef enum{
@@ -71,7 +73,7 @@ t_pcb* crear_pcb(char*, int, t_log*);
 void liberar_pcb(t_pcb*);
 
 t_pcb* buscar_proceso_por_pid(uint32_t);
-op_code pedir_crear_proceso_en_memoria(t_pcb*, int);
+op_code pedir_crear_proceso_en_memoria(t_pcb*);
 char* obtener_estado_proceso(t_estado);
 char* obtener_codigo_operacion_en_string(op_code);
 

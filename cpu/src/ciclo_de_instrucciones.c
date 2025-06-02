@@ -4,9 +4,7 @@
 void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_contexto_cpu* cpu){
     log_info(logger, "Recibiendo proceso a ejecutar del kernel.");
     t_package* paquete = recibir_paquete(socket_kernel_dispatch);
-    t_list* datos = NULL;
-    datos = list_create();
-    datos = deserealizar_paquete(paquete);
+    t_list* datos = deserealizar_paquete(paquete);
 
     if (paquete->codigo_operacion != DISPATCH_PROCESO){
         log_error(logger, "El codigo de operacion es invalido.");
@@ -75,9 +73,7 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         return;
     }
 
-    t_list* datos = NULL;
-    datos = list_create();
-    datos = deserealizar_paquete(response);
+    t_list* datos = deserealizar_paquete(response);
 
     char* instruccion = (char*)list_get(datos, 0);
     cpu->instruccion = string_duplicate(instruccion);

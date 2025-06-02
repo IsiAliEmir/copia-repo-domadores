@@ -9,9 +9,7 @@
 
 typedef struct{
     char* algoritmo;
-    int conexion;
     t_log* logger;
-
 } struct_parametros_planificador_largo_plazo;
 
 extern pthread_t thr_largo_plazo;

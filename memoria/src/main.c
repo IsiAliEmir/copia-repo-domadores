@@ -189,9 +189,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
     //Des-serializar el paquete del proceso
     //codigo de operacion HSKERNEL, tamanio pid, pid, tamanio ruta, ruta de archivo, tamanio tamanio, tamanio a memoria.
 
-    t_list* lista_de_elementos_del_paquete = NULL;
-    lista_de_elementos_del_paquete = list_create();
-    lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
+    t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
 
     int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
     int tamanio = *(int*)list_get(lista_de_elementos_del_paquete, 1);
@@ -215,8 +213,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
         //Creo un t_proceso en memoria con los datos de arriba
         t_proceso* proceso = crear_proceso_en_memoria(pid, tamanio, ruta_archivo);
 
-        t_list* lista_de_instrucciones = NULL;
-        lista_de_instrucciones = list_create();
+        t_list* lista_de_instrucciones = list_create();
 
         FILE* file_instrucciones = fopen(proceso->archivo, "r");
         if(file_instrucciones == NULL){
@@ -313,9 +310,7 @@ void procesar_peticion_cpu(int socket_cliente){
 
 void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, t_list* lista_de_pids){
 
-    t_list* lista = NULL;
-    lista = list_create();
-    lista = deserealizar_paquete(paquete);
+    t_list* lista = deserealizar_paquete(paquete);
 
     int pid = *((int *)list_get(lista, 0));
     int pc = *((int *)list_get(lista, 1));

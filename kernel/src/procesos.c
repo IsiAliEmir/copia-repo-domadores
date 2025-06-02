@@ -62,7 +62,12 @@ t_pcb* buscar_proceso_por_pid(uint32_t pid){
 
 
 //Envio un proceso serializado con pid, ruta de archivo y tamanio a memoria. Memoria me responde en el return si puede crear el proceso o no
-op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear, int socket_memoria){
+op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear){
+    
+    log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
+	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
+    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
+
     //t_pcb* proceso = buscar_proceso_por_pid(proceso_a_crear->pid);
     //comente esta linea de arriba por la funcion buscar_proceso_por_id() estaba rompiendo momentaneamente
     //reemplaze proceso por proceso_a_crear
@@ -73,14 +78,15 @@ op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear, int socket_memori
     agregar_a_paquete(paquete_envio, &(proceso_a_crear->pid), sizeof(uint32_t));
     agregar_a_paquete(paquete_envio, &(proceso_a_crear->tamanio), sizeof(uint32_t));
     agregar_a_paquete(paquete_envio, proceso_a_crear->archivo, string_length(proceso_a_crear->archivo) + 1);
-    enviar_paquete(paquete_envio, socket_memoria);
+    enviar_paquete(paquete_envio, fd_conexion_memoria);
 
     eliminar_paquete(paquete_envio);
 
-    t_package* paquete_respuesta = recibir_paquete(socket_memoria);
+    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
     op_code codigo_operacion = paquete_respuesta->codigo_operacion;
 
     eliminar_paquete(paquete_respuesta);
+    close(fd_conexion_memoria);
     return codigo_operacion;
 }
 //Kernel envia en un send()

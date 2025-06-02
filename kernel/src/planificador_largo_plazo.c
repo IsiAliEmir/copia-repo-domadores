@@ -19,7 +19,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
     if(strcmp(parametros->algoritmo, "FIFO") == 0) {
         planificar_largo_plazo_con_fifo(parametros);
     } else if(strcmp(parametros->algoritmo, "PMCP") == 0) {
-        planificar_largo_plazo_con_pmcp(parametros->conexion);
+        planificar_largo_plazo_con_pmcp();
     }
 
     return NULL;
@@ -27,14 +27,12 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
 
 //PLANIFICADOR DE LARGO PLAZO: FIFO
 
-//Falta establecer conexion a memoria previamente asi utilizo el socket.
-
 void intentar_inicializar_procesos_bloqueados(struct_parametros_planificador_largo_plazo* parametros){
     int i = 0;
     while (i < list_size(cola_new_bloqueados_por_memoria)){
         t_pcb* proceso_a_inicializar = list_get(cola_new_bloqueados_por_memoria, i);
 
-        if (pedir_crear_proceso_en_memoria(proceso_a_inicializar, parametros->conexion) == SUCCESS) {
+        if (pedir_crear_proceso_en_memoria(proceso_a_inicializar) == SUCCESS) {
 
             pthread_mutex_lock(&mutex_ready);
             proceso_a_inicializar->estado = READY;
@@ -76,7 +74,7 @@ void planificar_largo_plazo_con_fifo(struct_parametros_planificador_largo_plazo*
             while (!list_is_empty(cola_new)) {
                 t_pcb* pcb = list_get(cola_new,0);
 
-                if (pedir_crear_proceso_en_memoria(pcb, parametros->conexion) == SUCCESS){
+                if (pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
 
                     pthread_mutex_lock(&mutex_ready);
                     pcb->estado = READY;
