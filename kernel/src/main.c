@@ -16,9 +16,10 @@ pthread_t thr_server_kernel_interrupt;
 pthread_t thr_cpu_interrupt;
 
 void* comenzar_servidor_kernel_dispatch();
-void* atender_dispatch_cpu(void*);
+//void* atender_dispatch_cpu(void*);
 void* comenzar_servidor_kernel_interrupt();
 void* atender_interrupt_cpu();
+void detach_hilo_ejecucion(void*);
 
 int main(int argc, char* argv[]){
 	iniciar_programa();
@@ -62,6 +63,8 @@ int main(int argc, char* argv[]){
 
     procesos_existentes_en_sistema = list_create();
 
+	lista_hilos_ejecucion = list_create();
+
 	//Parametros que utiliza el planificador de Largo PLazo (Algoritmo utilizado, socket memoria, logger)
 	struct_parametros_planificador_largo_plazo* p_largo_parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
@@ -84,6 +87,7 @@ int main(int argc, char* argv[]){
 	pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
 
     pthread_join(thr_largo_plazo, NULL);
+	list_iterate(lista_hilos_ejecucion, detach_hilo_ejecucion);
 	pthread_join(thr_corto_plazo, NULL);
 
 	free(p_largo_parametros->algoritmo);
@@ -135,7 +139,7 @@ void* comenzar_servidor_kernel_dispatch(){
 
 			eliminar_paquete(paquete_id_cpu);
 			//destroy_list(lista_id_cpu)
-			
+
 			//Check reservas
 			//Puedo quitar el struct t_client_connection* connection_info_dispatch.
 
@@ -200,4 +204,18 @@ void* comenzar_servidor_kernel_interrupt(){
 void* atender_interrupt_cpu(){
 	log_info(logger_kernel, "Se conecto una CPU por puerto Interrupt.");
 	return NULL;
+}
+
+/*
+pthread_create(&thr_ejecucion_por_cpu, 0, ejecutar_proceso, (void*)parametros_ejecutar_proceso);
+
+//Se guarda una copia del pthread_t (por valor) en el heap y se castea a void*:
+pthread_t* hilo_ptr = malloc(sizeof(pthread_t));
+*hilo_ptr = thr_ejecucion_por_cpu;
+list_add(lista_hilos_ejecucion, hilo_ptr);
+*/
+void detach_hilo_ejecucion(void* elemento){
+    pthread_t* hilo = (pthread_t*)elemento;
+    pthread_detach(*hilo);
+    //free(hilo);
 }

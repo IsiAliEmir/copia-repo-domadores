@@ -6,13 +6,20 @@
 #include "syscalls.h"
 
 extern pthread_t thr_corto_plazo;
+extern pthread_t thr_ejecucion_por_cpu;
+extern t_list* lista_hilos_ejecucion;
 extern t_list* lista_cpus;
 
 typedef struct{
     char* algoritmo;
     t_log* logger;
-
 } struct_parametros_planificador_corto_plazo;
+
+typedef struct{
+    t_cpu_conexion* cpu;
+    t_pcb* proceso;
+    t_log* logger;
+} struct_parametros_ejecutar_proceso;
 
 void iniciar_planificador_corto_plazo(t_log*);
 void* ejecutar_planificador_corto_plazo(void*);
@@ -21,7 +28,7 @@ t_pcb* planificar_corto_plazo_con_fifo(t_list*);
 t_pcb* planificar_corto_plazo_con_sjf();
 t_pcb* planificar_corto_plazo_con_srt();
 
-void ejecutar_proceso(t_cpu_conexion*, t_pcb*, t_log*);
+void* ejecutar_proceso(void*);
 
 void peticion_IO(char*, int);
 void dump_memory();

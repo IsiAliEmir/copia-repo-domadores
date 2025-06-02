@@ -1,6 +1,8 @@
 #include "planificador_corto_plazo.h"
 
 pthread_t thr_corto_plazo;
+pthread_t thr_ejecucion_por_cpu;
+t_list* lista_hilos_ejecucion = NULL;
 t_list* lista_cpus = NULL;
 
 
@@ -19,9 +21,19 @@ struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_plan
     proceso->estado = EXEC;
     log_info(parametros->logger,"## (%d) Pasa del estado READY al estado %s", proceso->pid, obtener_estado_proceso(proceso->estado)); //READY
     
-    //Ejecutar proceso envio el mismo a la cpu
-    ejecutar_proceso(cpu, proceso, parametros->logger);
-        
+    struct_parametros_ejecutar_proceso* parametros_ejecutar_proceso = malloc(sizeof(struct_parametros_ejecutar_proceso));
+    parametros_ejecutar_proceso->cpu = cpu; //Checkear si no habria que hacer malloc tanto de cpu y proceso. Son punteros a structs
+    parametros_ejecutar_proceso->proceso = proceso;
+    parametros_ejecutar_proceso->logger = parametros->logger;
+
+    //Para que las cpus puedan recibir procesos sin esperar a que la otra finalize ejecutar_proceso, utilizo hilos para la ejecucion del proceso en cada una de ellas. Detach con Iterate en Main
+    pthread_create(&thr_ejecucion_por_cpu, 0, ejecutar_proceso, (void*)parametros_ejecutar_proceso);
+    list_add(lista_hilos_ejecucion, (void*)thr_ejecucion_por_cpu); //cuidado, nota
+
+    //Nota: Castear thr_ejecucion_por_cpu a void* puede tener comportamiento indefinido, depende del sistema.
+    //pthread_t no es necesariamente un tipo que entre correctamente en un void*.
+    //Puede que pthread_t es un entero y void* tiene el mismo tamaño, pero es comportamiento indefinido en general, y no portable
+    //Solucion usar malloc t_pthread y recien aniadir a lista
     }
 
     return NULL;
@@ -53,16 +65,19 @@ t_pcb* planificar_corto_plazo_con_srt(){
     return NULL;
 }
 
-void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
+void* ejecutar_proceso(void* parametros_a_castear){
+//t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger
 
-    log_debug(logger, "Ejecutando proceso <PID>: %d", proceso->pid);
-    enviar_proceso_a_cpu(cpu, proceso);
+    struct_parametros_ejecutar_proceso* parametros = (struct_parametros_ejecutar_proceso*)parametros_a_castear;
 
-    t_package* paquete = recibir_paquete(cpu->socket);
+    log_debug(parametros->logger, "Ejecutando proceso <PID>: %d", parametros->proceso->pid);
+    enviar_proceso_a_cpu(parametros->cpu, parametros->proceso);
+
+    t_package* paquete = recibir_paquete(parametros->cpu->socket);
     if (paquete->codigo_operacion != MOTIVO_DESALOJO){
-        log_error(logger, "Error en la respuesta de la CPU - PID: %d", proceso->pid);
+        log_error(parametros->logger, "Error en la respuesta de la CPU - PID: %d", parametros->proceso->pid);
         //process_exit();
-        return;
+        return NULL;
     }
 
     t_list* datos = deserealizar_paquete(paquete);
@@ -70,12 +85,12 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
     uint32_t pc = *((uint32_t*)list_get(datos, 1));
     t_motivo_desalojo motivo_desalojo = *((t_motivo_desalojo*)list_get(datos, 2));
 
-    if(pid != proceso->pid){
-        log_error(logger, "Recibido un proceso (PID: %d) que no es el que se estaba ejecutando (PID: %d).", pid, proceso->pid);
-        return;
+    if(pid != parametros->proceso->pid){
+        log_error(parametros->logger, "Recibido un proceso (PID: %d) que no es el que se estaba ejecutando (PID: %d).", pid, parametros->proceso->pid);
+        return NULL;
     }
 
-    proceso->pc = pc;
+    parametros->proceso->pc = pc;
 
     char* nombre_io = NULL;
     char* nombre_archivo = NULL;
@@ -83,7 +98,7 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
     int tiempo_uso;
 
     if (motivo_desalojo != SEGFAULT && motivo_desalojo != CONTINUE){
-        log_info(logger, "## (%d) - Solicitó syscall: %s", proceso->pid, syscall_enum_to_string(motivo_desalojo));
+        log_info(parametros->logger, "## (%d) - Solicitó syscall: %s", parametros->proceso->pid, syscall_enum_to_string(motivo_desalojo));
     }
 
     switch (motivo_desalojo){
@@ -92,19 +107,19 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
             tiempo_uso = atoi((char*)list_get(datos, 4));
             peticion_IO(nombre_io, tiempo_uso);
             //Para devolver el control a la CPU y seguir las instrucciones restantes
-            ejecutar_proceso(cpu, proceso, logger);
+            ejecutar_proceso(parametros);
             break;
         case M_INIT_PROC:
             nombre_archivo = (char*)list_get(datos, 3);
             tamanio_archivo = atoi((char*)list_get(datos, 4));
-            crear_pcb(nombre_archivo, tamanio_archivo, logger);
+            crear_pcb(nombre_archivo, tamanio_archivo, parametros->logger);
             //Para devolver el control a la CPU y seguir las instrucciones restantes
-            ejecutar_proceso(cpu, proceso, logger);
+            ejecutar_proceso(parametros);
             break;
         case M_DUMP_MEMORY:
             dump_memory();
             //Para devolver el control a la CPU y seguir las instrucciones restantes
-            ejecutar_proceso(cpu, proceso, logger);
+            ejecutar_proceso(parametros);
             break;
         case M_EXIT:
             //finalizar_proceso(proceso->pid, cpu->socket);
@@ -112,13 +127,16 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
             //ejecutar_proceso(cpu, proceso, logger);
             break;
         default:
-            log_error(logger, "El motivo de desalojo no es valido: %d", motivo_desalojo);
-            finalizar_proceso(proceso->pid, cpu->socket);
+            log_error(parametros->logger, "El motivo de desalojo no es valido: %d", motivo_desalojo);
+            finalizar_proceso(parametros->proceso->pid, parametros->cpu->socket);
             break;
     }
 
     list_destroy_and_destroy_elements(datos, free);
     eliminar_paquete(paquete);
+
+    //free(parametros) //campos
+    return NULL;
 }
 
 void peticion_IO(char* nombre_io, int tiempo_uso){}
