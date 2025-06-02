@@ -53,6 +53,7 @@ int main(int argc, char* argv[]){
 
 	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
 	sem_init(&sem_nuevo_proceso_en_ready, 0, 0);
+	sem_init(&sem_cpu_disponible, 0, 0);
 
     cola_new = list_create();
 	cola_new_bloqueados_por_memoria = list_create();
@@ -108,7 +109,7 @@ void* comenzar_servidor_kernel_dispatch(){
 	//Como pueden haber muchas CPUs, hago While.
     while(1){
 		log_info(logger_kernel, "Esperando solicitudes de dispatch de CPUs...");
-		t_client_connection *connection_info_dispatch = NULL;
+		t_client_connection* connection_info_dispatch = NULL;
 		connection_info_dispatch = malloc(sizeof(t_client_connection));
         connection_info_dispatch->socket = esperar_cliente(server_kernel_dispatch, logger_kernel);
 
@@ -124,21 +125,29 @@ void* comenzar_servidor_kernel_dispatch(){
 			char* id_temp_cpu = ((char*)list_get(lista_id_cpu, 0));
 			cpu->id = strdup(id_temp_cpu);
 			cpu->socket = connection_info_dispatch->socket;
-			cpu->estado = DISPONIBLE;
 
+			pthread_mutex_lock(&mutex_cpu_disponible);
 			list_add(lista_cpus, cpu);
-			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d.",cpu->id, cpu->socket);
+			pthread_mutex_unlock(&mutex_cpu_disponible);
+
+			sem_post(&sem_cpu_disponible);
+			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto DISPATCH.",cpu->id, cpu->socket);
 
 			eliminar_paquete(paquete_id_cpu);
 			//destroy_list(lista_id_cpu)
+			
+			//Check reservas
+			//Puedo quitar el struct t_client_connection* connection_info_dispatch.
 
 
+			/*//Old
 			if(connection_info_dispatch->HS_module == HSCPU){
             //Por cada CPU, utilizo un hilo para mantener la conexion en paralelo
             pthread_create(&thr_cpu_dispatch, 0, atender_dispatch_cpu, (void*)connection_info_dispatch);
 			} else{
 				free(connection_info_dispatch);
 			}
+			*/
         }
         else{
             free(connection_info_dispatch);
@@ -147,10 +156,12 @@ void* comenzar_servidor_kernel_dispatch(){
     pthread_exit(0);
 }
 
+/*//Old
 void* atender_dispatch_cpu(void* connection_info){
 	log_info(logger_kernel, "Se conecto una CPU por puerto DISPATCH.");
 	return NULL;
 }
+*/
 
 void* comenzar_servidor_kernel_interrupt(){
 

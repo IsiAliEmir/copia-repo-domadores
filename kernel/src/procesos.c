@@ -11,10 +11,12 @@ t_list* procesos_existentes_en_sistema = NULL; //check
 pthread_mutex_t mutex_new;
 pthread_mutex_t mutex_new_bloqueados_memoria;
 pthread_mutex_t mutex_ready;
+pthread_mutex_t mutex_cpu_disponible;
 
 //Semaforos para indicar coordinar tareas. Si hay o no en las listas. Nota: inicializar en 0 al usarlos en main
 sem_t sem_nuevo_proceso_o_finalizado;
 sem_t sem_nuevo_proceso_en_ready;
+sem_t sem_cpu_disponible;
 
 //Cada proceso (pcb) debe ser un nodo ya que es lo que se aniade con list_add en cada lista
 t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){

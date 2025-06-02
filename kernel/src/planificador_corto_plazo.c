@@ -3,30 +3,26 @@
 pthread_t thr_corto_plazo;
 t_list* lista_cpus = NULL;
 
-void iniciar_planificador_corto_plazo(t_log* logger){
-    //presionar_enter(logger);
-    log_info(logger, "Inicio de planificador de corto plazo");
-    pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, NULL);
-    pthread_join(thr_corto_plazo, NULL);
-    //pthread_detach(thr_largo_plazo);
-}
-
 
 void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
 struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
    while(1){
 
     sem_wait(&sem_nuevo_proceso_en_ready);
+    sem_wait(&sem_cpu_disponible);
 
-    if(hay_cpus_disponibles(lista_cpus)){
-        t_cpu_conexion* cpu = tomar_primera_cpu_disponible(lista_cpus);
-        t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
-        cpu->estado = NO_DISPONIBLE;
-        proceso->estado = EXEC;
-        log_info(parametros->logger,"## (%d) Pasa del estado READY al estado %s", proceso->pid, obtener_estado_proceso(proceso->estado)); //READY
-        //Ejecutar proceso envio el mismo a la cpu
-        ejecutar_proceso(cpu, proceso, parametros->logger);
-        }
+    //t_cpu_conexion* cpu = tomar_primera_cpu_disponible(lista_cpus);
+    pthread_mutex_lock(&mutex_cpu_disponible);
+    t_cpu_conexion* cpu = list_remove(lista_cpus, 0);
+    pthread_mutex_unlock(&mutex_cpu_disponible);
+
+    t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
+    proceso->estado = EXEC;
+    log_info(parametros->logger,"## (%d) Pasa del estado READY al estado %s", proceso->pid, obtener_estado_proceso(proceso->estado)); //READY
+    
+    //Ejecutar proceso envio el mismo a la cpu
+    ejecutar_proceso(cpu, proceso, parametros->logger);
+        
     }
 
     return NULL;
@@ -79,7 +75,7 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
         log_error(logger, "Recibido un proceso (PID: %d) que no es el que se estaba ejecutando (PID: %d).", pid, proceso->pid);
         return;
     }
-    
+
     proceso->pc = pc;
 
     char* nombre_io = NULL;

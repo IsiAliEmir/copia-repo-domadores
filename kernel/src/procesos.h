@@ -62,12 +62,14 @@ extern pthread_mutex_t mutex_ready;
 //extern pthread_mutex_t mutex_blocked;
 //extern pthread_mutex_t mutex_susp_blocked;
 //extern pthread_mutex_t mutex_susp_ready;
+extern pthread_mutex_t mutex_cpu_disponible;
 
 extern sem_t sem_nuevo_proceso_o_finalizado;
 extern sem_t sem_nuevo_proceso_en_ready;
 extern sem_t hay_pcbs_en_new; //funcion encolar_en_new
 extern sem_t hay_pcbs_en_ready; //funcion encolar_en_ready
 //extern sem_t hay_pcbs_en_blocked;
+extern sem_t sem_cpu_disponible;
 
 t_pcb* crear_pcb(char*, int, t_log*);
 void liberar_pcb(t_pcb*);
