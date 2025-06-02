@@ -106,10 +106,10 @@ int main(int argc, char* argv[]){
     cpu->instruccion_parametros = NULL;
     cpu->flag_desalojo = 0;
     cpu->motivo_desalojo = CONTINUE;
-    cpu->fin_de_pseucodigo = 0;
+    cpu->flag_fin_programa = 0;
 
-    while(cpu->fin_de_pseucodigo == 0){
-        //Recibo proceso a ejecutar. Aca  tambien llego cuando kernel me devuelve el control
+    while(1){
+        //Tiene un receive bloqueante que permite a la CPU esperar sin espera activa
         recibir_proceso_a_ejecutar(logger_cpu, fd_conexion_kernel_dispatch, cpu);
 
         //Ciclo de Instrucciones
@@ -117,6 +117,7 @@ int main(int argc, char* argv[]){
             fetch(logger_cpu, cpu, fd_conexion_memoria);
             decode(cpu);
             execute(logger_cpu, cpu);
+            //check_interrupt();
 
             if (cpu->flag_desalojo == 0){
                 cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;
@@ -125,13 +126,14 @@ int main(int argc, char* argv[]){
                 string_array_destroy(cpu->instruccion_parametros);
                 cpu->instruccion_parametros = NULL;
             }
-        } while(cpu->flag_desalojo == 0);
+        } while(cpu->flag_desalojo == 0 && cpu->flag_fin_programa == 0);
 
         //Si existe un motivo de desalojo, comunico a kernel para que tome el control
         if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT && cpu->flag_desalojo == 1){
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
             limpiar_contexto_cpu(cpu);
         }
+
     }
 
     log_info(logger_cpu, "Fin del programa.");

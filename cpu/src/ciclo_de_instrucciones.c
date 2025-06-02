@@ -19,6 +19,7 @@ void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_con
     uint32_t pc = *((uint32_t *)list_get(datos, 1));
 
     cpu->pid = pid;
+    cpu->pc = pc;
 
     eliminar_paquete(paquete);
     list_destroy_and_destroy_elements(datos, free);
@@ -28,7 +29,6 @@ void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_con
 void fetch(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     log_info(logger, "## PID: %d - FETCH - Program Counter: %d", cpu->pid, cpu->pc);
     obtener_intruccion(logger, cpu, socket_memoria);
-    cpu->pc++;
 }
 
 //Pido a memoria una instruccion. Send
@@ -48,27 +48,28 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
 
      //Validacion si el codigo de operacion dice que NO se recibio una instruccion como tal
     if (response->codigo_operacion != INSTRUCCION){
-        switch (response->codigo_operacion)
-        {
-        case PID_NOT_FOUND:
-            log_error(logger, "El PID %d no fue encontrado al obtener la instruccion", cpu->pid);
-            cpu->flag_desalojo = 1;
-            cpu->motivo_desalojo = SEGFAULT;
-            break;
-        case INSTRUCCION_NOT_FOUND:
-            log_error(logger, "La instruccion %d no fue encontrada al obtener la instruccion", cpu->pc);
-            cpu->flag_desalojo = 1;
-            cpu->motivo_desalojo = SEGFAULT;
-            cpu->fin_de_pseucodigo = 1; //TERMINA LA CPU AL SOBREPASAR EL ULTIMO PC POSIBLE DEL PROCESO
-            break;
-        default:
-            log_error(logger, "El codigo de operacion es invalido al obtener la instruccion");
-            //flag_fin_programa = true;
-            //flag_desalojo = true;
-            //flag_interrupt = true;
-            //motivo_desalojo = SEGFAULT;
-            break;
+        switch (response->codigo_operacion){
+            case PID_NOT_FOUND:
+                log_error(logger, "El PID %d no fue encontrado al obtener la instruccion", cpu->pid);
+                cpu->flag_desalojo = 1;
+                cpu->motivo_desalojo = SEGFAULT;
+                break;
+            case INSTRUCCION_NOT_FOUND:
+                log_error(logger, "La instruccion %d no fue encontrada al obtener la instruccion", cpu->pc);
+                cpu->flag_desalojo = 1;
+                cpu->motivo_desalojo = SEGFAULT;
+                //cpu->fin_de_pseucodigo = 1; //TERMINA LA CPU AL SOBREPASAR EL ULTIMO PC POSIBLE DEL PROCESO
+                cpu->flag_fin_programa = 1; //TERMINA LA CPU AL SOBREPASAR EL ULTIMO PC POSIBLE DEL PROCESO
+                break;
+            default:
+                log_error(logger, "El codigo de operacion es invalido al obtener la instruccion");
+                //flag_fin_programa = true;
+                //flag_desalojo = true;
+                //flag_interrupt = true;
+                //motivo_desalojo = SEGFAULT;
+                break;
         }
+
         eliminar_paquete(response);
         return;
     }
@@ -171,6 +172,11 @@ void execute(t_log* logger, t_contexto_cpu* cpu){
             desalojar_cpu(cpu, SEGFAULT);
             break;
     }
+
+    //GOTO No debe incrementar el PC en 1. Hasta implementar la instruccion, quitarlo momentaneamente del archivo de pseudocodigo
+    if(cpu->instruccion_tipo != GOTO){
+        cpu->pc++;
+    }
 }
 
 //Los check_desalojo son Syscalls, devuelven el control a Kernel. Ponen la bandera en true para poder salir del do_while de CPU.
@@ -184,6 +190,10 @@ void go_to(){}
 void desalojar_cpu(t_contexto_cpu* cpu, t_motivo_desalojo motivo_desalojo){
     cpu->flag_desalojo = 1;
     cpu->motivo_desalojo = motivo_desalojo;
+
+    if(motivo_desalojo == M_EXIT){
+        cpu->flag_fin_programa = 1;
+    }
 }
 
 //Envio de desalojo a Kernel
@@ -194,6 +204,7 @@ void comunicar_desalojo_a_kernel(t_contexto_cpu* cpu, int socket_kernel){
 
     t_package* paquete = crear_paquete(MOTIVO_DESALOJO, buffer_vacio());
     agregar_a_paquete(paquete, &cpu->pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &cpu->pc, sizeof(uint32_t));
     agregar_a_paquete(paquete, &cpu->motivo_desalojo, sizeof(t_motivo_desalojo));
 
     switch(cpu->motivo_desalojo){

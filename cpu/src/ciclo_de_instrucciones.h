@@ -42,7 +42,9 @@ typedef struct{
     int flag_desalojo;
     t_motivo_desalojo motivo_desalojo;
 
-    int fin_de_pseucodigo;
+    //int fin_de_pseucodigo;
+    int flag_fin_programa;
+
     //uint32_t base;
     //uint32_t limite;
     //uint32_t direccion_fisica;
@@ -60,6 +62,8 @@ void write_mem();
 void read_mem();
 void go_to();
 
-void check_desalojo(t_motivo_desalojo);
+void desalojar_cpu(t_contexto_cpu*, t_motivo_desalojo);
+void comunicar_desalojo_a_kernel(t_contexto_cpu*, int);
+void limpiar_contexto_cpu(t_contexto_cpu*);
 
 #endif /* CICLO_DE_INSTRUCCIONES_H_ */

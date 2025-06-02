@@ -15,10 +15,16 @@ typedef struct{
 } struct_parametros_planificador_corto_plazo;
 
 void iniciar_planificador_corto_plazo(t_log*);
-void* ejecutar_planificador_corto_plazo();
+void* ejecutar_planificador_corto_plazo(void*);
 t_pcb* planificar_corto_plazo_segun_algoritmo(char*);
 t_pcb* planificar_corto_plazo_con_fifo(t_list*);
 t_pcb* planificar_corto_plazo_con_sjf();
 t_pcb* planificar_corto_plazo_con_srt();
+
+void ejecutar_proceso(t_cpu_conexion*, t_pcb*, t_log*);
+
+void peticion_IO(char*, int);
+void dump_memory();
+void finalizar_proceso(int, int);
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

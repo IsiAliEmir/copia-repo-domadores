@@ -64,7 +64,6 @@ int main(int argc, char* argv[]){
 	//Parametros que utiliza el planificador de Largo PLazo (Algoritmo utilizado, socket memoria, logger)
 	struct_parametros_planificador_largo_plazo* p_largo_parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
-	//p_largo_parametros->conexion = fd_conexion_memoria;
 	p_largo_parametros->logger = logger_kernel;
 
 	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));
@@ -72,7 +71,7 @@ int main(int argc, char* argv[]){
 	p_corto_parametros->logger = logger_kernel;
 
 	//Primer proceso se crea con el 2do y 3er parametro de consola
-	t_pcb* proceso_inicial = crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);
+	crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);
 	//El resto de los demas procesos se crean a partir de este proceso, a traves de las instruciones privilegiadas syscall INIT_PROC
 
 	presionar_enter(logger_kernel);

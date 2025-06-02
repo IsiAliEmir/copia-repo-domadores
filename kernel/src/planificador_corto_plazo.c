@@ -72,11 +72,20 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
 
     t_list* datos = deserealizar_paquete(paquete);
     uint32_t pid = *((uint32_t*)list_get(datos, 0));
-    t_motivo_desalojo motivo_desalojo = *((t_motivo_desalojo*)list_get(datos, 1));
+    uint32_t pc = *((uint32_t*)list_get(datos, 1));
+    t_motivo_desalojo motivo_desalojo = *((t_motivo_desalojo*)list_get(datos, 2));
+
+    if(pid != proceso->pid){
+        log_error(logger, "Recibido un proceso (PID: %d) que no es el que se estaba ejecutando (PID: %d).", pid, proceso->pid);
+        return;
+    }
+    
+    proceso->pc = pc;
 
     char* nombre_io = NULL;
     char* nombre_archivo = NULL;
     uint32_t tamanio_archivo = 0;
+    int tiempo_uso;
 
     if (motivo_desalojo != SEGFAULT && motivo_desalojo != CONTINUE){
         log_info(logger, "## (%d) - Solicitó syscall: %s", proceso->pid, syscall_enum_to_string(motivo_desalojo));
@@ -84,15 +93,15 @@ void ejecutar_proceso(t_cpu_conexion* cpu, t_pcb* proceso, t_log* logger){
 
     switch (motivo_desalojo){
         case M_IO:
-            nombre_io = (char*)list_get(datos, 2);
-            int tiempo_uso = atoi((char*)list_get(datos, 3));
+            nombre_io = (char*)list_get(datos, 3);
+            tiempo_uso = atoi((char*)list_get(datos, 4));
             peticion_IO(nombre_io, tiempo_uso);
             //Para devolver el control a la CPU y seguir las instrucciones restantes
             ejecutar_proceso(cpu, proceso, logger);
             break;
         case M_INIT_PROC:
-            nombre_archivo = (char*)list_get(datos, 2);
-            tamanio_archivo = atoi((char*)list_get(datos, 3));
+            nombre_archivo = (char*)list_get(datos, 3);
+            tamanio_archivo = atoi((char*)list_get(datos, 4));
             crear_pcb(nombre_archivo, tamanio_archivo, logger);
             //Para devolver el control a la CPU y seguir las instrucciones restantes
             ejecutar_proceso(cpu, proceso, logger);
