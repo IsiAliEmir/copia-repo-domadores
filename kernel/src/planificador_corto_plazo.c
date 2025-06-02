@@ -11,7 +11,6 @@ struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_plan
     sem_wait(&sem_nuevo_proceso_en_ready);
     sem_wait(&sem_cpu_disponible);
 
-    //t_cpu_conexion* cpu = tomar_primera_cpu_disponible(lista_cpus);
     pthread_mutex_lock(&mutex_cpu_disponible);
     t_cpu_conexion* cpu = list_remove(lista_cpus, 0);
     pthread_mutex_unlock(&mutex_cpu_disponible);
