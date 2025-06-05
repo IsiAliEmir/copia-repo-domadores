@@ -15,10 +15,11 @@ typedef struct{
 extern pthread_t thr_largo_plazo;
 
 void presionar_enter(t_log*);
+bool es_de_menor_tamanio(void*, void*);
 void* ejecutar_planificador_largo_plazo(void*);
-void intentar_inicializar_procesos_bloqueados(struct_parametros_planificador_largo_plazo*);
-void planificar_largo_plazo_con_fifo(struct_parametros_planificador_largo_plazo*);
-void planificar_largo_plazo_con_pmcp();
+op_code planificar_largo_plazo_segun_algoritmo(char*, t_log*);
+op_code planificar_largo_plazo_con_fifo(t_log*);
+op_code planificar_largo_plazo_con_pmcp(t_log*);
 
 //void planificar_largo_plazo_segun_algoritmo(char*);
 #endif /* PLANIFICADOR_LARGO_PLAZO_H_ */

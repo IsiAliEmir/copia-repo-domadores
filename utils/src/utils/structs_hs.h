@@ -26,7 +26,6 @@ typedef enum{
     FINALIZAR_PROCESO,
     OK_MEMORIA,
     SUCCESS,
-    MAX_SIZE_ERROR,
     SIZE_ERROR,
     //PATH_ERROR
     //Memoria recibe de CPU: procesar_peticion_cpu()

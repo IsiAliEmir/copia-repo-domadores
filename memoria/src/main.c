@@ -281,7 +281,7 @@ op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger
         //log_info(logger_memoria, "No hay suficiente espacio disponible en Memoria");
         //log_info(logger_memoria, "Tamanio disponible en memoria: %d", tam_memoria);
         //log_info(logger_memoria, "Tamanio del proceso a ser inicializado: %d", tamanio_del_proceso);
-        return MAX_SIZE_ERROR;
+        return SIZE_ERROR;
     }
 }
 

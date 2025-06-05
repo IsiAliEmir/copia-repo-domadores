@@ -165,6 +165,8 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
         //liberar pcb
         free(proceso_a_finalizar->archivo);
         free(proceso_a_finalizar);
+
+        sem_post(&sem_nuevo_proceso_o_finalizado);
     }
 
     eliminar_paquete(paquete_respuesta);
