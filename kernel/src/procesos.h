@@ -79,4 +79,6 @@ void desencolar_proceso_de_donde_este(t_pcb*);
 
 bool iniciar_peticion_memoria(t_pcb*, int);
 
+t_pcb* crear_pcb_desde_susp_ready(char*, int, t_log*);
+
 #endif /* PROCESOS_H_ */

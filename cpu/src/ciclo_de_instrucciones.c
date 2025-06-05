@@ -14,6 +14,7 @@ void recibir_proceso_a_ejecutar(t_log* logger, int socket_kernel_dispatch, t_con
 
     //Permite volver de syscalls ejecutadas en Kernel
     cpu->flag_desalojo = 0;
+    cpu->flag_fin_programa = 0;
 
     uint32_t pid = *((uint32_t *)list_get(datos, 0));
     uint32_t pc = *((uint32_t *)list_get(datos, 1));

@@ -123,6 +123,13 @@ void* ejecutar_proceso(void* parametros_a_castear){
             break;
         case M_EXIT:
             finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
+            
+            pthread_mutex_lock(&mutex_cpu_disponible);
+            list_add(lista_cpus, parametros->cpu);
+            pthread_mutex_unlock(&mutex_cpu_disponible);
+
+            sem_post(&sem_cpu_disponible);
+
             break;
         default:
             log_error(parametros->logger, "El motivo de desalojo no es valido: %d", motivo_desalojo);

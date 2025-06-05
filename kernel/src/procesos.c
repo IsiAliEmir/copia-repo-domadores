@@ -150,10 +150,10 @@ char* obtener_codigo_operacion_en_string(op_code codigo_operacion){
 
 
 void encolar_en_new(t_pcb* proceso, t_log* logger){
-    pthread_mutex_lock(&mutex_new);
-    list_add(cola_new, proceso);
     proceso->estado = NEW;
     //proceso->temporal = temporal_create(); //Validar si es NULL
+    pthread_mutex_lock(&mutex_new);
+    list_add(cola_new, proceso);
     pthread_mutex_unlock(&mutex_new);
     //A modo de chequear el estado, logueo
     //log_info(logger, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
@@ -162,6 +162,18 @@ void encolar_en_new(t_pcb* proceso, t_log* logger){
     //sem_post(&hay_pcbs_en_new); //signal()
 }
 
+void encolar_en_susp_ready(t_pcb* proceso, t_log* logger){
+    pthread_mutex_lock(&mutex_susp_ready);
+    list_add(cola_susp_ready, proceso);
+    proceso->estado = SUSP_READY;
+    //proceso->temporal = temporal_create(); //Validar si es NULL
+    pthread_mutex_unlock(&mutex_susp_ready);
+    //A modo de chequear el estado, logueo
+    //log_info(logger, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
+    log_info(logger, "## (%d) Se crea el proceso - Estado: SUSP_READY", proceso->pid);
+    sem_post(&sem_nuevo_proceso_o_finalizado);
+    //sem_post(&hay_pcbs_en_new); //signal()
+}
 
 /*
 void encolar_en_ready(t_pcb* proceso, t_log* logger){
@@ -201,6 +213,10 @@ void desencolar_proceso_de_donde_este(t_pcb* proceso){
         pthread_mutex_lock(&mutex_new);
         list_remove_element(cola_new, proceso);
         pthread_mutex_unlock(&mutex_new);
+    case SUSP_READY:
+        pthread_mutex_lock(&mutex_susp_ready);
+        list_remove_element(cola_susp_ready, proceso);
+        pthread_mutex_unlock(&mutex_susp_ready);
         break;
     case READY:
         pthread_mutex_lock(&mutex_ready);
@@ -215,4 +231,21 @@ void desencolar_proceso_de_donde_este(t_pcb* proceso){
     default:
         break;
     }
+}
+
+//Solo para testear
+t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
+    t_pcb *pcb = malloc(sizeof(t_pcb));
+    pcb->pid = pid_counter;
+    pcb->pc = 0; //?
+    pcb->archivo = string_duplicate(archivo);
+    pcb->tamanio = tamanio;
+    pcb->estado = SUSP_READY;
+    //pcb->temporal = NULL;
+    pcb->motivo_devolucion = NONE;
+
+    pid_counter++;
+    encolar_en_susp_ready(pcb, logger);
+    list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
+    return pcb;
 }

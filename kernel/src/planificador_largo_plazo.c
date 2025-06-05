@@ -140,18 +140,12 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
 
 op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mutex_t mutex){
 
-    //Siempre el listsize-1 sera la posicion del ultimo pcb aniadido
-    int posicion_ultimo_pcb_aniadido = list_size(cola) - 1;
+    //Se ordena la lista por tamanio ascendente, por lo que siempre el primer pcb es el menor. Siempre se vuelve a ordenar la lista pero es una forma segura de mantenerla ordenada
     pthread_mutex_lock(&mutex);
-    t_pcb* ultimo_pcb_agregado = list_remove(cola, posicion_ultimo_pcb_aniadido);
+    list_sort(cola, es_de_menor_tamanio);
     pthread_mutex_unlock(&mutex);
 
-    //Ordeno el ultimo pcb aniadido en la lista por tamanio
-    pthread_mutex_lock(&mutex);
-    list_add_sorted(cola, ultimo_pcb_agregado, es_de_menor_tamanio);
-    pthread_mutex_unlock(&mutex);
-
-    //Lista ordenada, por lo que el primer pcb es el de menor tamanio. Tomo el primer pcb e intento inicializar
+    //Tomo el primer pcb e intento inicializar
     t_pcb* pcb = list_get(cola, 0); 
 
     if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){

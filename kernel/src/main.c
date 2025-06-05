@@ -74,6 +74,8 @@ int main(int argc, char* argv[]){
 
 	//Primer proceso se crea con el 2do y 3er parametro de consola
 	crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);
+	crear_pcb_desde_susp_ready("procesoSusp1", 37, logger_kernel);
+	crear_pcb_desde_susp_ready("procesoSusp2", 100, logger_kernel);
 	//El resto de los demas procesos se crean a partir de este proceso, a traves de las instruciones privilegiadas syscall INIT_PROC
 
 	presionar_enter(logger_kernel);
