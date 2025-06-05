@@ -57,10 +57,8 @@ int main(int argc, char* argv[]){
 	sem_init(&sem_cpu_disponible, 0, 0);
 
     cola_new = list_create();
-	cola_new_bloqueados_por_memoria = list_create();
-
+	cola_susp_ready = list_create();
 	cola_ready = list_create();
-
     procesos_existentes_en_sistema = list_create();
 
 	lista_hilos_ejecucion = list_create();

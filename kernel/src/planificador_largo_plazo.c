@@ -28,59 +28,99 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
     while (1){
         sem_wait(&sem_nuevo_proceso_o_finalizado);
 
-        //La cola estaba vacia. Se aniadio el primer proceso.
-        if(list_size(cola_new) == 1){
-            t_pcb* pcb = list_get(cola_new, 0);
+        //Nota: La cola susp ready tiene mayor prioridad que la cola new
+        //Se planifican con el mismo algoritmo
 
-            if (pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
+        //Si la cola susp ready esta vacia, me fijo en la cola de new
+        if(list_size(cola_susp_ready) == 0){
 
-                pthread_mutex_lock(&mutex_new);
-                t_pcb* pcb_a_mandar_a_ready = list_remove(cola_new, 0);
-                pthread_mutex_unlock(&mutex_new);
+            //La cola new estaba vacia y se aniadio el primer proceso.
+            if(list_size(cola_new) == 1){
+                t_pcb* pcb = list_get(cola_new, 0);
 
-                log_info(parametros->logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
-                pcb_a_mandar_a_ready->estado = READY;
+                if (pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
+                    //La respuesta de memoria fue que hay espacio. Inicializo proceso
+                    pthread_mutex_lock(&mutex_new);
+                    t_pcb* pcb_a_mandar_a_ready = list_remove(cola_new, 0);
+                    pthread_mutex_unlock(&mutex_new);
 
-                pthread_mutex_lock(&mutex_ready);
-                list_add(cola_ready, pcb_a_mandar_a_ready);
-                pthread_mutex_unlock(&mutex_ready);
+                    log_info(parametros->logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
+                    pcb_a_mandar_a_ready->estado = READY;
 
-                sem_post(&sem_nuevo_proceso_en_ready);
+                    pthread_mutex_lock(&mutex_ready);
+                    list_add(cola_ready, pcb_a_mandar_a_ready);
+                    pthread_mutex_unlock(&mutex_ready);
 
-                //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
-            } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
-                continue;
+                    sem_post(&sem_nuevo_proceso_en_ready);
+
+                    //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
+                } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
+                    continue;
+                }
+
+            } else if(list_size(cola_new) > 1){
+                //La cola new tenia 1 elemento y se aniado otro. Debo planificar segun el algoritmo
+                op_code accion_a_realizar = planificar_largo_plazo_segun_algoritmo(parametros->algoritmo, parametros->logger, cola_new, mutex_new);
+
+                if (accion_a_realizar == SIZE_ERROR){
+                    continue;
+                }
             }
 
-        } else if(list_size(cola_new) > 1){
-            //La cola no estaba vacia. Hay mas de 1 elemento y debo planificar segun el algoritmo
-            op_code accion_a_realizar = planificar_largo_plazo_segun_algoritmo(parametros->algoritmo, parametros->logger);
+        //Si la cola de susp ready no estaba vacia y tiene 1 elemento, lo inicializo primero
+        } else if(list_size(cola_susp_ready) == 1){
+                    t_pcb* pcb = list_get(cola_susp_ready, 0);
 
-            if (accion_a_realizar == SIZE_ERROR){
-                continue;
+                    if (pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
+                        //La respuesta de memoria fue que hay espacio. Inicializo proceso
+                        pthread_mutex_lock(&mutex_susp_ready);
+                        t_pcb* pcb_a_mandar_a_ready = list_remove(cola_susp_ready, 0);
+                        pthread_mutex_unlock(&mutex_susp_ready);
+
+                        log_info(parametros->logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
+                        pcb_a_mandar_a_ready->estado = READY;
+
+                        pthread_mutex_lock(&mutex_ready);
+                        list_add(cola_ready, pcb_a_mandar_a_ready);
+                        pthread_mutex_unlock(&mutex_ready);
+
+                        sem_post(&sem_nuevo_proceso_en_ready);
+
+                        //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
+                    } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
+                        continue;
+                    }
+
+        //Si la cola susp ready tiene mas de 1 elemento. Planifico segun algoritmo
+        } else if(list_size(cola_susp_ready) > 1){
+                op_code accion_a_realizar = planificar_largo_plazo_segun_algoritmo(parametros->algoritmo, parametros->logger, cola_susp_ready, mutex_susp_ready);
+
+                if (accion_a_realizar == SIZE_ERROR){
+                    continue;
+                }
             }
-        }
+    
     }
 }
 
 
-op_code planificar_largo_plazo_segun_algoritmo(char* algoritmo, t_log* logger){
+op_code planificar_largo_plazo_segun_algoritmo(char* algoritmo, t_log* logger, t_list* cola, pthread_mutex_t mutex){
     if(strcmp(algoritmo, "FIFO") == 0) {
-        return planificar_largo_plazo_con_fifo(logger);
+        return planificar_largo_plazo_con_fifo(logger, cola, mutex);
     } else if(strcmp(algoritmo, "PMCP") == 0) {
-        return planificar_largo_plazo_con_pmcp(logger);
+        return planificar_largo_plazo_con_pmcp(logger, cola, mutex);
     } else return SIZE_ERROR;
 }
 
-op_code planificar_largo_plazo_con_fifo(t_log* logger){
+op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mutex_t mutex){
 
-    t_pcb* pcb = list_get(cola_new, 0);
+    t_pcb* pcb = list_get(cola, 0);
 
     if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
         
-        pthread_mutex_lock(&mutex_new);
-        t_pcb* pcb_a_mandar_a_ready = list_remove(cola_new, 0);
-        pthread_mutex_unlock(&mutex_new);
+        pthread_mutex_lock(&mutex);
+        t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
+        pthread_mutex_unlock(&mutex);
 
         log_info(logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
         pcb_a_mandar_a_ready->estado = READY;
@@ -98,27 +138,27 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger){
     return SUCCESS;
 }
 
-op_code planificar_largo_plazo_con_pmcp(t_log* logger){
+op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mutex_t mutex){
 
     //Siempre el listsize-1 sera la posicion del ultimo pcb aniadido
-    int posicion_ultimo_pcb_aniadido = list_size(cola_new) - 1;
-    pthread_mutex_lock(&mutex_new);
-    t_pcb* ultimo_pcb_agregado = list_remove(cola_new, posicion_ultimo_pcb_aniadido);
-    pthread_mutex_unlock(&mutex_new);
+    int posicion_ultimo_pcb_aniadido = list_size(cola) - 1;
+    pthread_mutex_lock(&mutex);
+    t_pcb* ultimo_pcb_agregado = list_remove(cola, posicion_ultimo_pcb_aniadido);
+    pthread_mutex_unlock(&mutex);
 
     //Ordeno el ultimo pcb aniadido en la lista por tamanio
-    pthread_mutex_lock(&mutex_new);
-    list_add_sorted(cola_new, ultimo_pcb_agregado, es_de_menor_tamanio);
-    pthread_mutex_unlock(&mutex_new);
+    pthread_mutex_lock(&mutex);
+    list_add_sorted(cola, ultimo_pcb_agregado, es_de_menor_tamanio);
+    pthread_mutex_unlock(&mutex);
 
     //Lista ordenada, por lo que el primer pcb es el de menor tamanio. Tomo el primer pcb e intento inicializar
-    t_pcb* pcb = list_get(cola_new, 0); 
+    t_pcb* pcb = list_get(cola, 0); 
 
     if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
 
-        pthread_mutex_lock(&mutex_new);
-        t_pcb* pcb_a_mandar_a_ready = list_remove(cola_new, 0);
-        pthread_mutex_unlock(&mutex_new);
+        pthread_mutex_lock(&mutex);
+        t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
+        pthread_mutex_unlock(&mutex);
 
         log_info(logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
         pcb_a_mandar_a_ready->estado = READY;

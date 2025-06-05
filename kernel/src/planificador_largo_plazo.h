@@ -17,9 +17,9 @@ extern pthread_t thr_largo_plazo;
 void presionar_enter(t_log*);
 bool es_de_menor_tamanio(void*, void*);
 void* ejecutar_planificador_largo_plazo(void*);
-op_code planificar_largo_plazo_segun_algoritmo(char*, t_log*);
-op_code planificar_largo_plazo_con_fifo(t_log*);
-op_code planificar_largo_plazo_con_pmcp(t_log*);
+op_code planificar_largo_plazo_segun_algoritmo(char*, t_log*, t_list*, pthread_mutex_t);
+op_code planificar_largo_plazo_con_fifo(t_log*, t_list*, pthread_mutex_t);
+op_code planificar_largo_plazo_con_pmcp(t_log*, t_list*, pthread_mutex_t);
 
 //void planificar_largo_plazo_segun_algoritmo(char*);
 #endif /* PLANIFICADOR_LARGO_PLAZO_H_ */

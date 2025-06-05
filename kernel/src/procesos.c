@@ -3,13 +3,13 @@
 int pid_counter = 0; //Funcion crear_pcb modifica la variable global con cada nuevo pcb?
 
 t_list* cola_new = NULL;
-t_list* cola_new_bloqueados_por_memoria = NULL;
+t_list* cola_susp_ready = NULL;
 t_list* cola_ready = NULL;
 t_list* procesos_existentes_en_sistema = NULL; //check
 
 //Semaforos para mutua exclusion al compartir las listas (recurso comapartido)
 pthread_mutex_t mutex_new;
-pthread_mutex_t mutex_new_bloqueados_memoria;
+pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_ready;
 pthread_mutex_t mutex_cpu_disponible;
 
