@@ -44,7 +44,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                     t_pcb* pcb_a_mandar_a_ready = list_remove(cola_new, 0);
                     pthread_mutex_unlock(&mutex_new);
 
-                    log_info(parametros->logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
+                    log_info(parametros->logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
                     pcb_a_mandar_a_ready->estado = READY;
 
                     pthread_mutex_lock(&mutex_ready);
@@ -77,7 +77,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                         t_pcb* pcb_a_mandar_a_ready = list_remove(cola_susp_ready, 0);
                         pthread_mutex_unlock(&mutex_susp_ready);
 
-                        log_info(parametros->logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
+                        log_info(parametros->logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
                         pcb_a_mandar_a_ready->estado = READY;
 
                         pthread_mutex_lock(&mutex_ready);
@@ -122,7 +122,7 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
         t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
         pthread_mutex_unlock(&mutex);
 
-        log_info(logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
+        log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
         pcb_a_mandar_a_ready->estado = READY;
 
         pthread_mutex_lock(&mutex_ready);
@@ -160,7 +160,7 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
         t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
         pthread_mutex_unlock(&mutex);
 
-        log_info(logger, "## (%d) Pasa del estado NEW al estado READY", pcb_a_mandar_a_ready->pid);
+        log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
         pcb_a_mandar_a_ready->estado = READY;
 
         pthread_mutex_lock(&mutex_ready);
