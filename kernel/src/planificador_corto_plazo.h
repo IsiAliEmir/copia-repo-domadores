@@ -24,7 +24,7 @@ typedef struct{
 void iniciar_planificador_corto_plazo(t_log*);
 void* ejecutar_planificador_corto_plazo(void*);
 t_pcb* planificar_corto_plazo_segun_algoritmo(char*);
-t_pcb* planificar_corto_plazo_con_fifo(t_list*);
+t_pcb* planificar_corto_plazo_con_fifo();
 t_pcb* planificar_corto_plazo_con_sjf();
 t_pcb* planificar_corto_plazo_con_srt();
 

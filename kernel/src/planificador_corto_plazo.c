@@ -41,7 +41,7 @@ struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_plan
 
 t_pcb* planificar_corto_plazo_segun_algoritmo(char* algoritmo){
     if(strcmp(algoritmo, "FIFO") == 0) {
-        return planificar_corto_plazo_con_fifo(cola_ready);
+        return planificar_corto_plazo_con_fifo();
     } else if(strcmp(algoritmo, "SJF") == 0) {
         return planificar_corto_plazo_con_sjf();
     } else if(strcmp(algoritmo, "SRT") == 0) {
@@ -49,7 +49,7 @@ t_pcb* planificar_corto_plazo_segun_algoritmo(char* algoritmo){
     } else return NULL;
 }
 
-t_pcb* planificar_corto_plazo_con_fifo(t_list* cola_ready){
+t_pcb* planificar_corto_plazo_con_fifo(){
     pthread_mutex_lock(&mutex_ready);
     t_pcb* proceso = (t_pcb*)list_remove(cola_ready, 0);
     pthread_mutex_unlock(&mutex_ready);
@@ -121,11 +121,20 @@ void* ejecutar_proceso(void* parametros_a_castear){
             ejecutar_proceso(parametros);
             break;
         case M_DUMP_MEMORY:
-            dump_memory(); //le paso el pid
             encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
+            //dump_memory(); //le paso el pid
+
             //cuando memoria finalize el bloqueo:
             //- caso exitoso, se manda a ready
             //- caso error, se manda a exit
+
+            //Para recibir la respuesta se creara una conexion efimera a memoria e inic
+            //pthread_t hilo_dump;
+            //pthread_create(&hilo_dump, NULL, esperar_rta, (void*)parametros_hilo_dump);
+            //pthread_detach(hilo_dump);
+
+            //Hasta haber implementado la parte de memoria y creacion de archivo de dump, no creo desalojo y devuelvo control a cpu
+            ejecutar_proceso(parametros);
             break;
         case M_EXIT:
             finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
