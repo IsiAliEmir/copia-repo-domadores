@@ -42,7 +42,7 @@ typedef struct{
     uint32_t tamanio;
     t_estado estado;
     t_motivo_devolucion motivo_devolucion;
-    t_temporal* temporal; //De aca se sacan las metricas del estado: MT y ME
+    //t_temporal* temporal; //De aca se sacan las metricas del estado: MT y ME
 } t_pcb;
 
 
@@ -82,6 +82,8 @@ char* obtener_codigo_operacion_en_string(op_code);
 void encolar_en_new(t_pcb*,  t_log*);
 void encolar_en_ready(t_pcb*,  t_log*);
 void encolar_en_blocked(t_pcb*,  t_log*);
+
+void desencolar_proceso_de_donde_este(t_pcb*);
 
 bool iniciar_peticion_memoria(t_pcb*, int);
 

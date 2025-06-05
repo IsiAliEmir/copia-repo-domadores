@@ -1,5 +1,7 @@
 #include "proceso_en_memoria.h"
 
+pthread_mutex_t mutex_lista_pids_memoria;
+
 //Funcion para crear proceso en memoria. Campos importantes PID, PC y Instrucciones.
 t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo){
     t_proceso *proceso = malloc(sizeof(t_pcb));

@@ -49,6 +49,8 @@ void* procesar_cliente(void*);
 void procesar_peticion_kernel(int);
 void peticion_para_crear_proceso(t_package*, int);
 op_code verificar_espacio_para_el_proceso(int, t_log*);
+t_proceso* buscar_proceso_en_memoria(uint32_t);
+void peticion_para_finalizar_de_proceso(t_package*, int);
 
 void procesar_peticion_cpu(int);
 void obtener_instruccion(t_log*, t_package*, int, t_list*);
@@ -170,13 +172,14 @@ void procesar_peticion_kernel(int socket){
     while(1){
     t_package* paquete = recibir_paquete(socket);
     //printf("Paquete recibido de kernel\n");
+    //chequear secuencialidad/// hilos necesidad?
     switch (paquete->codigo_operacion){
         case CREAR_PROCESO:
             peticion_para_crear_proceso(paquete, socket);
             break;
-        //case FIN_PROCESO:
-        //    finalizacion_de_proceso(paquete, socket_cliente);
-        //    break;
+        case FINALIZAR_PROCESO:
+            peticion_para_finalizar_de_proceso(paquete, socket);
+            break;
         default:
             break;
         }
@@ -254,7 +257,9 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
         list_iterate(lista_de_instrucciones, mostrar_instruccion);
 
         //DEBERIA TENER UNA LISTA DE PROCESOS EN MEMORIA? Cada nodo es un proceso con su pid y sus instrucciones
+        pthread_mutex_lock(&mutex_lista_pids_memoria);
         list_add(lista_de_pids, proceso);
+        pthread_mutex_unlock(&mutex_lista_pids_memoria);
 
         //Nota: No olvidar eliminar lista de instrucciones cuando finalize el proceso. (En Alg. Corto Plazo)
         //list_destroy_and_destroy_elements(lista_de_instrucciones, free);
@@ -279,6 +284,40 @@ op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger
         return MAX_SIZE_ERROR;
     }
 }
+
+t_proceso* buscar_proceso_en_memoria(uint32_t pid){
+    t_proceso* proceso_buscado = NULL;
+    for (int i = 0; i < list_size(lista_de_pids); i++){
+        proceso_buscado = (t_proceso*)list_get(lista_de_pids, i); //casteo a pcb porque devuelve un void*. Uno a uno obtengo con list_get. Aquel que su pid coincida con el pid buscado, lo retorno
+        if (proceso_buscado != NULL && proceso_buscado->pid == pid){
+            return proceso_buscado;
+        }
+    }
+    return NULL;
+}
+
+void peticion_para_finalizar_de_proceso(t_package* paquete, int socket){
+
+    t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
+    int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
+
+    t_proceso* proceso_a_finalizar = buscar_proceso_en_memoria(pid);
+
+    //remuevo elemento de lista_pids
+    pthread_mutex_lock(&mutex_lista_pids_memoria);
+    list_remove_element(lista_de_pids, proceso_a_finalizar);
+    pthread_mutex_unlock(&mutex_lista_pids_memoria);
+
+    //libero todas las estructuras internas del struct de proceso_a_finalizar
+    free(proceso_a_finalizar->archivo);
+    list_destroy_and_destroy_elements(proceso_a_finalizar->instrucciones, free);
+    free(proceso_a_finalizar);
+
+    t_package* respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
+    enviar_paquete(respuesta, socket);
+    eliminar_paquete(respuesta);
+}
+
 
 /*---- Operaciones Memoria con CPU ----*/
 

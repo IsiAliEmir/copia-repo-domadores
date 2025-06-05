@@ -122,13 +122,11 @@ void* ejecutar_proceso(void* parametros_a_castear){
             ejecutar_proceso(parametros);
             break;
         case M_EXIT:
-            //finalizar_proceso(proceso->pid, cpu->socket);
-            //Para devolver el control a la CPU y seguir las instrucciones restantes
-            //ejecutar_proceso(cpu, proceso, logger);
+            finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
             break;
         default:
             log_error(parametros->logger, "El motivo de desalojo no es valido: %d", motivo_desalojo);
-            finalizar_proceso(parametros->proceso->pid, parametros->cpu->socket);
+            finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
             break;
     }
 
@@ -142,12 +140,34 @@ void* ejecutar_proceso(void* parametros_a_castear){
 void peticion_IO(char* nombre_io, int tiempo_uso){}
 void dump_memory(){}
 
-/*---WIP---*/
-void finalizar_proceso(int pid, int socket_cpu){
-    //si//t_pcb *proceso = buscar_proceso(pid);
+void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
 
-    //Desencolar proceso de todas las colas
-    //Pedir liberar proceso en memoria
-    //De acuerdo a rta, libero pcb o no
+    log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
+	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
+    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
+
+    t_package* paquete_peticion = crear_paquete(FINALIZAR_PROCESO, buffer_vacio());
+    agregar_a_paquete(paquete_peticion, &pid, sizeof(uint32_t));
+    enviar_paquete(paquete_peticion, fd_conexion_memoria);
+
+    eliminar_paquete(paquete_peticion);
+
+    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
+    op_code code_respuesta = paquete_respuesta->codigo_operacion;
+
+    if(code_respuesta == OK_MEMORIA){
+        t_pcb* proceso_a_finalizar = buscar_proceso_por_pid(pid);
+
+        log_info(logger, "## (%d) - Finaliza el proceso", proceso_a_finalizar->pid);
+
+        //Desencolar proceso de todas las colas
+        desencolar_proceso_de_donde_este(proceso_a_finalizar);
+        //liberar pcb
+        free(proceso_a_finalizar->archivo);
+        free(proceso_a_finalizar);
+    }
+
+    eliminar_paquete(paquete_respuesta);
+    close(fd_conexion_memoria);
+
 }
-

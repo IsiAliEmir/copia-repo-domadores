@@ -26,7 +26,7 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->archivo = string_duplicate(archivo);
     pcb->tamanio = tamanio;
     pcb->estado = NEW;
-    pcb->temporal = NULL;
+    //pcb->temporal = NULL;
     pcb->motivo_devolucion = NONE;
 
     pid_counter++;
@@ -52,7 +52,7 @@ void liberar_pcb(t_pcb* proceso){
 
 //Buscar pcb en lista procesos_existentes_en_sistema
 t_pcb* buscar_proceso_por_pid(uint32_t pid){
-    t_pcb *proceso_buscado = NULL;
+    t_pcb* proceso_buscado = NULL;
     for (int i = 0; i < list_size(procesos_existentes_en_sistema); i++){
         proceso_buscado = (t_pcb*)list_get(procesos_existentes_en_sistema, i); //casteo a pcb porque devuelve un void*. Uno a uno obtengo con list_get. Aquel que su pid coincida con el pid buscado, lo retorno
         if (proceso_buscado != NULL && proceso_buscado->pid == pid){
@@ -153,7 +153,7 @@ void encolar_en_new(t_pcb* proceso, t_log* logger){
     pthread_mutex_lock(&mutex_new);
     list_add(cola_new, proceso);
     proceso->estado = NEW;
-    proceso->temporal = temporal_create(); //Validar si es NULL
+    //proceso->temporal = temporal_create(); //Validar si es NULL
     pthread_mutex_unlock(&mutex_new);
     //A modo de chequear el estado, logueo
     //log_info(logger, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
@@ -191,3 +191,28 @@ void encolar_en_blocked(t_pcb* proceso, t_log* logger){ //, t_motivo_bloqueo mot
 */
 //encolar_en_susp_blocked
 //encolar_en_susp_ready
+
+
+//La funcion finalizar_proceso() no se utiliza solamente en M_EXIT. Por ej tmb se usa en M_IO en un caso,
+//por lo que se desencolara al proceso en diferentes estados
+void desencolar_proceso_de_donde_este(t_pcb* proceso){
+    switch (proceso->estado){
+    case NEW:
+        pthread_mutex_lock(&mutex_new);
+        list_remove_element(cola_new, proceso);
+        pthread_mutex_unlock(&mutex_new);
+        break;
+    case READY:
+        pthread_mutex_lock(&mutex_ready);
+        list_remove_element(cola_ready, proceso);
+        pthread_mutex_unlock(&mutex_ready);
+        break;
+    case EXEC:
+        proceso->estado = EXIT; //EXEC y EXIT deberian ser colas para utilizar las metricas de tiempo?
+        break;
+    case EXIT:
+        break;
+    default:
+        break;
+    }
+}

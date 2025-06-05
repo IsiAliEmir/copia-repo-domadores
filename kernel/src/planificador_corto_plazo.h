@@ -32,6 +32,6 @@ void* ejecutar_proceso(void*);
 
 void peticion_IO(char*, int);
 void dump_memory();
-void finalizar_proceso(int, int);
+void finalizar_proceso(t_log*, int, int);
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

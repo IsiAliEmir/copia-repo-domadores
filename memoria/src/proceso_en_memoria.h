@@ -8,6 +8,7 @@
 #include <utils/serializar_mensajes.h>
 //uint32_t
 
+extern pthread_mutex_t mutex_lista_pids_memoria;
 typedef struct{
     uint32_t pid;
     uint32_t pc;
