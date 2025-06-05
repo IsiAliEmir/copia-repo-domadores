@@ -57,10 +57,14 @@ t_pcb* planificar_corto_plazo_con_fifo(t_list* cola_ready){
     return proceso;
 }
 
+//SJF con desalojo
+//Shortest Job First - Trabajo más corto primero
 t_pcb* planificar_corto_plazo_con_sjf(){
     return NULL;
 }
 
+//SJF sin desalojo
+//SRT (Shortest Remaining Time) - Tiempo restante más corto
 t_pcb* planificar_corto_plazo_con_srt(){
     return NULL;
 }
@@ -117,9 +121,11 @@ void* ejecutar_proceso(void* parametros_a_castear){
             ejecutar_proceso(parametros);
             break;
         case M_DUMP_MEMORY:
-            dump_memory();
-            //Para devolver el control a la CPU y seguir las instrucciones restantes
-            ejecutar_proceso(parametros);
+            dump_memory(); //le paso el pid
+            encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
+            //cuando memoria finalize el bloqueo:
+            //- caso exitoso, se manda a ready
+            //- caso error, se manda a exit
             break;
         case M_EXIT:
             finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);

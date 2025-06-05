@@ -54,11 +54,13 @@ int main(int argc, char* argv[]){
 
 	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
 	sem_init(&sem_nuevo_proceso_en_ready, 0, 0);
+	sem_init(&sem_nuevo_proceso_bloqueado, 0, 0);
 	sem_init(&sem_cpu_disponible, 0, 0);
 
     cola_new = list_create();
 	cola_susp_ready = list_create();
 	cola_ready = list_create();
+	cola_blocked = list_create();
     procesos_existentes_en_sistema = list_create();
 
 	lista_hilos_ejecucion = list_create();
@@ -74,8 +76,9 @@ int main(int argc, char* argv[]){
 
 	//Primer proceso se crea con el 2do y 3er parametro de consola
 	crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);
-	crear_pcb_desde_susp_ready("procesoSusp1", 37, logger_kernel);
-	crear_pcb_desde_susp_ready("procesoSusp2", 100, logger_kernel);
+	//crear_pcb("procesoSecreto", 5, logger_kernel);
+	crear_pcb_desde_susp_ready("procesoSusp1", 150, logger_kernel);
+	crear_pcb_desde_susp_ready("procesoSusp2", 65, logger_kernel);
 	//El resto de los demas procesos se crean a partir de este proceso, a traves de las instruciones privilegiadas syscall INIT_PROC
 
 	presionar_enter(logger_kernel);

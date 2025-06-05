@@ -30,18 +30,13 @@ typedef enum{
     EXIT
 } t_estado;
 
-typedef enum{
-    NONE,
-    MOTIVO_X
-} t_motivo_devolucion;
-
 typedef struct{
     uint32_t pid;
     uint32_t pc;
     char* archivo;
     uint32_t tamanio;
     t_estado estado;
-    t_motivo_devolucion motivo_devolucion;
+    t_motivo_desalojo motivo_bloqueo;
     //t_temporal* temporal; //De aca se sacan las metricas del estado: MT y ME
 } t_pcb;
 
@@ -51,16 +46,18 @@ extern int pid_counter;
 extern t_list* cola_new;
 extern t_list* cola_susp_ready;
 extern t_list* cola_ready;
+extern t_list* cola_blocked;
 extern t_list* procesos_existentes_en_sistema;
 
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_susp_ready;
 extern pthread_mutex_t mutex_ready;
-
+extern pthread_mutex_t mutex_blocked;
 extern pthread_mutex_t mutex_cpu_disponible;
 
 extern sem_t sem_nuevo_proceso_o_finalizado;
 extern sem_t sem_nuevo_proceso_en_ready;
+extern sem_t sem_nuevo_proceso_bloqueado;
 extern sem_t sem_cpu_disponible;
 
 t_pcb* crear_pcb(char*, int, t_log*);
@@ -73,7 +70,7 @@ char* obtener_codigo_operacion_en_string(op_code);
 
 void encolar_en_new(t_pcb*,  t_log*);
 void encolar_en_ready(t_pcb*,  t_log*);
-void encolar_en_blocked(t_pcb*,  t_log*);
+void encolar_en_blocked(t_pcb*,  t_log*, t_motivo_desalojo);
 
 void desencolar_proceso_de_donde_este(t_pcb*);
 

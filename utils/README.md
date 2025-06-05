@@ -38,3 +38,10 @@ Para ejecutar:
 -Levantar Kernel ./bin/kernel Instrucciones 15
 -Levantar CPU ./bin/cpu nombrecpu
 -En Kernel, apretar ENTER para iniciar los planificadores
+
+05-06-25
+KERNEL:
+1-Implementar syscall IO
+2-Implementar Syscall Dump
+3-Implementar Planificador mediano plazo
+4-Implementar algoritmos SJF y SRT del planificador de corto plazo

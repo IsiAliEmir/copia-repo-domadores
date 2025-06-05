@@ -140,6 +140,7 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
 
 op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mutex_t mutex){
 
+    //NEW: oportunida de mejora. Utilzar list_get_minimum() para obtener siempre el proceso de menor tamanio de la lista
     //Se ordena la lista por tamanio ascendente, por lo que siempre el primer pcb es el menor. Siempre se vuelve a ordenar la lista pero es una forma segura de mantenerla ordenada
     pthread_mutex_lock(&mutex);
     list_sort(cola, es_de_menor_tamanio);

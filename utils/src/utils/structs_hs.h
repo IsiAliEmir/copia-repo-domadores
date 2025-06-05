@@ -41,6 +41,7 @@ typedef enum{
 } op_code;
 
 typedef enum{
+    NONE,
     CONTINUE,
     M_DUMP_MEMORY,
     M_IO,
