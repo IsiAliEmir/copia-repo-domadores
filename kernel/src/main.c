@@ -15,6 +15,8 @@ pthread_t thr_cpu_dispatch;
 pthread_t thr_server_kernel_interrupt;
 pthread_t thr_cpu_interrupt;
 
+pthread_t manejador_solicitudes_io = -1;
+
 void* comenzar_servidor_kernel_dispatch();
 //void* atender_dispatch_cpu(void*);
 void* comenzar_servidor_kernel_interrupt();
@@ -25,12 +27,15 @@ int main(int argc, char* argv[]){
 	iniciar_programa();
 	char* nombre_pseudocodigo_inicial = argv[1]; //strdup
 	char* tamanio_pseudocodigo_inicial_string = argv[2];
-	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string); 
-
+	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string);
 
 	// -------------------------------------------------------
 	// Conexion con IO (como server)
 	// -------------------------------------------------------
+	
+	sem_init(&hay_nueva_conexion, 0, 0);
+	sem_init(&hubo_desconexion, 0, 0);
+	sem_init(&hubo_fin_de_io, 0, 0);
 
 	int res_create_io = pthread_create(&manejador_solicitudes_io, NULL, atender_solicitudes_io, NULL);
 	if(res_create_io != 0)
