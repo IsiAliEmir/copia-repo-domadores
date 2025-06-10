@@ -1,4 +1,5 @@
 #include "planificador_corto_plazo.h"
+#include "comunicacion_con_io.h"
 
 pthread_t thr_corto_plazo;
 pthread_t thr_ejecucion_por_cpu;
@@ -159,7 +160,27 @@ void* ejecutar_proceso(void* parametros_a_castear){
     return NULL;
 }
 
-void peticion_IO(char* nombre_io, int tiempo_uso){}
+void peticion_IO(char* nombre_dispositivo, int tiempo_uso)
+{
+    t_dispositivo_io* dispositivo = buscar_dispositivo_por_id(nombre_dispositivo);
+    if(dispositivo == NULL){
+        //finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
+        printf("\nEntre por 'no existe el dispositivo'.\n\n");
+    }
+    else if(dispositivo->estado == OCUPADO)
+    {
+        //encolar_en_blocked(parametros->proceso, parametros->logger, M_IO);
+        //list_add(dispositivo->procesos_esperando, parametros->proceso);
+        printf("\nEntre por 'existe y esta ocupado'.\n\n");
+    }
+    else if(dispositivo->estado == LIBRE)
+    {
+        //encolar_en_blocked(parametros->proceso, parametros->logger, M_IO);
+        printf("\nEntre por 'existe y esta libre'.\n\n");
+        //enviar_peticion_io_al_manejador(nombre_dispositivo, tiempo_uso, fd_socket);
+    }
+}
+
 void dump_memory(){}
 
 void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
@@ -194,4 +215,16 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
     eliminar_paquete(paquete_respuesta);
     close(fd_conexion_memoria);
 
+}
+
+t_dispositivo_io* buscar_dispositivo_por_id(char* id_buscado)
+{
+    t_dispositivo_io* dispositivo_buscado = NULL;
+    for (int i = 0; i < list_size(dispositivos_io); i++)
+    {
+        dispositivo_buscado = (t_dispositivo_io*)list_get(dispositivos_io, i);
+        if (dispositivo_buscado != NULL && dispositivo_buscado->ID == id_buscado)
+            return dispositivo_buscado;
+    }
+    return NULL;
 }

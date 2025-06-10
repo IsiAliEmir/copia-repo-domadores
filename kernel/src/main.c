@@ -32,9 +32,9 @@ int main(int argc, char* argv[]){
 	// Conexion con IO (como server)
 	// -------------------------------------------------------
 
-	int res_create_io = pthread_create(&hilo_conexiones_io, NULL, atender_conexiones_io, NULL);
+	int res_create_io = pthread_create(&manejador_solicitudes_io, NULL, atender_solicitudes_io, NULL);
 	if(res_create_io != 0)
-		log_error(logger_kernel, "Error. No se pudo crear el hilo para atender conexiones de IO (%s).", strerror(res_create_io));
+		log_error(logger_kernel, "Error. No se pudo crear el hilo manejador de solicitudes de IO (%s).", strerror(res_create_io));
 
 	// -------------------------------------------------------
 	// Conexion con CPU (Dispatch) (como server)

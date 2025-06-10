@@ -66,7 +66,7 @@ void cerrar_socket(int fd_socket)
 void finalizar_programa()
 {
     log_info(logger_kernel, "Fin del programa.");
-	int res_join_io = pthread_join(hilo_conexiones_io, NULL); // cierra hilos globales (mejor cuando sean un array).
+	int res_join_io = pthread_join(manejador_solicitudes_io, NULL); // cierra hilos globales (mejor cuando sean un array).
 	if(res_join_io != 0)
     {
         log_error(logger_kernel, "Error. No se pudo joinear el hilo (%s).", strerror(res_join_io));

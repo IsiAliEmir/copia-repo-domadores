@@ -2,6 +2,7 @@
 #define PLANIFICADOR_CORTO_PLAZO_H
 
 #include "comunicacion_con_cpu.h"
+#include "comunicacion_con_io.h"
 #include "procesos.h"
 #include "syscalls.h"
 
@@ -33,5 +34,7 @@ void* ejecutar_proceso(void*);
 void peticion_IO(char*, int);
 void dump_memory();
 void finalizar_proceso(t_log*, int, int);
+
+t_dispositivo_io* buscar_dispositivo_por_id(char*);
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */
