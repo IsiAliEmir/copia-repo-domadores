@@ -180,9 +180,9 @@ void esperar_aviso_fin_de_io(int fd_conexion_io)
 void imprimir_dispositivo(void* disp_ptr)
 {
 	t_dispositivo_io* dispositivo = (t_dispositivo_io*) disp_ptr;
-	log_info(logger_kernel, "- ID: %s", dispositivo->ID);
-	log_info(logger_kernel, "- estado: %d", dispositivo->estado);
-	log_info(logger_kernel, "- fd socket: %d", dispositivo->fd_socket);
+	printf("\n- ID: %s", dispositivo->ID);
+	printf("\n- estado: %d", dispositivo->estado);
+	printf("\n- fd socket: %d\n", dispositivo->fd_socket);
 }
 
 void eliminar_dispositivo(void* dispositivo)

@@ -162,7 +162,12 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
 void peticion_IO(char* nombre_dispositivo, int tiempo_uso)
 {
+    printf("\nSe solicito usar el dispositivo '%s'.\n", nombre_dispositivo);
     t_dispositivo_io* dispositivo = buscar_dispositivo_por_id(nombre_dispositivo);
+
+    printf("\nLista de dispositivos de IO conectados:");
+	list_iterate(dispositivos_io, imprimir_dispositivo);
+
     if(dispositivo == NULL){
         //finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
         printf("\nEntre por 'no existe el dispositivo'.\n\n");
@@ -223,7 +228,7 @@ t_dispositivo_io* buscar_dispositivo_por_id(char* id_buscado)
     for (int i = 0; i < list_size(dispositivos_io); i++)
     {
         dispositivo_buscado = (t_dispositivo_io*)list_get(dispositivos_io, i);
-        if (dispositivo_buscado != NULL && dispositivo_buscado->ID == id_buscado)
+        if (dispositivo_buscado != NULL && !strcmp(dispositivo_buscado->ID,id_buscado))
             return dispositivo_buscado;
     }
     return NULL;
