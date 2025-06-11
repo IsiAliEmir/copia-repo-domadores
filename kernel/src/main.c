@@ -33,13 +33,12 @@ int main(int argc, char* argv[]){
 	// Conexion con IO (como server)
 	// -------------------------------------------------------
 	
-	sem_init(&hay_nueva_conexion, 0, 0);
-	sem_init(&hubo_desconexion, 0, 0);
-	sem_init(&hubo_fin_de_io, 0, 0);
-
-	int res_create_io = pthread_create(&manejador_solicitudes_io, NULL, atender_solicitudes_io, NULL);
-	if(res_create_io != 0)
-		log_error(logger_kernel, "Error. No se pudo crear el hilo manejador de solicitudes de IO (%s).", strerror(res_create_io));
+	log_trace(logger_kernel, "Inicio de comunicacion con IO.");
+	int fd_escucha_IO = iniciar_comunicacion_IO();
+	if(fd_escucha_IO != -1)
+		lanzar_manejador_solicitudes_IO(fd_escucha_IO);
+	else
+		log_error(logger_kernel, "Error. No se pudo iniciar la comunicacion con el modulo IO");
 
 	// -------------------------------------------------------
 	// Conexion con CPU (Dispatch) (como server)

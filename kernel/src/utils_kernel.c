@@ -20,7 +20,6 @@ void iniciar_programa()
     crear_logger_kernel();
     crear_config_kernel();
     extraer_parametros_kernel();
-	dispositivos_io = list_create();
 }
 
 void crear_logger_kernel()
@@ -72,7 +71,7 @@ void finalizar_programa()
         log_error(logger_kernel, "Error. No se pudo joinear el hilo (%s).", strerror(res_join_io));
         exit(EXIT_FAILURE);
     }
-	list_destroy_and_destroy_elements(dispositivos_io, eliminar_dispositivo);
+	list_destroy_and_destroy_elements(dispositivos_IO, eliminar_dispositivo);
 	config_destroy(config_kernel);
 	log_destroy(logger_kernel);
 	exit(EXIT_SUCCESS);

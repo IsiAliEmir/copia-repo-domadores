@@ -15,28 +15,35 @@ typedef struct{
     char* ID;
     int fd_socket;
     t_estado_io estado;
-    t_pcb* proceso_ejecutando; // t_list* ?
-    t_pcb* procesos_esperando; // t_list* ?
+    t_pcb* proceso_ejecutando;
+    t_list* procesos_esperando;
 } t_dispositivo_io;
 
 typedef struct{
     char* ID_dispositivo;
     int tiempo_de_uso;
-} t_peticion_io;
+} t_peticion_IO;
 
-extern t_list* dispositivos_io;
-extern pthread_mutex_t mutex_dispositivos_io;
+extern t_list* dispositivos_IO;
+extern pthread_mutex_t mutex_dispositivos_IO;
+
+extern t_list* peticiones_IO;
+extern pthread_mutex_t mutex_peticiones_IO;
+
+extern sem_t hay_peticion_IO;
+extern sem_t hubo_fin_de_IO;
+extern sem_t hubo_desconexion_IO;
+extern sem_t hay_nueva_conexion_IO;
+
 extern pthread_t manejador_solicitudes_io;
 
-extern sem_t hay_nueva_conexion;
-extern sem_t hubo_desconexion;
-extern sem_t hubo_fin_de_io;
-
-void* atender_solicitudes_io(void*);
-void* escuchar_mensajes_io (void*);
-void esperar_identificacion(int);
+int iniciar_comunicacion_IO();
+void lanzar_manejador_solicitudes_IO(int);
+void* atender_solicitudes_IO(void*);
+void esperar_ID_y_registrar_dispositivo(int);
 t_dispositivo_io* crear_dispositivo(char*);
-void lanzar_receptor_mensajes_io(int);
+void lanzar_receptor_mensajes_IO(int);
+void* escuchar_mensajes_io (void*);
 void enviar_peticion_io(int);
 void esperar_aviso_fin_de_io(int);
 void imprimir_dispositivo(void*);

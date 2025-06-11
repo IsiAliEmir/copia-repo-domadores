@@ -1,39 +1,68 @@
 #include "comunicacion_con_io.h"
 #include "utils_kernel.h"
 
-t_list* dispositivos_io = NULL;
-pthread_mutex_t mutex_dispositivos_io;
+// Lista global de dispositivos de IO conectados, con su estado actual, proceso en ejecucion y procesos en espera.
+t_list* dispositivos_IO = NULL;
+pthread_mutex_t mutex_dispositivos_IO;
 
-sem_t hay_nueva_conexion;
-sem_t hubo_desconexion;
-sem_t hubo_fin_de_io;
+// Lista global de peticiones de IO, con ID del dispositivo solicitado y tiempo de uso.
+t_list* peticiones_IO = NULL;
+pthread_mutex_t mutex_peticiones_IO;
 
-void* atender_solicitudes_io(void* arg)
+// Semaforos para envio de señales de IO (entre planificador e hilo manejador de IO).
+sem_t hay_peticion_IO;
+sem_t hubo_fin_de_IO;
+sem_t hubo_desconexion_IO;
+sem_t hay_nueva_conexion_IO;
+
+int iniciar_comunicacion_IO()
 {
-	log_trace(logger_kernel, "Inicio de comunicacion con IO.");
-	int fd_escucha_io = iniciar_servidor(puerto_escucha_io, logger_kernel); // hace socket(), bind() y listen().
-	if(fd_escucha_io == -1)
-		return NULL;
+	dispositivos_IO = list_create();
+	peticiones_IO = list_create();
+	
+	sem_t* semaforos[] = {&hay_peticion_IO, &hubo_fin_de_IO, &hubo_desconexion_IO, &hay_nueva_conexion_IO};
+	for (int i=0; i<4; i++)
+		if(sem_init(semaforos[i], 0, 0) != 0)
+		{
+			log_error(logger_kernel, "Error. No se pudo inicializar el semaforo (%s).", strerror(errno));
+        	return -1;
+		}
+	return iniciar_servidor(puerto_escucha_io, logger_kernel); // hace socket(), bind() y listen().
+}
 
+void lanzar_manejador_solicitudes_IO(int fd_escucha)
+{
+	int* fd_escucha_ptr = malloc(sizeof(int)); // se necesita para, y se libera dentro de, atender_solicitudes_IO().
+	*fd_escucha_ptr = fd_escucha;
+
+	int res_pthread_create = pthread_create(&manejador_solicitudes_io, NULL, atender_solicitudes_IO, (void*)fd_escucha_ptr);
+	if(res_pthread_create != 0)
+		log_error(logger_kernel, "Error. No se pudo crear el hilo manejador de solicitudes de IO (%s).", strerror(res_pthread_create));
+}
+
+void* atender_solicitudes_IO(void* arg)
+{
+	int fd_escucha_IO = *(int*)arg;
+	free(arg);
 	while(true) // loop de escucha para solicitudes de conexion de dispositivos de IO.
 	{
 		log_info(logger_kernel, "Esperando solicitudes de conexion...");
-		int fd_conexion_io = esperar_cliente(fd_escucha_io, logger_kernel); // se queda en accept().
+		int fd_conexion_io = esperar_cliente(fd_escucha_IO, logger_kernel); // se queda en accept().
 		if(fd_conexion_io == -1)
-			continue;
+			continue; // si falla un intento de conexion vuelvo a intentar, pero no tiro el servidor.
 		esperar_saludo(fd_conexion_io, logger_kernel);
-		esperar_identificacion(fd_conexion_io);
-		lanzar_receptor_mensajes_io(fd_conexion_io);
+		esperar_ID_y_registrar_dispositivo(fd_conexion_io);
+		lanzar_receptor_mensajes_IO(fd_conexion_io);
 	}
-	cerrar_socket(fd_escucha_io);
+	cerrar_socket(fd_escucha_IO); // en principio no hay condicion de corte, asi que nunca llega aca.
 	return NULL;
 }
 
-void esperar_identificacion(int fd_conexion_io)
+void esperar_ID_y_registrar_dispositivo(int fd_conexion)
 {
 	char buffer[MAX_BUFFER_SIZE];
 	log_info(logger_kernel, "Esperando ID del dispositivo de IO...");
-	int bytes_recibidos = recv(fd_conexion_io, buffer, MAX_BUFFER_SIZE - 1, 0);
+	int bytes_recibidos = recv(fd_conexion, buffer, MAX_BUFFER_SIZE - 1, 0);
 	if (bytes_recibidos == -1)
 	{
 		log_error(logger_kernel, "Error. No se pudo recibir el ID del dispositivo de IO (%s).", strerror(errno));
@@ -51,12 +80,12 @@ void esperar_identificacion(int fd_conexion_io)
 		log_error(logger_kernel, "Error. No se pudo copiar el ID del dispositivo de IO.");
 		return;
 	}
-	pthread_mutex_lock(&mutex_dispositivos_io);
-	list_add(dispositivos_io, crear_dispositivo(ID_dispositivo));
-	pthread_mutex_unlock(&mutex_dispositivos_io);
-	log_info(logger_kernel, "Se registro el dispositivo '%s'.", ID_dispositivo);
+	pthread_mutex_lock(&mutex_dispositivos_IO);
+	list_add(dispositivos_IO, crear_dispositivo(ID_dispositivo));
+	pthread_mutex_unlock(&mutex_dispositivos_IO);
 
-	sem_post(&hay_nueva_conexion);
+	log_info(logger_kernel, "Se registro el dispositivo '%s'.", ID_dispositivo);
+	sem_post(&hay_nueva_conexion_IO);
 	log_info(logger_kernel, "Se envio una señal de nueva conexion.");
 	free(ID_dispositivo);
 }
@@ -72,19 +101,19 @@ t_dispositivo_io* crear_dispositivo(char* ID_disp)
     return dispositivo;
 }
 
-void lanzar_receptor_mensajes_io(int fd_socket)
+void lanzar_receptor_mensajes_IO(int fd_socket)
 {
-	int* fd_conexion_io_ptr = malloc(sizeof(int)); // se necesita para, y se libera dentro de, escuchar_mensajes_io().
-	*fd_conexion_io_ptr = fd_socket;
+	int* fd_conexion_IO_ptr = malloc(sizeof(int)); // se necesita para, y se libera dentro de, escuchar_mensajes_io().
+	*fd_conexion_IO_ptr = fd_socket;
 
-	pthread_t receptor_mensajes_io;
-	int res_create = pthread_create(&receptor_mensajes_io, NULL, escuchar_mensajes_io, (void*)fd_conexion_io_ptr);
+	pthread_t receptor_mensajes_IO;
+	int res_create = pthread_create(&receptor_mensajes_IO, NULL, escuchar_mensajes_io, (void*)fd_conexion_IO_ptr);
 	if(res_create != 0)
 	{
 		log_error(logger_kernel, "Error. No se pudo crear el hilo receptor de mensajes para el dispositivo de IO (%s).", strerror(res_create));
 		pthread_exit(NULL);
 	}
-	int res_join = pthread_detach(receptor_mensajes_io);
+	int res_join = pthread_detach(receptor_mensajes_IO);
 	if(res_join != 0)
 	{
 		log_error(logger_kernel, "Error. No se pudo detachear el hilo receptor de mensajes para el dispositivo de IO (%s).", strerror(res_join));

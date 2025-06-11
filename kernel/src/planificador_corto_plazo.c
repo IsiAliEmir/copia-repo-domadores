@@ -6,7 +6,6 @@ pthread_t thr_ejecucion_por_cpu;
 t_list* lista_hilos_ejecucion = NULL;
 t_list* lista_cpus = NULL;
 
-
 void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
 struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
    while(1){
@@ -165,8 +164,8 @@ void peticion_IO(char* nombre_dispositivo, int tiempo_uso)
     printf("\nSe solicito usar el dispositivo '%s'.\n", nombre_dispositivo);
     t_dispositivo_io* dispositivo = buscar_dispositivo_por_id(nombre_dispositivo);
 
-    printf("\nLista de dispositivos de IO conectados:");
-	list_iterate(dispositivos_io, imprimir_dispositivo);
+    printf("\nLista de dispositivos de IO conectados:\n");
+	list_iterate(dispositivos_IO, imprimir_dispositivo);
 
     if(dispositivo == NULL){
         //finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
@@ -225,9 +224,9 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
 t_dispositivo_io* buscar_dispositivo_por_id(char* id_buscado)
 {
     t_dispositivo_io* dispositivo_buscado = NULL;
-    for (int i = 0; i < list_size(dispositivos_io); i++)
+    for (int i = 0; i < list_size(dispositivos_IO); i++)
     {
-        dispositivo_buscado = (t_dispositivo_io*)list_get(dispositivos_io, i);
+        dispositivo_buscado = (t_dispositivo_io*)list_get(dispositivos_IO, i);
         if (dispositivo_buscado != NULL && !strcmp(dispositivo_buscado->ID,id_buscado))
             return dispositivo_buscado;
     }
