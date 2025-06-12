@@ -1,6 +1,18 @@
 #include "comunicacion_con_io.h"
 #include "utils_kernel.h"
 
+// Semaforos para envio de señales de IO (entre planificador e hilo manejador de IO).
+sem_t hay_peticion_IO;
+sem_t hubo_fin_de_IO;
+sem_t hubo_desconexion_IO;
+sem_t hay_nueva_conexion_IO;
+
+// Array global de semaforos para facilitar su inicializacion y destruccion al finalizar.
+sem_t* semaforos_IO[CANT_SEMAFOROS] = {&hay_peticion_IO, &hubo_fin_de_IO, &hubo_desconexion_IO, &hay_nueva_conexion_IO};
+
+// Hilo principal, manejador de solicitudes de conexion de dispositivos de IO (lanza subhilos).
+pthread_t manejador_solicitudes_IO;
+
 // Lista global de dispositivos de IO conectados, con su estado actual, proceso en ejecucion y procesos en espera.
 t_list* dispositivos_IO = NULL;
 pthread_mutex_t mutex_dispositivos_IO;
@@ -9,52 +21,66 @@ pthread_mutex_t mutex_dispositivos_IO;
 t_list* peticiones_IO = NULL;
 pthread_mutex_t mutex_peticiones_IO;
 
-// Semaforos para envio de señales de IO (entre planificador e hilo manejador de IO).
-sem_t hay_peticion_IO;
-sem_t hubo_fin_de_IO;
-sem_t hubo_desconexion_IO;
-sem_t hay_nueva_conexion_IO;
 
 int iniciar_comunicacion_IO()
 {
 	dispositivos_IO = list_create();
 	peticiones_IO = list_create();
-	
-	sem_t* semaforos[] = {&hay_peticion_IO, &hubo_fin_de_IO, &hubo_desconexion_IO, &hay_nueva_conexion_IO};
-	for (int i=0; i<4; i++)
-		if(sem_init(semaforos[i], 0, 0) != 0)
+
+	for (int i=0; i<CANT_SEMAFOROS; i++)
+		if(sem_init(semaforos_IO[i], 0, 0) != 0)
 		{
-			log_error(logger_kernel, "Error. No se pudo inicializar el semaforo (%s).", strerror(errno));
-        	return -1;
+			log_error(logger_kernel, "Error. No se pudieron inicializar los semaforos (%s).", strerror(errno));
+        	return -1; // manejar el error desde main().
 		}
-	return iniciar_servidor(puerto_escucha_io, logger_kernel); // hace socket(), bind() y listen().
+	int fd_escucha = iniciar_servidor(puerto_escucha_io, logger_kernel); // hace socket(), bind() y listen().
+	if(fd_escucha == -1)
+	{
+		log_error(logger_kernel, "Error. No se pudo iniciar el servidor.");
+		return -1; // manejar el error desde main().
+	}
+	if(lanzar_manejador_solicitudes_IO(fd_escucha) == -1)
+	{
+		log_error(logger_kernel, "Error. No se pudo lanzar el hilo manejador de solicitudes.");
+		return -1; // manejar el error desde main().
+	}
+	return 0;
 }
 
-void lanzar_manejador_solicitudes_IO(int fd_escucha)
+int lanzar_manejador_solicitudes_IO(int fd_escucha)
 {
 	int* fd_escucha_ptr = malloc(sizeof(int)); // se necesita para, y se libera dentro de, atender_solicitudes_IO().
+	if (fd_escucha_ptr == NULL)
+	{
+		log_error(logger_kernel, "Error. No se pudo reservar memoria con malloc().");
+		return -1;
+	}
 	*fd_escucha_ptr = fd_escucha;
-
-	int res_pthread_create = pthread_create(&manejador_solicitudes_io, NULL, atender_solicitudes_IO, (void*)fd_escucha_ptr);
+	
+	int res_pthread_create = pthread_create(&manejador_solicitudes_IO, NULL, atender_solicitudes_IO, (void*)fd_escucha_ptr);
 	if(res_pthread_create != 0)
-		log_error(logger_kernel, "Error. No se pudo crear el hilo manejador de solicitudes de IO (%s).", strerror(res_pthread_create));
+	{
+		log_error(logger_kernel, "Error. No se pudo crear el hilo con pthread_create() (%s).", strerror(res_pthread_create));
+		return -1;
+	}
+	return 0;
 }
 
 void* atender_solicitudes_IO(void* arg)
 {
-	int fd_escucha_IO = *(int*)arg;
+	int fd_escucha = *(int*)arg;
 	free(arg);
-	while(true) // loop de escucha para solicitudes de conexion de dispositivos de IO.
+	while(true) // loop de escucha para solicitudes de conexion de dispositivos de IO entrantes.
 	{
 		log_info(logger_kernel, "Esperando solicitudes de conexion...");
-		int fd_conexion_io = esperar_cliente(fd_escucha_IO, logger_kernel); // se queda en accept().
-		if(fd_conexion_io == -1)
+		int fd_conexion = esperar_cliente(fd_escucha, logger_kernel); // se queda en accept().
+		if(fd_conexion == -1)
 			continue; // si falla un intento de conexion vuelvo a intentar, pero no tiro el servidor.
-		esperar_saludo(fd_conexion_io, logger_kernel);
-		esperar_ID_y_registrar_dispositivo(fd_conexion_io);
-		lanzar_receptor_mensajes_IO(fd_conexion_io);
+		esperar_saludo(fd_conexion, logger_kernel);
+		esperar_ID_y_registrar_dispositivo(fd_conexion);
+		lanzar_receptor_mensajes_IO(fd_conexion);
 	}
-	cerrar_socket(fd_escucha_IO); // en principio no hay condicion de corte, asi que nunca llega aca.
+	cerrar_socket(fd_escucha); // en principio no hay condicion de corte, asi que nunca llega aca...
 	return NULL;
 }
 
@@ -101,9 +127,17 @@ t_dispositivo_io* crear_dispositivo(char* ID_disp)
     return dispositivo;
 }
 
+void imprimir_dispositivo(void* disp_ptr)
+{
+	t_dispositivo_io* dispositivo = (t_dispositivo_io*) disp_ptr;
+	printf("\n- ID: %s", dispositivo->ID);
+	printf("\n- estado: %d", dispositivo->estado);
+	printf("\n- fd socket: %d\n", dispositivo->fd_socket);
+}
+
 void lanzar_receptor_mensajes_IO(int fd_socket)
 {
-	int* fd_conexion_IO_ptr = malloc(sizeof(int)); // se necesita para, y se libera dentro de, escuchar_mensajes_io().
+	int* fd_conexion_IO_ptr = malloc(sizeof(int)); // se necesita para, y se libera dentro de, escuchar_mensajes_IO().
 	*fd_conexion_IO_ptr = fd_socket;
 
 	pthread_t receptor_mensajes_IO;
@@ -206,15 +240,21 @@ void esperar_aviso_fin_de_io(int fd_conexion_io)
 	}
 }
 
-void imprimir_dispositivo(void* disp_ptr)
+void finalizar_comunicacion_IO()
 {
-	t_dispositivo_io* dispositivo = (t_dispositivo_io*) disp_ptr;
-	printf("\n- ID: %s", dispositivo->ID);
-	printf("\n- estado: %d", dispositivo->estado);
-	printf("\n- fd socket: %d\n", dispositivo->fd_socket);
-}
+	int res_join_io = pthread_join(manejador_solicitudes_IO, NULL);
+	if(res_join_io != 0)
+    {
+        log_error(logger_kernel, "Error. No se pudo joinear el hilo (%s).", strerror(res_join_io));
+        exit(EXIT_FAILURE);
+    }
+	for (int i=0; i<CANT_SEMAFOROS; i++)
+		if(sem_destroy(semaforos_IO[i]) != 0)
+			log_error(logger_kernel, "Error. No se pudieron destruir los semaforos (%s).", strerror(errno));
 
-void eliminar_dispositivo(void* dispositivo)
-{
-    free(dispositivo);
+	list_destroy_and_destroy_elements(dispositivos_IO, free);
+	list_destroy_and_destroy_elements(peticiones_IO, free);
+
+	pthread_mutex_destroy(&mutex_dispositivos_IO);
+	pthread_mutex_destroy(&mutex_peticiones_IO);
 }

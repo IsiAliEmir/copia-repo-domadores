@@ -1,6 +1,7 @@
 #ifndef COMUNICACION_CON_IO_H
 #define COMUNICACION_CON_IO_H
 
+#define CANT_SEMAFOROS 4
 #define MAX_BUFFER_SIZE 50
 
 #include <utils/utils.h>
@@ -35,18 +36,20 @@ extern sem_t hubo_fin_de_IO;
 extern sem_t hubo_desconexion_IO;
 extern sem_t hay_nueva_conexion_IO;
 
-extern pthread_t manejador_solicitudes_io;
+extern sem_t* semaforos_IO[CANT_SEMAFOROS];
+
+extern pthread_t manejador_solicitudes_IO;
 
 int iniciar_comunicacion_IO();
-void lanzar_manejador_solicitudes_IO(int);
+int lanzar_manejador_solicitudes_IO(int);
 void* atender_solicitudes_IO(void*);
 void esperar_ID_y_registrar_dispositivo(int);
 t_dispositivo_io* crear_dispositivo(char*);
+void imprimir_dispositivo(void*);
 void lanzar_receptor_mensajes_IO(int);
 void* escuchar_mensajes_io (void*);
 void enviar_peticion_io(int);
 void esperar_aviso_fin_de_io(int);
-void imprimir_dispositivo(void*);
-void eliminar_dispositivo(void*);
+void finalizar_comunicacion_IO(void);
 
 #endif

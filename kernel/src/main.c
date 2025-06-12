@@ -32,13 +32,13 @@ int main(int argc, char* argv[]){
 	// -------------------------------------------------------
 	// Conexion con IO (como server)
 	// -------------------------------------------------------
-	
+
 	log_trace(logger_kernel, "Inicio de comunicacion con IO.");
-	int fd_escucha_IO = iniciar_comunicacion_IO();
-	if(fd_escucha_IO != -1)
-		lanzar_manejador_solicitudes_IO(fd_escucha_IO);
-	else
-		log_error(logger_kernel, "Error. No se pudo iniciar la comunicacion con el modulo IO");
+	if (iniciar_comunicacion_IO() != 0)
+	{
+		log_error(logger_kernel, "Error. No se pudo iniciar la comunicacion con el modulo de IO.");
+		// abortar? Contemplar que el plani seguiria ejecutando como si nada...
+	}
 
 	// -------------------------------------------------------
 	// Conexion con CPU (Dispatch) (como server)
@@ -103,6 +103,7 @@ int main(int argc, char* argv[]){
 	free(p_corto_parametros->algoritmo);
 	free(p_corto_parametros);
 
+	finalizar_comunicacion_IO();
 	finalizar_programa();
 }
 
@@ -117,7 +118,7 @@ void* comenzar_servidor_kernel_dispatch(){
 
 	lista_cpus = list_create();
 
-	//Como pueden haber muchas CPUs, hago While.
+	//Como puede haber muchas CPUs, hago While.
     while(1){
 		log_info(logger_kernel, "Esperando solicitudes de dispatch de CPUs...");
 		t_client_connection* connection_info_dispatch = NULL;
@@ -183,7 +184,7 @@ void* comenzar_servidor_kernel_interrupt(){
         pthread_exit(0); //funcionamiento ?
     }
 
-	//Como pueden haber muchas CPUs, hago While.
+	//Como puede haber muchas CPUs, hago While.
     while(1){
 		log_info(logger_kernel, "Esperando solicitudes de interrupcion de CPUs...");
 		t_client_connection *connection_info_interrupt = NULL;
