@@ -29,6 +29,7 @@ typedef enum{
     SIZE_ERROR,
     //PATH_ERROR
     //Memoria recibe de CPU: procesar_peticion_cpu()
+    INFO_ESQUEMA_MEMORIA,
     OBTENER_INSTRUCCION,
     READ_MEM,
     WRITE_MEM,

@@ -129,9 +129,9 @@ void* ejecutar_proceso(void* parametros_a_castear){
             //- caso error, se manda a exit
 
             //Para recibir la respuesta se creara una conexion efimera a memoria e inic
-            //pthread_t hilo_dump;
-            //pthread_create(&hilo_dump, NULL, esperar_rta, (void*)parametros_hilo_dump);
-            //pthread_detach(hilo_dump);
+            //pthread_t thread_dump;
+            //pthread_create(&thread_dump, NULL, esperar_rta_thread_dump, (void*)parametros_thread_dump);
+            //pthread_detach(thread_dump);
 
             //Hasta haber implementado la parte de memoria y creacion de archivo de dump, no creo desalojo y devuelvo control a cpu
             ejecutar_proceso(parametros);
@@ -204,6 +204,9 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
 
     if(code_respuesta == OK_MEMORIA){
         t_pcb* proceso_a_finalizar = buscar_proceso_por_pid(pid);
+        //Loguear cambio de estado
+        //proceso_a_finalizar->estado = EXIT; Si bien esto es medio redundante porque a continuacion lo libero, seria lo correcto
+        //aniadir proceso a cola_exit ?Necesario?
 
         log_info(logger, "## (%d) - Finaliza el proceso", proceso_a_finalizar->pid);
 

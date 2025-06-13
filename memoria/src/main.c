@@ -1,30 +1,15 @@
 #include <utils/utils.h>
 #include <utils/structs_hs.h>
 #include <utils/serializar_mensajes.h>
-#include "proceso_en_memoria.h"
+#include <sys/types.h> //tiene ssize_t
 
-#include <sys/types.h>
-//tiene ssize_t
-
-//#include "../../utils/src/utils/serializar_mensajes.h"
-//PASAR TODOS ESTOS INCLUDE, PROTOTIPOS Y VARIABLES A MAIN.H
+#include "utils_memoria.h"
+#include "esquema_paginacion_multinivel.h"
+#include <math.h> //ceil
 
 // -------------------------------------------------------
-// Variables globales y prototipos de funciones (memoria_utils.h)
+// prototipos de funciones
 // -------------------------------------------------------
-
-t_log* logger_memoria;
-t_config* config_memoria;
-char* puerto_escucha;
-int tam_memoria; //LO NECESITO COMO INT PARA COMPARAR
-char* tam_pagina;
-char* cantidad_niveles;
-char* retardo_memoria;
-char* path_swapfile;
-char* retard_swap;
-char* log_level;
-char* dump_path;
-char* path_instrucciones;
 
 void crear_logger_memoria(void);
 void crear_config_memoria(void);
@@ -51,12 +36,16 @@ op_code verificar_espacio_para_el_proceso(int, t_log*);
 t_proceso* buscar_proceso_en_memoria(uint32_t);
 void peticion_para_finalizar_de_proceso(t_package*, int);
 
+void enviar_info_esquema_memoria(int);
 void procesar_peticion_cpu(int);
 void obtener_instruccion(t_log*, t_package*, int, t_list*);
 void read_mem(t_package*, int);
 void write_mem(t_package*, int);
 
-/*------------------------Mauri------------------------*/
+
+// -------------------------------------------------------
+// Funcion principal
+// -------------------------------------------------------
 
 int main(){
 	crear_logger_memoria();
@@ -65,6 +54,19 @@ int main(){
 
 	log_info(logger_memoria, "Inicio de Memoria.");
     lista_de_pids = list_create();
+
+/*-- New: Paginacion Jerarquica Multi-nivel --*/
+    memoria_fisica = malloc(tam_memoria);
+
+    cantidad_frames = tam_memoria / tam_pagina;
+
+    //Para declarar el bitarray, necesito el espacio en bytes. Cada bit representa un frame
+    cantidad_bytes_bitarray = ceil(cantidad_frames / 8.0);
+
+    buffer_bitmap = calloc(cantidad_bytes_bitarray, sizeof(char));
+    bitmap = bitarray_create_with_mode(buffer_bitmap, cantidad_bytes_bitarray, LSB_FIRST);
+    //bitmap = bitarray_create(buffer_bitmap, cantidad_bytes_bitarray); //deprecated en commons
+/*-- New: Paginacion Jerarquica Multi-nivel --*/
 
     pthread_create(&thr_server, 0, comenzar_servidor_escucha, NULL);
 
@@ -77,9 +79,9 @@ int main(){
 	log_info(logger_memoria, "Fin de Memoria.");
     log_destroy(logger_memoria);
     config_destroy(config_memoria);*/
+
 	return EXIT_SUCCESS;
 }
-
 
 // -------------------------------------------------------
 // Cuerpo de funciones auxiliares (memoria_utils.c)
@@ -102,8 +104,9 @@ void crear_config_memoria(){
 void extraer_parametros_memoria(){
     puerto_escucha = config_get_string_value(config_memoria, "PUERTO_ESCUCHA");
     tam_memoria = config_get_int_value(config_memoria, "TAM_MEMORIA");
-    tam_pagina = config_get_string_value(config_memoria, "ENTRADAS_POR_TABLA");
-    cantidad_niveles = config_get_string_value(config_memoria, "CANTIDAD_NIVELES");
+    tam_pagina = config_get_int_value(config_memoria, "ENTRADAS_POR_TABLA");
+    entradas_por_tabla = config_get_int_value(config_memoria, "ENTRADAS_POR_TABLA");
+    cantidad_niveles = config_get_int_value(config_memoria, "CANTIDAD_NIVELES");
     retardo_memoria = config_get_string_value(config_memoria, "RETARDO_MEMORIA");
     path_swapfile = config_get_string_value(config_memoria, "PATH_SWAPFILE");
     retard_swap = config_get_string_value(config_memoria, "RETARDO_SWAP");
@@ -130,6 +133,8 @@ void* comenzar_servidor_escucha(){
             //Crea el hilo para procesar esa conexion
             pthread_create(&thr_server_conn, 0, procesar_cliente, (void *)connection_info); // Casteo a void* porque el tercer parametro de pthread_create es asi
             //Permite tener multiples conex para el mismo servidor, proceso a los clientes en paralelo, cada uno tiene su hilo
+
+            //list_add como en corto plazo
         }
         else{
             free(connection_info);
@@ -152,6 +157,7 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
             break;
         case HSCPU:
             log_info(logger_memoria, "Se conecto una CPU. FD del socket: %d", conn->socket);
+            enviar_info_esquema_memoria(conn->socket);
             procesar_peticion_cpu(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo CPU");
             break;
@@ -319,6 +325,15 @@ void peticion_para_finalizar_de_proceso(t_package* paquete, int socket){
 
 
 /*---- Operaciones Memoria con CPU ----*/
+
+void enviar_info_esquema_memoria(int socket_cliente){
+    t_package* paquete = crear_paquete(INFO_ESQUEMA_MEMORIA, buffer_vacio());
+    agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
+    agregar_a_paquete(paquete, &entradas_por_tabla, sizeof(int));
+    agregar_a_paquete(paquete, &cantidad_niveles, sizeof(int));
+    enviar_paquete(paquete, socket_cliente);
+    eliminar_paquete(paquete);
+}
 
 void procesar_peticion_cpu(int socket_cliente){
     // Mantengo conectada la CPU hasta que haya un error o un mensaje desconocido

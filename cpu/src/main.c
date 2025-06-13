@@ -1,29 +1,16 @@
 #include <utils/utils.h>
 #include <utils/structs_hs.h>
 #include "ciclo_de_instrucciones.h"
+#include "utils_cpu.h"
 
 // -------------------------------------------------------
-// Variables globales y prototipos de funciones (cpu_utils.h)
+// prototipos de funciones
 // -------------------------------------------------------
-
-t_log* logger_cpu;
-t_config* config_cpu;
-
-char* ip_memoria;
-char* puerto_memoria;
-char* ip_kernel;
-char* puerto_kernel_dispatch;
-char* puerto_kernel_interrupt;
-char* entradas_tlb;
-char* reemplazo_tlb;
-char* entradas_cache;
-char* reemplazo_cache;
-char* retardo_cache;
-char* log_level;
 
 void crear_logger_cpu(char*);
 void crear_config_cpu(void);
 void extraer_parametros_cpu(void);
+void recibir_info_esquema_memoria(int);
 
 // -------------------------------------------------------
 // Programa principal (cpu_main.c)
@@ -53,6 +40,8 @@ int main(int argc, char* argv[]){
     if(fd_conexion_memoria != -1){
         log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_memoria, HSCPU, HSMEMORIA, logger_cpu);
+
+        recibir_info_esquema_memoria(fd_conexion_memoria);
         //close(fd_conexion_memoria);
     }
 
@@ -179,4 +168,14 @@ void extraer_parametros_cpu(){
     reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
     retardo_cache = config_get_string_value(config_cpu, "RETARDO_CACHE");
     log_level = config_get_string_value(config_cpu, "LOG_LEVEL");
+}
+
+void recibir_info_esquema_memoria(int socket_memoria){
+    t_package* paquete = recibir_paquete(socket_memoria);
+    t_list* lista_de_elementos_del_paquete  = deserealizar_paquete(paquete);
+    int tam_pagina = *((int *)list_get(lista_de_elementos_del_paquete, 0));
+    int entradas_por_tabla = *((int *)list_get(lista_de_elementos_del_paquete, 1));
+    int cantidad_niveles = *((int *)list_get(lista_de_elementos_del_paquete, 2));
+    list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
+    free(paquete);
 }

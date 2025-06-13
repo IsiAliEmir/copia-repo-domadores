@@ -106,10 +106,14 @@ void decode(t_contexto_cpu* cpu){
         cpu->instruccion_tipo = NOOP;}
     
     else if (strcmp(cpu->instruccion, "WRITE") == 0){
-    cpu->instruccion_tipo = WRITE;}
+        cpu->instruccion_tipo = WRITE;
+        //cpu->direccion_fisica = mmu(cpu->instruccion_parametros[0]);
+        }
     
     else if (strcmp(cpu->instruccion, "READ") == 0){
-        cpu->instruccion_tipo = READ;}
+        cpu->instruccion_tipo = READ;
+        //cpu->direccion_fisica = mmu(cpu->instruccion_parametros[0]);
+        }
 
     else if (strcmp(cpu->instruccion, "GOTO") == 0){
         cpu->instruccion_tipo = GOTO;}
@@ -134,6 +138,67 @@ void decode(t_contexto_cpu* cpu){
         
     //mmu
 }
+
+/*
+char* mmu(char* direccion_logica_string){
+    int direccion_logica = atoi(direccion_logica_string);
+
+    if(entradas_cache == 0){
+        cpu->flag_cache = DESHABILITADA;
+    } else{
+        cpu->flag_cache = HABILITADA;
+        return "cache_habilitada";// Considero que si mmu devuelve -1 realizo las operaciones en cache
+    }
+
+    int nro_pagina = floor(direccion_logica / tam_pagina); //util para los calculos
+
+    if(entradas_tlb == 0){ //TLB DESHABILITADA
+        cpu->flag_tlb = DESHABILITADA;
+    } else{
+        //op_code respuesta = busco_informacion_tlb(nro_pagina);
+        //if(respuesta == TLB_HIT){
+        //  return direccion_fisica;
+        //} else if(respuesta == TLB_MISS){
+            //hago la logica de abajo para acceder a ese frame
+            //me guardo la direccion fisica del frame en tlb
+        //         
+        //}
+    }
+
+    //Calculo del índice en cada nivel de la tabla de páginas
+    char* entradas_niveles_string = string_new();
+
+    for(int i = 1; i <= cantidad_niveles; i++){
+        int entrada_de_cada_nivel = floor(nro_pagina / pow(entradas_por_tabla, cantidad_niveles - i)) % entradas_por_tabla;
+        char* entrada_de_un_nivel_string = string_itoa(entrada_de_cada_nivel);
+        string_append(&entradas_niveles_string, entrada_de_un_nivel_string);
+        string_append(&entradas_niveles_string, " ");
+        free(entrada_de_un_nivel_string);
+    }
+
+    int desplazamiento = direccion_logica % tam_pagina;
+
+    //paso a string todas
+    char* desplazamiento_string = string_itoa(desplazamiento);
+    //entradas_niveles se cargo en el for
+
+    //concateno todo
+    char* recorrido_hacia_el_frame = string_new();
+    string_append(&recorrido_hacia_el_frame, entradas_niveles_string);
+    string_append(&recorrido_hacia_el_frame, desplazamiento_string);
+
+    free(entradas_niveles_string);
+    free(desplazamiento_string);
+
+    return recorrido_hacia_el_frame;
+    //Para usarlo en memoria utilizo la funcion string_split() con " " de separador
+    //el que lo use mmu debe liberar la variable
+    
+    //primero cache
+    //tlb
+    //accedo a memoria
+}
+*/
 
 
 void execute(t_log* logger, t_contexto_cpu* cpu){

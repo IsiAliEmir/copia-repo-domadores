@@ -1,0 +1,28 @@
+#ifndef UTILS_MEMORIA_H
+#define UTILS_MEMORIA_H
+
+#include <utils/utils.h>
+#include <commons/bitarray.h>
+
+extern t_log* logger_memoria;
+extern t_config* config_memoria;
+
+extern char* puerto_escucha;
+extern int tam_memoria;
+extern int tam_pagina;
+extern int entradas_por_tabla;
+extern int cantidad_niveles;
+extern char* retardo_memoria;
+extern char* path_swapfile;
+extern char* retard_swap;
+extern char* log_level;
+extern char* dump_path;
+extern char* path_instrucciones;
+
+extern void* memoria_fisica;
+extern int cantidad_frames;
+extern int cantidad_bytes_bitarray;
+extern char* buffer_bitmap;
+extern t_bitarray* bitmap;
+
+#endif /* UTILS_MEMORIA_H_ */

@@ -4,6 +4,7 @@
 #include <commons/log.h>
 #include <utils/serializar_mensajes.h>
 #include <utils/structs_hs.h>
+#include "utils_cpu.h"
 
 
 /*Movido a structs_hs.h porque tmb Kernel lo utiliza en el P. Corto Plazo
