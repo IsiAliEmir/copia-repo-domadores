@@ -11,6 +11,7 @@
 #include <string.h>
 #include <errno.h>
 #include <pthread.h>
+#include <semaphore.h>
 #include <sys/socket.h>
 #include <readline/readline.h>
 
@@ -25,10 +26,23 @@ typedef enum{
 	PAQUETE
 } op_code_de_envio;
 
+// Comunicacion cliente -> servidor
 int crear_conexion(char*, char*, t_log*);
+int enviar_saludo(int, t_log*);
+
+// Comunicacion servidor -> cliente
 int iniciar_servidor(char*, t_log*);
 int esperar_cliente(int, t_log*);
-void enviar_saludo(int, t_log*);
-void esperar_saludo(int, t_log*);
+int esperar_saludo(int, t_log*);
+
+// Inicializacion de variables globales
+int inicializar_listas(t_list**[], int, t_log*);
+int inicializar_mutexes(pthread_mutex_t*[], int, t_log*);
+int inicializar_semaforos(sem_t*[], int, t_log*);
+
+// Destruccion de variables globales
+int destruir_semaforos(sem_t*[], int, t_log*);
+int destruir_mutexes(pthread_mutex_t*[], int, t_log*);
+void destruir_listas(t_list**[], int, t_log*);
 
 #endif

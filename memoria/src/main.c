@@ -29,7 +29,6 @@ char* path_instrucciones;
 void crear_logger_memoria(void);
 void crear_config_memoria(void);
 void extraer_parametros_memoria(void);
-void esperar_saludo(int, t_log*); 
 
 /*------------------------Mauri------------------------*/
 

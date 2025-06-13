@@ -35,6 +35,6 @@ void peticion_IO(char*, int);
 void dump_memory();
 void finalizar_proceso(t_log*, int, int);
 
-t_dispositivo_io* buscar_dispositivo_por_id(char*);
+t_dispositivo_IO* buscar_dispositivo_por_ID(char*);
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

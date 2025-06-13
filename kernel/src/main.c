@@ -36,8 +36,8 @@ int main(int argc, char* argv[]){
 	log_trace(logger_kernel, "Inicio de comunicacion con IO.");
 	if (iniciar_comunicacion_IO() != 0)
 	{
-		log_error(logger_kernel, "Error. No se pudo iniciar la comunicacion con el modulo de IO.");
-		// abortar? Contemplar que el plani seguiria ejecutando como si nada...
+		log_error(logger_kernel, "No se pudo iniciar la comunicacion con el modulo de IO.");
+		// manejar el error para que no siga con la ejecucion normal del planificador (do con break?).
 	}
 
 	// -------------------------------------------------------
@@ -103,7 +103,8 @@ int main(int argc, char* argv[]){
 	free(p_corto_parametros->algoritmo);
 	free(p_corto_parametros);
 
-	finalizar_comunicacion_IO();
+	finalizar_comunicacion_IO(); // manejar valor de retorno.
+
 	finalizar_programa();
 }
 
