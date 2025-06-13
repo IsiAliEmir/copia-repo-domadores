@@ -219,7 +219,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
     if(respuesta_del_espacio == SUCCESS){
 
         //Creo un t_proceso en memoria con los datos de arriba
-        t_proceso* proceso = crear_proceso_en_memoria(pid, tamanio, ruta_archivo);
+        t_proceso* proceso = crear_proceso_en_memoria(pid, tamanio, ruta_archivo, logger_memoria);
 
         t_list* lista_de_instrucciones = list_create();
 

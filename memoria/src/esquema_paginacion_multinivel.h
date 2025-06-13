@@ -62,13 +62,13 @@ typedef struct {
 //int numero_frame;
 
 
-t_proceso* crear_proceso_en_memoria(int, int, char* );
+t_proceso* crear_proceso_en_memoria(int, int, char*, t_log*);
 void mostrar_instruccion(void*);
 t_proceso* buscar_pid_en_memoria(int, t_list*);
 
-t_tabla_de_paginas* crear_tabla_paginas(t_proceso*);
-t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso*, int);
-int obtener_frame_memoria_fisica();
+t_tabla_de_paginas* crear_tabla_paginas(t_proceso*, t_log*);
+t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso*, int, t_log*);
+int asignar_frame_memoria_fisica();
 void liberar_frame_memoria_fisica(int);
 
 

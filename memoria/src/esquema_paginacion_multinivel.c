@@ -5,7 +5,7 @@
 pthread_mutex_t mutex_lista_pids_memoria;
 
 //Funcion para crear proceso en memoria. Campos importantes PID, PC y Instrucciones.
-t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo){
+t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo, t_log* logger){
     t_proceso* proceso = malloc(sizeof(t_proceso));
     proceso->pid = pid;
     proceso->pc = 0; //Eliminar campo pc de t_pcb de procesos.c
@@ -15,8 +15,9 @@ t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo){
 
     proceso->cantidad_tablas_pagina = 0;
     proceso->cantidad_niveles_utilidad_tabla = cantidad_niveles;
-    proceso->tabla_de_paginas_raiz = crear_tabla_paginas(proceso);
+    proceso->tabla_de_paginas_raiz = crear_tabla_paginas(proceso, logger);
 
+    log_info(logger, "WASAAAAAA PROCESO CREADO PID: %d", proceso->pid);
     return proceso;
 }
 
@@ -38,7 +39,7 @@ t_proceso* buscar_pid_en_memoria(int pid_buscado, t_list* lista_de_pids){
 
 /*------------Esquema Paginacion Jerarquica Multi-nivel------------*/
 
-t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso){
+t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){
     t_tabla_de_paginas* tabla_paginas_raiz = malloc(sizeof(t_tabla_de_paginas));
     tabla_paginas_raiz->entradas_de_tabla = list_create();
     proceso->cantidad_tablas_pagina++;
@@ -49,10 +50,11 @@ t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso){
         entrada->numero_entrada = i;
 
         if(proceso->cantidad_niveles_utilidad_tabla == 1){
-            entrada->numero_frame = obtener_frame_memoria_fisica();
+            entrada->numero_frame = asignar_frame_memoria_fisica();
+            log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
         }
         else {
-            entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, cantidad_niveles - 1);
+            entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, cantidad_niveles - 1, logger);
         }
 
         list_add(tabla_paginas_raiz->entradas_de_tabla, entrada);
@@ -61,7 +63,7 @@ t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso){
     return tabla_paginas_raiz;
 }
 
-t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niveles_restantes){
+t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niveles_restantes, t_log* logger){
     t_tabla_de_paginas* tabla_paginas = malloc(sizeof(t_tabla_de_paginas));
     tabla_paginas->entradas_de_tabla = list_create();
     proceso->cantidad_tablas_pagina++;
@@ -72,10 +74,11 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
         entrada->numero_entrada = i;
 
         if(niveles_restantes == 1){
-            entrada->numero_frame = obtener_frame_memoria_fisica();
+            entrada->numero_frame = asignar_frame_memoria_fisica();
+            log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
         }
         else{
-            entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, niveles_restantes - 1);
+            entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, niveles_restantes - 1, logger);
         }
 
         list_add(tabla_paginas->entradas_de_tabla, entrada);
@@ -84,7 +87,7 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
     return tabla_paginas;
 }
 
-int obtener_frame_memoria_fisica(){
+int asignar_frame_memoria_fisica(){
     for(int i = 0; i < cantidad_frames; i++){
         if(!bitarray_test_bit(bitmap, i)){ //si esta libre (bit en 0)
             bitarray_set_bit(bitmap, i);   //lo marco como ocupado
