@@ -129,9 +129,9 @@ void* comenzar_servidor_escucha(){
             //Handshake. Soy Servidor y me dice quien es el cliente, si Kernel o una CPU
             connection_info->HS_module = hs_server_to_module_get_type(connection_info->socket, HSMEMORIA, logger_memoria);
 
-            //if(connection_info->HS_module == HSCPU){
-            //    enviar_info_esquema_memoria(connection_info->socket);
-            //}
+            if(connection_info->HS_module == HSCPU){
+                enviar_info_esquema_memoria(connection_info->socket);
+            }
 
             //Crea el hilo para procesar esa conexion
             pthread_create(&thr_server_conn, 0, procesar_cliente, (void *)connection_info); // Casteo a void* porque el tercer parametro de pthread_create es asi
@@ -160,7 +160,6 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
             break;
         case HSCPU:
             log_info(logger_memoria, "Se conecto una CPU. FD del socket: %d", conn->socket);
-            //enviar_info_esquema_memoria(conn->socket);
             procesar_peticion_cpu(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo CPU");
             break;
@@ -329,7 +328,6 @@ void peticion_para_finalizar_de_proceso(t_package* paquete, int socket){
 
 /*---- Operaciones Memoria con CPU ----*/
 
-/*
 void enviar_info_esquema_memoria(int socket_cliente){
     t_package* paquete = crear_paquete(INFO_ESQUEMA_MEMORIA, buffer_vacio());
     agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
@@ -338,7 +336,6 @@ void enviar_info_esquema_memoria(int socket_cliente){
     enviar_paquete(paquete, socket_cliente);
     eliminar_paquete(paquete);
 }
-*/
 
 void procesar_peticion_cpu(int socket_cliente){
 

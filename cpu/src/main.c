@@ -41,10 +41,10 @@ int main(int argc, char* argv[]){
         log_info(logger_cpu, "Inicio de handshake.");
         hs_client_to_module_valid(fd_conexion_memoria, HSCPU, HSMEMORIA, logger_cpu);
 
-        //recibir_info_esquema_memoria(fd_conexion_memoria);
-        //log_info(logger_cpu, "TAMANIO DE PAGINA: %d", tam_pagina);
-        //log_info(logger_cpu, "ENTRADAS POR TABLA: %d", entradas_por_tabla);
-        //log_info(logger_cpu, "CANTIDAD DE NIVELES: %d", cantidad_niveles);
+        recibir_info_esquema_memoria(fd_conexion_memoria);
+        log_info(logger_cpu, "TAMANIO DE PAGINA: %d", tam_pagina);
+        log_info(logger_cpu, "ENTRADAS POR TABLA: %d", entradas_por_tabla);
+        log_info(logger_cpu, "CANTIDAD DE NIVELES: %d", cantidad_niveles);
 
         //close(fd_conexion_memoria);
     }
@@ -172,10 +172,6 @@ void extraer_parametros_cpu(){
     reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
     retardo_cache = config_get_string_value(config_cpu, "RETARDO_CACHE");
     log_level = config_get_string_value(config_cpu, "LOG_LEVEL");
-
-    tam_pagina = config_get_int_value(config_cpu, "TAM_PAGINA");
-    entradas_por_tabla = config_get_int_value(config_cpu, "ENTRADAS_POR_TABLA");
-    cantidad_niveles = config_get_int_value(config_cpu, "CANTIDAD_NIVELES");
 }
 
 void recibir_info_esquema_memoria(int socket_memoria){
