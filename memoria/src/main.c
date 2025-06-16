@@ -55,7 +55,7 @@ int main(){
 
 /*-- New: Paginacion Jerarquica Multi-nivel --*/
     memoria_fisica = malloc(tam_memoria);
-    contador_frame_global = 0; //Sirve para que cuando se inicialize un proceso, la tabla final que apunte a memoria fisica pueda apuntar a frames numerados numerados
+    contador_frame_global = -1; //Sirve para que cuando se inicialize un proceso, la tabla final que apunte a memoria fisica pueda apuntar a frames numerados numerados
 
     cantidad_frames = tam_memoria / tam_pagina;
 

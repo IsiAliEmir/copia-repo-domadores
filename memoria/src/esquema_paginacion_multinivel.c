@@ -10,8 +10,8 @@ t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo, t_log* 
     proceso->pid = pid;
     proceso->pc = 0; //Eliminar campo pc de t_pcb de procesos.c
     proceso->tamanio = tamanio; //En memoria, por ahora campo para info nomas
-    //proceso->tamanio_cant_frames = tamanio / tam_pagina;
-    //proceso->contador_cant_frames = 0;
+    proceso->tamanio_cant_frames = tamanio / tam_pagina;
+    proceso->contador_cant_frames = 0;
     proceso->archivo = string_duplicate(archivo); //EN memoria, por ahora campo para info nomas
     proceso->instrucciones = NULL;
 
@@ -52,9 +52,14 @@ t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){
         entrada->numero_entrada = i;
 
         if(proceso->cantidad_niveles_utilidad_tabla == 1){
-            contador_frame_global++;
-            entrada->numero_frame = contador_frame_global; //asignar_frame_memoria_fisica();
-            log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+            if(proceso->contador_cant_frames < proceso->tamanio_cant_frames){
+                proceso->contador_cant_frames++;
+                contador_frame_global++;
+                entrada->numero_frame = contador_frame_global;
+                log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+            } else{
+                entrada->numero_frame = -1; //A las entradas restantes de la tabla de paginas que sobran porque tamanio del proceso no ocupa  todos las paginas, les asigno -1
+            }
         }
         else {
             entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, cantidad_niveles - 1, logger);
@@ -77,9 +82,14 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
         entrada->numero_entrada = i;
 
         if(niveles_restantes == 1){
-            contador_frame_global++;
-            entrada->numero_frame = contador_frame_global; //asignar_frame_memoria_fisica();
-            log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+            if(proceso->contador_cant_frames < proceso->tamanio_cant_frames){
+                proceso->contador_cant_frames++;
+                contador_frame_global++;
+                entrada->numero_frame = contador_frame_global;
+                log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+            } else{
+                entrada->numero_frame = -1; //A las entradas restantes de la tabla de paginas que sobran porque tamanio del proceso no ocupa  todos las paginas, les asigno -1
+            }
         }
         else{
             entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, niveles_restantes - 1, logger);

@@ -34,6 +34,8 @@ typedef struct{
     int cantidad_tablas_pagina;
     int cantidad_niveles_utilidad_tabla;
     t_tabla_de_paginas* tabla_de_paginas_raiz;
+    int tamanio_cant_frames;
+    int contador_cant_frames;
 } t_proceso;
 
 //Ahora esta en cpu
