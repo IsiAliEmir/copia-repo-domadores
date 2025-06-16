@@ -45,7 +45,6 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     enviar_paquete(request, socket_memoria);
     eliminar_paquete(request);
 
-    sem_wait(&ciclo_terminado);
     //Recibo de memoria una instruccion
     t_package* response = recibir_paquete(socket_memoria);
 
@@ -117,7 +116,7 @@ void decode(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     else if (strcmp(cpu->instruccion, "READ") == 0){
         cpu->instruccion_tipo = READ;
         //log_info(logger,"REAAAAAAAAAAAAD parametro %s", cpu->instruccion_parametros[0]);
-        //cpu->direccion_fisica = mmu(logger, cpu->instruccion_parametros[0], socket_memoria, cpu->pid);
+        cpu->direccion_fisica = mmu(logger, cpu->instruccion_parametros[0], socket_memoria, cpu->pid);
         //log_info(logger,"ACA READ frame: %d desplazamiento: %d",cpu->direccion_fisica->numero_frame, cpu->direccion_fisica->desplazamiento);
         }
 
@@ -179,23 +178,14 @@ t_direccion_fisica* mmu(t_log* logger, char* direccion_logica_string, int socket
         int entrada_de_cada_nivel = ((int)floor(nro_pagina / pow(entradas_por_tabla, cantidad_niveles - i))) % entradas_por_tabla;
         char* entrada_de_un_nivel_string = string_itoa(entrada_de_cada_nivel);
         string_append(&entradas_niveles_string, entrada_de_un_nivel_string);
-        string_append(&entradas_niveles_string, " ");
+        if(i < cantidad_niveles){
+            string_append(&entradas_niveles_string, " ");
+        }
         free(entrada_de_un_nivel_string);
     }
 
     int desplazamiento = direccion_logica % tam_pagina;
 
-    //paso a string todas
-    char* desplazamiento_string = string_itoa(desplazamiento);
-    //entradas_niveles se cargo en el for
-
-    //concateno todo
-    char* recorrido_hacia_el_frame = string_new();
-    string_append(&recorrido_hacia_el_frame, entradas_niveles_string);
-    string_append(&recorrido_hacia_el_frame, desplazamiento_string);
-
-    free(entradas_niveles_string);
-    free(desplazamiento_string);
 
     //Para usarlo en memoria utilizo la funcion string_split() con " " de separador
     //el que lo use mmu debe liberar la variable
@@ -208,19 +198,19 @@ t_direccion_fisica* mmu(t_log* logger, char* direccion_logica_string, int socket
     //return recorrido_hacia_el_frame;
 
     //envio paquete a memoria
-    log_info(logger, "ASDASDASDASDASD %s", recorrido_hacia_el_frame);
+    log_info(logger, "Entradas a cada nivel: %s", entradas_niveles_string);
     t_package* paquete_recorrido_hacia_el_frame = crear_paquete(OBTENER_DIRECCION_FISICA, buffer_vacio());
-    agregar_a_paquete(paquete_recorrido_hacia_el_frame, recorrido_hacia_el_frame, string_length(recorrido_hacia_el_frame) + 1);
+    agregar_a_paquete(paquete_recorrido_hacia_el_frame, entradas_niveles_string, string_length(entradas_niveles_string) + 1);
     agregar_a_paquete(paquete_recorrido_hacia_el_frame, &pid_proceso, sizeof(int));
     enviar_paquete(paquete_recorrido_hacia_el_frame, socket_memoria);
     eliminar_paquete(paquete_recorrido_hacia_el_frame);
+    free(entradas_niveles_string);
 
     t_package* paquete_direccion_fisica = recibir_paquete(socket_memoria);
     t_list* datos = deserealizar_paquete(paquete_direccion_fisica);
-    //char* direccion_fisica = (char*)list_get(datos, 0);
     int numero_frame = *((int *)list_get(datos, 0));
-    log_info(logger, "XXXXXXXXXXXXXXXX %d", numero_frame);
-    //int desplazamiento = *((int *)list_get(datos, 1));
+    log_info(logger, "Numero de frame recibido: %d", numero_frame);
+
     //list_destroy(datos);
     //Seria mejor list_destroy_and all elements?
 
@@ -240,11 +230,11 @@ void execute(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
             break;
         case WRITE:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
-            //write_mem(logger, cpu, socket_memoria);
+            write_mem(logger, cpu, socket_memoria);
             break;
         case READ:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
-            read_mem();
+            read_mem(logger, cpu, socket_memoria);
             break;
         case GOTO:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0]);
@@ -275,7 +265,6 @@ void execute(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     if(cpu->instruccion_tipo != GOTO){
         cpu->pc++;
     }
-    sem_post(&ciclo_terminado);
 }
 
 //Los check_desalojo son Syscalls, devuelven el control a Kernel. Ponen la bandera en true para poder salir del do_while de CPU.
@@ -289,7 +278,7 @@ void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     agregar_a_paquete(request, &cpu->pid, sizeof(uint32_t));
     agregar_a_paquete(request, &cpu->direccion_fisica->numero_frame, sizeof(uint32_t));
     agregar_a_paquete(request, &cpu->direccion_fisica->desplazamiento, sizeof(uint32_t));
-    agregar_a_paquete(request, &cpu->instruccion_parametros[1], string_length(cpu->instruccion_parametros[1]) + 1);
+    agregar_a_paquete(request, cpu->instruccion_parametros[1], string_length(cpu->instruccion_parametros[1]) + 1);
     enviar_paquete(request, socket_memoria);
     eliminar_paquete(request);
 
@@ -316,7 +305,24 @@ void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     eliminar_paquete(response);
 }
 
-void read_mem(){}
+void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
+    t_package* request = crear_paquete(READ_MEM, buffer_vacio());
+    agregar_a_paquete(request, &cpu->pid, sizeof(uint32_t));
+    agregar_a_paquete(request, &cpu->direccion_fisica->numero_frame, sizeof(uint32_t));
+    agregar_a_paquete(request, &cpu->direccion_fisica->desplazamiento, sizeof(uint32_t));
+    int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]);
+    agregar_a_paquete(request, &tamanio_valor_leido, sizeof(int));
+    enviar_paquete(request, socket_memoria);
+    eliminar_paquete(request);
+
+    t_package* response = recibir_paquete(socket_memoria);
+    t_list* datos_valor_leido = deserealizar_paquete(response);
+    char* valor_leido = (char*)list_get(datos_valor_leido, 0);
+    log_info(logger, "## PID: %d - Accion: LEER - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->direccion_fisica->numero_frame, cpu->direccion_fisica->desplazamiento, valor_leido);
+    //tmb dice que ademas de loguear, lo imprime por pantalla, que onda eso?
+    eliminar_paquete(response);
+    //destruir lista dator_valor_leido
+}
 void go_to(){}
 
 void desalojar_cpu(t_contexto_cpu* cpu, t_motivo_desalojo motivo_desalojo){

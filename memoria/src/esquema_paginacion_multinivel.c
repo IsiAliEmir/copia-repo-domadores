@@ -156,8 +156,6 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
     //for (int j = 0; j <= cantidad_partes_direccion; j++) {
     //    log_info(logger, "Parte [%d]: %s", j, entradas_y_desplazamiento[j]);}
     
-    int desplazamiento = atoi(entradas_y_desplazamiento[cantidad_partes_direccion]);
-    
     int entradas[cantidad_niveles];
     for(int i = 0; i < cantidad_niveles; i++){
         entradas[i] = atoi(entradas_y_desplazamiento[i]);
@@ -176,15 +174,12 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
     }
     
     t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);
-    
     int numero_frame = entrada_final->numero_frame;
 
-    t_package* paquete_direccion_fisica = crear_paquete(RECIBIR_DIRECCION_FISICA, buffer_vacio());
-    agregar_a_paquete(paquete_direccion_fisica, &numero_frame, sizeof(int));
-    //agregar_a_paquete(paquete_direccion_fisica, &desplazamiento, sizeof(int));
-    enviar_paquete(paquete_direccion_fisica, socket_cliente);
-
-    eliminar_paquete(paquete_direccion_fisica);
+    t_package* paquete_numero_marco = crear_paquete(RECIBIR_DIRECCION_FISICA, buffer_vacio());
+    agregar_a_paquete(paquete_numero_marco, &numero_frame, sizeof(int));
+    enviar_paquete(paquete_numero_marco, socket_cliente);
+    eliminar_paquete(paquete_numero_marco);
 
     //list_destroy(datos_paquete); //list_destroy_and_all elements hay elementos diferentes (un char* y un int)
     //eliminar_paquete(paquete_recorrido_hacia_el_frame); //old problem

@@ -23,6 +23,4 @@ extern int tam_pagina;
 extern int entradas_por_tabla;
 extern int cantidad_niveles;
 
-extern sem_t ciclo_terminado;
-
 #endif /* UTILS_CPU_H_ */

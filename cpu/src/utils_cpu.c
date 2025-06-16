@@ -19,5 +19,3 @@ char* log_level = NULL;
 int tam_pagina;
 int entradas_por_tabla;
 int cantidad_niveles;
-
-sem_t ciclo_terminado;

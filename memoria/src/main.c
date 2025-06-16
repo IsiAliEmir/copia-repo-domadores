@@ -417,12 +417,45 @@ void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, 
     free(instruccion);
 }
 
-void read_mem(t_package* paquete, int socket_cliente){}
+void read_mem(t_package* paquete, int socket_cliente){
+    t_list* datos_paquete_lectura = deserealizar_paquete(paquete);
+    int pid = *((int *)list_get(datos_paquete_lectura, 0)); //Validar que el frame es del pid?
+    int numero_frame = *((int *)list_get(datos_paquete_lectura, 1));
+    int desplazamiento = *((int *)list_get(datos_paquete_lectura, 2));
+    int tamanio_valor_leido = *((int *)list_get(datos_paquete_lectura, 3));
+
+    void* direccion_fisica = memoria_fisica + (numero_frame * tam_pagina) + desplazamiento;
+    char* valor_leido = malloc(tamanio_valor_leido);
+    memcpy(valor_leido, direccion_fisica, tamanio_valor_leido); 
+    //void* valor_leido
+    log_info(logger_memoria, "Se leyo %d bytes (valor: %s) del frame %d desplazamiento %d para PID %d", tamanio_valor_leido, valor_leido, numero_frame, desplazamiento, pid);
+
+    t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
+    agregar_a_paquete(paquete_respuesta, valor_leido, tamanio_valor_leido);
+    enviar_paquete(paquete_respuesta, socket_cliente);
+    eliminar_paquete(paquete_respuesta);
+
+
+
+} //el tamanio recibido cuantos bytes puede ser? max bytes de una pagina es tam_pagina
 
 void write_mem(t_package* paquete, int socket_cliente){
+    t_list* datos_paquete_escritura = deserealizar_paquete(paquete);
+    int pid = *((int *)list_get(datos_paquete_escritura, 0)); //Validar que el frame es del pid?
+    int numero_frame = *((int *)list_get(datos_paquete_escritura, 1));
+    int desplazamiento = *((int *)list_get(datos_paquete_escritura, 2));
+    char* valor = (char*)list_get(datos_paquete_escritura, 3);
+    log_info(logger_memoria, "RECIBIDO CADENA %s", valor);
+
+    void* direccion_fisica = memoria_fisica + (numero_frame * tam_pagina) + desplazamiento;
+    memcpy(direccion_fisica, valor, string_length(valor) + 1);
+    //memcpy(direccion_fisica, &valor, string_length(valor) + 1);
+    log_info(logger_memoria, "Se escribió '%s' en frame %d, desplazamiento %d", valor, numero_frame, desplazamiento);
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
     enviar_paquete(paquete_respuesta, socket_cliente);
     eliminar_paquete(paquete_respuesta);
-    //list_destroy_and_destroy_elements(lista, free);
+
+    //list_destroy_and_destroy_elements(datos_paquete_escritura, free); //distintos elementos, cant free de una
+    //eliminar_paquete(paquete);
 }

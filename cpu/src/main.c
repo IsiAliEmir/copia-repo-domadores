@@ -97,8 +97,6 @@ int main(int argc, char* argv[]){
     // -------------------------------------------------------
     // Ciclo de instrucciones
     // -------------------------------------------------------
-
-    sem_init(&ciclo_terminado, 0, 1);
     
     t_contexto_cpu* cpu = malloc(sizeof(t_contexto_cpu));
     cpu->pid = -1;

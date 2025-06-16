@@ -67,7 +67,7 @@ void execute(t_log*, t_contexto_cpu*, int);
 
 void noop();
 void write_mem(t_log*, t_contexto_cpu*, int);
-void read_mem();
+void read_mem(t_log*, t_contexto_cpu*, int);
 void go_to();
 
 void desalojar_cpu(t_contexto_cpu*, t_motivo_desalojo);
