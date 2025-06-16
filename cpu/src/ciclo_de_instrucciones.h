@@ -5,7 +5,7 @@
 #include <utils/serializar_mensajes.h>
 #include <utils/structs_hs.h>
 #include "utils_cpu.h"
-
+#include <math.h> //pow
 
 /*Movido a structs_hs.h porque tmb Kernel lo utiliza en el P. Corto Plazo
 typedef enum{
@@ -32,6 +32,11 @@ typedef enum{
 } t_instruccion;
 
 typedef struct{
+    int numero_frame;
+    int desplazamiento;
+} t_direccion_fisica;
+
+typedef struct{
     uint32_t pid;
     uint32_t pc;
 
@@ -49,17 +54,19 @@ typedef struct{
     //uint32_t base;
     //uint32_t limite;
     //uint32_t direccion_fisica;
+    t_direccion_fisica* direccion_fisica;
 } t_contexto_cpu;
 
 
 void recibir_proceso_a_ejecutar(t_log*, int, t_contexto_cpu*);
 void fetch(t_log*, t_contexto_cpu*, int);
 void obtener_intruccion(t_log*, t_contexto_cpu*, int);
-void decode(t_contexto_cpu*);
-void execute(t_log*, t_contexto_cpu*);
+void decode(t_log*, t_contexto_cpu*, int);
+t_direccion_fisica* mmu(t_log*, char*, int, int);
+void execute(t_log*, t_contexto_cpu*, int);
 
 void noop();
-void write_mem();
+void write_mem(t_log*, t_contexto_cpu*, int);
 void read_mem();
 void go_to();
 

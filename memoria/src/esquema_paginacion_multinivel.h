@@ -36,18 +36,15 @@ typedef struct{
     t_tabla_de_paginas* tabla_de_paginas_raiz;
 } t_proceso;
 
+//Ahora esta en cpu
 /*
-typedef struct {
-    int numero_entrada;
-    int es_pagina_final;   // 0 = apunta a otra tabla; 1 = apunta a un marco
-    union {
-        t_list* siguiente_nivel; // si no es final
-        int nro_marco;           // si es final
-    };
-} entrada_tabla_pagina_t;
+typedef struct{
+    int numero_frame;
+    int desplazamiento;
+} t_direccion_fisica;
 */
 
-//Niveles:
+//Paginacion Jerarquica Multi-nivel. Niveles:
 
 //Tabla raiz
 //int nivel
@@ -61,6 +58,7 @@ typedef struct {
 //int numero_entrada;
 //int numero_frame;
 
+//ANIADIR A CADA ENTRADA A QUE PROCESO CORRESPONDE. INT PID. Servira para swapear
 
 t_proceso* crear_proceso_en_memoria(int, int, char*, t_log*);
 void mostrar_instruccion(void*);
@@ -70,6 +68,8 @@ t_tabla_de_paginas* crear_tabla_paginas(t_proceso*, t_log*);
 t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso*, int, t_log*);
 int asignar_frame_memoria_fisica();
 void liberar_frame_memoria_fisica(int);
+//t_direccion_fisica* obtener_direccion_fisica(char*, t_proceso*);
+void obtener_numero_frame(t_log*, t_package*, int);
 
 
 #endif /* ESQUEMA_PAGINACION_MULTINIVEL_H_ */

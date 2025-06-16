@@ -30,6 +30,8 @@ typedef enum{
     //PATH_ERROR
     //Memoria recibe de CPU: procesar_peticion_cpu()
     INFO_ESQUEMA_MEMORIA,
+    OBTENER_DIRECCION_FISICA,
+    RECIBIR_DIRECCION_FISICA,
     OBTENER_INSTRUCCION,
     READ_MEM,
     WRITE_MEM,

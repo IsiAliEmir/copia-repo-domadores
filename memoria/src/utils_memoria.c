@@ -8,15 +8,18 @@ int tam_memoria;
 int tam_pagina;
 int entradas_por_tabla;
 int cantidad_niveles;
-char* retardo_memoria = NULL;
+int retardo_memoria;
 char* path_swapfile = NULL;
 char* retard_swap = NULL;
 char* log_level = NULL;
 char* dump_path = NULL;
 char* path_instrucciones = NULL;
 
+t_list* lista_de_pids = NULL;
+
 void* memoria_fisica = NULL;
 int cantidad_frames;
 int cantidad_bytes_bitarray;
 char* buffer_bitmap = NULL;
 t_bitarray* bitmap = NULL;
+int contador_frame_global;

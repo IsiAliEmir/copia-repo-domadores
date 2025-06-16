@@ -80,6 +80,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
     t_package* paquete = recibir_paquete(parametros->cpu->socket);
     if (paquete->codigo_operacion != MOTIVO_DESALOJO){
         log_error(parametros->logger, "Error en la respuesta de la CPU - PID: %d", parametros->proceso->pid);
+        log_error(parametros->logger, "OP CODE RECIBIDO: %d", paquete->codigo_operacion);
         //process_exit();
         return NULL;
     }

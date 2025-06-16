@@ -24,8 +24,6 @@ pthread_t thr_server; // Hilo principal del servidor. Ncesario ya que en el main
 pthread_t thr_server_conn; // Hilo para manejar conexiones individuales de clientes
 t_client_connection *connection_info = NULL;
 
-t_list* lista_de_pids = NULL;
-
 int hs_server_to_module_get_type(int, hs_code, t_log*);
 void* comenzar_servidor_escucha();
 void* procesar_cliente(void*);
@@ -57,6 +55,7 @@ int main(){
 
 /*-- New: Paginacion Jerarquica Multi-nivel --*/
     memoria_fisica = malloc(tam_memoria);
+    contador_frame_global = 0; //Sirve para que cuando se inicialize un proceso, la tabla final que apunte a memoria fisica pueda apuntar a frames numerados numerados
 
     cantidad_frames = tam_memoria / tam_pagina;
 
@@ -104,10 +103,10 @@ void crear_config_memoria(){
 void extraer_parametros_memoria(){
     puerto_escucha = config_get_string_value(config_memoria, "PUERTO_ESCUCHA");
     tam_memoria = config_get_int_value(config_memoria, "TAM_MEMORIA");
-    tam_pagina = config_get_int_value(config_memoria, "ENTRADAS_POR_TABLA");
+    tam_pagina = config_get_int_value(config_memoria, "TAM_PAGINA");
     entradas_por_tabla = config_get_int_value(config_memoria, "ENTRADAS_POR_TABLA");
     cantidad_niveles = config_get_int_value(config_memoria, "CANTIDAD_NIVELES");
-    retardo_memoria = config_get_string_value(config_memoria, "RETARDO_MEMORIA");
+    retardo_memoria = config_get_int_value(config_memoria, "RETARDO_MEMORIA");
     path_swapfile = config_get_string_value(config_memoria, "PATH_SWAPFILE");
     retard_swap = config_get_string_value(config_memoria, "RETARDO_SWAP");
     log_level = config_get_string_value(config_memoria, "LOG_LEVEL");
@@ -129,6 +128,10 @@ void* comenzar_servidor_escucha(){
         if (connection_info->socket != -1){
             //Handshake. Soy Servidor y me dice quien es el cliente, si Kernel o una CPU
             connection_info->HS_module = hs_server_to_module_get_type(connection_info->socket, HSMEMORIA, logger_memoria);
+
+            //if(connection_info->HS_module == HSCPU){
+            //    enviar_info_esquema_memoria(connection_info->socket);
+            //}
 
             //Crea el hilo para procesar esa conexion
             pthread_create(&thr_server_conn, 0, procesar_cliente, (void *)connection_info); // Casteo a void* porque el tercer parametro de pthread_create es asi
@@ -157,7 +160,7 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
             break;
         case HSCPU:
             log_info(logger_memoria, "Se conecto una CPU. FD del socket: %d", conn->socket);
-            enviar_info_esquema_memoria(conn->socket);
+            //enviar_info_esquema_memoria(conn->socket);
             procesar_peticion_cpu(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo CPU");
             break;
@@ -326,6 +329,7 @@ void peticion_para_finalizar_de_proceso(t_package* paquete, int socket){
 
 /*---- Operaciones Memoria con CPU ----*/
 
+/*
 void enviar_info_esquema_memoria(int socket_cliente){
     t_package* paquete = crear_paquete(INFO_ESQUEMA_MEMORIA, buffer_vacio());
     agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
@@ -334,17 +338,23 @@ void enviar_info_esquema_memoria(int socket_cliente){
     enviar_paquete(paquete, socket_cliente);
     eliminar_paquete(paquete);
 }
+*/
 
 void procesar_peticion_cpu(int socket_cliente){
+
     // Mantengo conectada la CPU hasta que haya un error o un mensaje desconocido
     bool error = false;
     while(!error){
         log_debug(logger_memoria, "Esperando mensaje de CPU");
         t_package* paquete = recibir_paquete(socket_cliente);
         log_info(logger_memoria, "Paquete con codigo de operacion recibido de CPU");
+        usleep(retardo_memoria);
         switch (paquete->codigo_operacion){
             case OBTENER_INSTRUCCION:
                 obtener_instruccion(logger_memoria, paquete, socket_cliente, lista_de_pids);
+                break;
+            case OBTENER_DIRECCION_FISICA:
+                obtener_numero_frame(logger_memoria, paquete, socket_cliente);
                 break;
             case READ_MEM:
                 read_mem(paquete, socket_cliente);
@@ -409,4 +419,10 @@ void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, 
 
 void read_mem(t_package* paquete, int socket_cliente){}
 
-void write_mem(t_package* paquete, int socket_cliente){}
+void write_mem(t_package* paquete, int socket_cliente){
+
+    t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
+    enviar_paquete(paquete_respuesta, socket_cliente);
+    eliminar_paquete(paquete_respuesta);
+    //list_destroy_and_destroy_elements(lista, free);
+}

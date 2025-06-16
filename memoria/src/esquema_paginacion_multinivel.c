@@ -10,6 +10,8 @@ t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo, t_log* 
     proceso->pid = pid;
     proceso->pc = 0; //Eliminar campo pc de t_pcb de procesos.c
     proceso->tamanio = tamanio; //En memoria, por ahora campo para info nomas
+    //proceso->tamanio_cant_frames = tamanio / tam_pagina;
+    //proceso->contador_cant_frames = 0;
     proceso->archivo = string_duplicate(archivo); //EN memoria, por ahora campo para info nomas
     proceso->instrucciones = NULL;
 
@@ -50,7 +52,8 @@ t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){
         entrada->numero_entrada = i;
 
         if(proceso->cantidad_niveles_utilidad_tabla == 1){
-            entrada->numero_frame = asignar_frame_memoria_fisica();
+            contador_frame_global++;
+            entrada->numero_frame = contador_frame_global; //asignar_frame_memoria_fisica();
             log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
         }
         else {
@@ -74,7 +77,8 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
         entrada->numero_entrada = i;
 
         if(niveles_restantes == 1){
-            entrada->numero_frame = asignar_frame_memoria_fisica();
+            contador_frame_global++;
+            entrada->numero_frame = contador_frame_global; //asignar_frame_memoria_fisica();
             log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
         }
         else{
@@ -108,3 +112,82 @@ void liberar_frame_memoria_fisica(int numero_frame){
         //log_error(logger_memoria, "Se intento liberar un marco inválido: %d", numero_frame);
     }
 }
+
+t_proceso* retornar_proceso_por_pid(int pid){
+    t_proceso* proceso_buscado = NULL;
+    for (int i = 0; i < list_size(lista_de_pids); i++){
+        proceso_buscado = (t_proceso*)list_get(lista_de_pids, i);
+        if (proceso_buscado != NULL && proceso_buscado->pid == pid){
+            return proceso_buscado;
+        }
+    }
+    return NULL;
+}
+
+//t_direccion_fisica* obtener_direccion_fisica(char* paquete_recorrido_hacia_el_frame, t_proceso* proceso){ //Recorrida hacia el frame = direccion logica
+void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_frame, int socket_cliente){ //Recorrida hacia el frame = direccion logica
+
+    t_list* datos_paquete = deserealizar_paquete(paquete_recorrido_hacia_el_frame);
+    char* recorrido_hacia_el_frame = (char*)list_get(datos_paquete, 0);
+    int pid = *((int *)list_get(datos_paquete, 1));
+
+    t_proceso* proceso = retornar_proceso_por_pid(pid);
+
+    char **array_direccion_separada = string_split(recorrido_hacia_el_frame," ");
+    char **entradas_y_desplazamiento = string_array_new();
+    int cantidad_partes_direccion = string_array_size(array_direccion_separada) - 1; //Longitud partes direccion logica (sin NULL)
+
+    for(int i = 0; i <= cantidad_partes_direccion; i++){
+		string_array_push(&entradas_y_desplazamiento, string_duplicate(array_direccion_separada[i]));}
+    string_array_destroy(array_direccion_separada);
+    
+    //Loggear todo el array completo
+    //log_info(logger, "Cantidad partes dirección: %d", cantidad_partes_direccion);
+    //for (int j = 0; j <= cantidad_partes_direccion; j++) {
+    //    log_info(logger, "Parte [%d]: %s", j, entradas_y_desplazamiento[j]);}
+    
+    int desplazamiento = atoi(entradas_y_desplazamiento[cantidad_partes_direccion]);
+    
+    int entradas[cantidad_niveles];
+    for(int i = 0; i < cantidad_niveles; i++){
+        entradas[i] = atoi(entradas_y_desplazamiento[i]);
+        log_info(logger,"Entrada es %d", entradas[i]);
+    }
+
+    t_tabla_de_paginas* tabla_actual = proceso->tabla_de_paginas_raiz;
+
+    for(int i = 0; i < cantidad_niveles - 1; i++){
+        t_entrada_de_tabla* entrada = list_get(tabla_actual->entradas_de_tabla, entradas[i]);
+        if(!entrada){
+            log_error(logger, "Entrada %d inexistente en tabla de páginas", entradas[i]);
+            return;
+        }
+        tabla_actual = entrada->siguiente_nivel;
+    }
+    
+    t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);
+    
+    int numero_frame = entrada_final->numero_frame;
+
+    t_package* paquete_direccion_fisica = crear_paquete(RECIBIR_DIRECCION_FISICA, buffer_vacio());
+    agregar_a_paquete(paquete_direccion_fisica, &numero_frame, sizeof(int));
+    //agregar_a_paquete(paquete_direccion_fisica, &desplazamiento, sizeof(int));
+    enviar_paquete(paquete_direccion_fisica, socket_cliente);
+
+    eliminar_paquete(paquete_direccion_fisica);
+
+    //list_destroy(datos_paquete); //list_destroy_and_all elements hay elementos diferentes (un char* y un int)
+    //eliminar_paquete(paquete_recorrido_hacia_el_frame); //old problem
+}
+
+
+//Notas: 
+//string_iterate_lines(array_direccion_separada, (void*)free);
+//free(array_direccion_separada);
+
+//string_iterate_lines(partes, (void*)free);
+//free(partes);
+
+//mutex
+
+//Al momento de hacer swap, hare las paginas que esten ocupadas (lo indica el bitmap) y a la vez formen parte de ese proceso por pid

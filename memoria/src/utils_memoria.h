@@ -12,17 +12,20 @@ extern int tam_memoria;
 extern int tam_pagina;
 extern int entradas_por_tabla;
 extern int cantidad_niveles;
-extern char* retardo_memoria;
+extern int retardo_memoria;
 extern char* path_swapfile;
 extern char* retard_swap;
 extern char* log_level;
 extern char* dump_path;
 extern char* path_instrucciones;
 
+extern t_list* lista_de_pids;
+
 extern void* memoria_fisica;
 extern int cantidad_frames;
 extern int cantidad_bytes_bitarray;
 extern char* buffer_bitmap;
 extern t_bitarray* bitmap;
+extern int contador_frame_global;
 
 #endif /* UTILS_MEMORIA_H_ */
