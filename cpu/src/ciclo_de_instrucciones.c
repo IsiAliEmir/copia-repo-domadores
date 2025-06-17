@@ -238,7 +238,7 @@ void execute(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
             break;
         case GOTO:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0]);
-            go_to();
+            go_to(cpu);
             break;
         case IO:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
@@ -323,7 +323,10 @@ void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     eliminar_paquete(response);
     //destruir lista dator_valor_leido
 }
-void go_to(){}
+void go_to(t_contexto_cpu* cpu){
+    int nuevo_pc = atoi(cpu->instruccion_parametros[0]);
+    cpu->pc = nuevo_pc;
+}
 
 void desalojar_cpu(t_contexto_cpu* cpu, t_motivo_desalojo motivo_desalojo){
     cpu->flag_desalojo = 1;
