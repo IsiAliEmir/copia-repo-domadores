@@ -107,18 +107,33 @@ void decode(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     
     else if (strcmp(cpu->instruccion, "WRITE") == 0){
         cpu->instruccion_tipo = WRITE;
-        //log_info(logger,"WRITEEEEEEEEEEEEEE parametro %s", cpu->instruccion_parametros[0]);
-        //log_info(logger,"SEGUNDO PARAMETROOOOOO %s", cpu->instruccion_parametros[1]);
-        cpu->direccion_fisica = mmu(logger, cpu->instruccion_parametros[0], socket_memoria, cpu->pid);
-        //log_info(logger,"ACA WRITE frame: %d desplazamiento: %d",cpu->direccion_fisica->numero_frame, cpu->direccion_fisica->desplazamiento);
-        }
+    /*
+        if(cpu->estado_cache == CACHE_ACTIVADA){
+            t_salida_mmu* salida = mmu(logger, cpu, socket_memoria);
+            cpu->salida_mmu->entrada_cache = salida->entrada_cache;
+            //free(salida)
+            //no hago free de entrada cache porque sino libero una de las entradas de cache
+        } else{ //CACHE DESACTIVADA
+            t_salida_mmu* salida = mmu(logger, cpu, socket_memoria);
+            cpu->salida_mmu->direccion_fisica = salida->direccion_fisica;
+            //free(salida->direccion_fisica);
+            //free(salida);
+        }*/
+    }
     
     else if (strcmp(cpu->instruccion, "READ") == 0){
         cpu->instruccion_tipo = READ;
-        //log_info(logger,"REAAAAAAAAAAAAD parametro %s", cpu->instruccion_parametros[0]);
-        cpu->direccion_fisica = mmu(logger, cpu->instruccion_parametros[0], socket_memoria, cpu->pid);
-        //log_info(logger,"ACA READ frame: %d desplazamiento: %d",cpu->direccion_fisica->numero_frame, cpu->direccion_fisica->desplazamiento);
-        }
+    /*
+        if(cpu->estado_cache == CACHE_ACTIVADA){
+            t_salida_mmu* salida = mmu(logger, cpu, socket_memoria);
+            cpu->salida_mmu->entrada_cache = salida->entrada_cache;
+            //free(salida) todos los mallos
+        } else{ //CACHE DESACTIVADA
+            t_salida_mmu* salida = mmu(logger, cpu, socket_memoria);
+            cpu->salida_mmu->direccion_fisica = salida->direccion_fisica;
+            //free(salida) todos los mallos
+        }*/
+    }
 
     else if (strcmp(cpu->instruccion, "GOTO") == 0){
         cpu->instruccion_tipo = GOTO;}
@@ -142,62 +157,55 @@ void decode(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     }
 }
 
-t_direccion_fisica* mmu(t_log* logger, char* direccion_logica_string, int socket_memoria, int pid_proceso){
-    int direccion_logica = atoi(direccion_logica_string);
+t_salida_mmu* mmu(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
 
-    /*
-    if(entradas_cache == 0){
-        cpu->flag_cache = DESHABILITADA;
+    int direccion_logica = atoi(cpu->instruccion_parametros[0]);
+    int nro_pagina = floor(direccion_logica / tam_pagina); 
+    int desplazamiento = direccion_logica % tam_pagina;
+
+    t_salida_mmu* salida = malloc(sizeof(t_salida_mmu));
+
+    if(cpu->estado_cache == CACHE_ACTIVADA){
+         salida->entrada_cache = buscar_pagina_en_cache(logger, nro_pagina, socket_memoria, cpu);
     } else{
-        cpu->flag_cache = HABILITADA;
-        return "cache_habilitada";// Considero que si mmu devuelve -1 realizo las operaciones en cache
-    }
-    */
+        if(cpu->estado_tlb == TLB_ACTIVADA){
+            t_entrada_tlb* entrada_tlb = buscar_pagina_en_tlb(logger, nro_pagina, socket_memoria, cpu);
 
-    int nro_pagina = floor(direccion_logica / tam_pagina); //util para los calculos
-    
-    /*
-    if(entradas_tlb == 0){ //TLB DESHABILITADA
-        cpu->flag_tlb = DESHABILITADA;
-    } else{
-        //op_code respuesta = busco_informacion_tlb(nro_pagina);
-        //if(respuesta == TLB_HIT){
-        //  return direccion_fisica;
-        //} else if(respuesta == TLB_MISS){
-            //hago la logica de abajo para acceder a ese frame
-            //me guardo la direccion fisica del frame en tlb
-        //         
-        //}
-    }
-    */
+            t_direccion_fisica* direccion_fisica = malloc(sizeof(t_direccion_fisica));
+            direccion_fisica->numero_frame = entrada_tlb->frame;
+            direccion_fisica->desplazamiento = desplazamiento;
 
-    //Calculo del índice en cada nivel de la tabla de páginas
+            salida->direccion_fisica = direccion_fisica;
+        } else{
+            //TLB DESACTIVADA
+            //Acceso directo a memoria
+            int numero_frame = obtener_numero_de_frame_en_memoria(logger, nro_pagina, socket_memoria, cpu->pid);
+
+            t_direccion_fisica* direccion_fisica = malloc(sizeof(t_direccion_fisica));
+            direccion_fisica->numero_frame = numero_frame;
+            direccion_fisica->desplazamiento = desplazamiento;
+
+            salida->direccion_fisica = direccion_fisica;
+        }
+    }
+
+    return salida;
+}
+
+//Funcion para acceder directamente a memoria y obtener el frame de acuerdo a las entradas de cada nivel de la tp
+int obtener_numero_de_frame_en_memoria(t_log* logger, int numero_pagina, int socket_memoria, int pid_proceso){
     char* entradas_niveles_string = string_new();
 
     for(int i = 1; i <= cantidad_niveles; i++){
-        int entrada_de_cada_nivel = ((int)floor(nro_pagina / pow(entradas_por_tabla, cantidad_niveles - i))) % entradas_por_tabla;
+        int entrada_de_cada_nivel = ((int)floor(numero_pagina / pow(entradas_por_tabla, cantidad_niveles - i))) % entradas_por_tabla;
         char* entrada_de_un_nivel_string = string_itoa(entrada_de_cada_nivel);
         string_append(&entradas_niveles_string, entrada_de_un_nivel_string);
         if(i < cantidad_niveles){
-            string_append(&entradas_niveles_string, " ");
-        }
+            string_append(&entradas_niveles_string, " "); }
         free(entrada_de_un_nivel_string);
     }
+    //Oportunidad de mejora hacer un vector de ints y enviar cada campo con un for del tamanio
 
-    int desplazamiento = direccion_logica % tam_pagina;
-
-
-    //Para usarlo en memoria utilizo la funcion string_split() con " " de separador
-    //el que lo use mmu debe liberar la variable
-    
-    //primero cache
-    //tlb
-    //accedo a memoria
-
-    //old
-    //return recorrido_hacia_el_frame;
-
-    //envio paquete a memoria
     log_info(logger, "Entradas a cada nivel: %s", entradas_niveles_string);
     t_package* paquete_recorrido_hacia_el_frame = crear_paquete(OBTENER_DIRECCION_FISICA, buffer_vacio());
     agregar_a_paquete(paquete_recorrido_hacia_el_frame, entradas_niveles_string, string_length(entradas_niveles_string) + 1);
@@ -209,17 +217,216 @@ t_direccion_fisica* mmu(t_log* logger, char* direccion_logica_string, int socket
     t_package* paquete_direccion_fisica = recibir_paquete(socket_memoria);
     t_list* datos = deserealizar_paquete(paquete_direccion_fisica);
     int numero_frame = *((int *)list_get(datos, 0));
-    log_info(logger, "Numero de frame recibido: %d", numero_frame);
-
-    //list_destroy(datos);
-    //Seria mejor list_destroy_and all elements?
-
-    t_direccion_fisica* direccion_fisica = malloc(sizeof(t_direccion_fisica));
-    direccion_fisica->numero_frame = numero_frame;
-    direccion_fisica->desplazamiento = desplazamiento;
+    //log_info(logger, "Numero de frame recibido: %d", numero_frame);
+    log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid_proceso, numero_pagina, numero_frame);
     eliminar_paquete(paquete_direccion_fisica);
-    return direccion_fisica; //el que lo use lo libere
+    //eliminar lista
+
+    return numero_frame;
 }
+
+void iniciar_cache(){
+    lista_entradas_cache = list_create();
+    bitmap_cache_mem = calloc(entradas_cache, sizeof(char)); //cant entradas tlb, 1 bit para cada entrada
+    bitmap_cache = bitarray_create_with_mode(bitmap_cache_mem, entradas_cache, LSB_FIRST);
+
+    for(int i = 0; i < entradas_cache; i++){
+        t_entrada_cache* entrada_cache = malloc(sizeof(t_entrada_cache));
+        //entrada_cache->indice = i;
+        entrada_cache->pagina = -1;
+        entrada_cache->contenido = NULL;
+        list_add(lista_entradas_cache, entrada_cache);
+    }
+
+    return;
+}
+
+op_code setear_estado_cache(){
+    if(entradas_cache == 0){
+        return CACHE_DESACTIVADA;
+    } else if(entradas_cache > 0){
+        return CACHE_ACTIVADA;
+    }
+
+    return CACHE_DESACTIVADA; //Por warnings
+}
+
+int obtener_indice_entrada_libre_cache(){
+    for (int i = 0; i < entradas_cache; i++){
+        if (!bitarray_test_bit(bitmap_cache, i)){
+            return i;} //Entrada libre encontrada
+    }
+
+    return -1; //No hay entradas libres
+}
+
+t_entrada_cache* encontrar_entrada_con_numero_pagina_en_cache(int numero_pagina_buscada){
+    t_entrada_cache* entrada_buscada = NULL;
+    for (int i = 0; i < list_size(lista_entradas_cache); i++){
+        entrada_buscada = list_get(lista_entradas_cache, i);
+        if (entrada_buscada != NULL && entrada_buscada->pagina == numero_pagina_buscada){
+            return entrada_buscada;
+        }
+    }
+    return NULL;
+}
+
+t_entrada_cache* seleccionar_entrada_a_reemplazar_segun_algoritmo_cache(){
+    return NULL;
+}
+
+t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada, int socket_memoria, t_contexto_cpu* cpu){
+    t_entrada_cache* entrada_de_la_pagina = encontrar_entrada_con_numero_pagina_en_cache(numero_pagina_buscada);
+
+    if(entrada_de_la_pagina == NULL){//no la encontre en cache
+        log_info(logger, "PID: %d - Cache Miss - Pagina: %d", cpu->pid, numero_pagina_buscada);
+
+        if(cpu->estado_tlb == TLB_ACTIVADA){//si tlb esta activada
+            //busco frame en tlb
+            t_entrada_tlb* entrada_tlb = buscar_pagina_en_tlb(logger, numero_pagina_buscada, socket_memoria, cpu);
+            entrada_de_la_pagina->pagina = entrada_tlb->frame;//raro
+            int indice_entrada_libre = obtener_indice_entrada_libre_cache();
+            //cargo entrada en cache
+            if(indice_entrada_libre == -1){//-no hay espacio libre en bitmap
+                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                t_entrada_cache* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_cache();
+                entrada_a_reemplazar = entrada_de_la_pagina;
+                log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
+                return entrada_a_reemplazar;
+            } else{//-hay espacio libre en bitmap
+                t_entrada_cache* entrada = list_get(lista_entradas_cache, indice_entrada_libre);
+                entrada->pagina = entrada_tlb->frame; //raro
+                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
+                return entrada;
+            }
+        }
+        else if(cpu->estado_tlb == TLB_DESACTIVADA){//si tlb esta desactivada
+            //busco frame en memoria //Raro, le asigno directamente el frame a la pagina
+            entrada_de_la_pagina->pagina = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid); //raro
+            //cargo entrada en cache
+            int indice_entrada_libre = obtener_indice_entrada_libre_cache();
+            if(indice_entrada_libre == -1){//-no hay espacio libre en bitmap
+                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                t_entrada_cache* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_cache();
+                entrada_a_reemplazar = entrada_de_la_pagina;
+                log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
+                return entrada_a_reemplazar;
+            } else{//-hay espacio libre en bitmap
+                t_entrada_cache* entrada = list_get(lista_entradas_cache, indice_entrada_libre);
+                entrada->pagina = entrada_de_la_pagina->pagina; //x ahora le pongo frame a esa pagina. raro
+                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
+                return entrada;
+            }
+        }
+        return NULL; //Solo para quitar el warning del compilador
+
+    } else{// la encontre en cache
+        log_info(logger, "PID: %d - Cache Hit - Pagina: %d", cpu->pid, entrada_de_la_pagina->pagina);
+        return entrada_de_la_pagina;
+    }
+}
+
+void iniciar_tlb(){
+    lista_entradas_tlb = list_create();
+    bitmap_tlb_mem = calloc(entradas_tlb, sizeof(char)); //cant entradas tlb, 1 bit para cada entrada
+    bitmap_tlb = bitarray_create_with_mode(bitmap_tlb_mem, entradas_tlb, LSB_FIRST);
+
+    for(int i = 0; i < entradas_tlb; i++){
+        t_entrada_tlb* entrada_tlb = malloc(sizeof(t_entrada_tlb));
+        //entrada_tlb->indice = i;
+        entrada_tlb->pagina = -1;
+        entrada_tlb->frame = -1; //necesario bitmap?
+        list_add(lista_entradas_tlb, entrada_tlb);
+    }
+
+    return;
+}
+
+op_code setear_estado_tlb(){
+    if(entradas_tlb == 0){
+        return TLB_DESACTIVADA;
+    } else if(entradas_tlb > 0){
+        return TLB_ACTIVADA;
+    }
+
+    return TLB_DESACTIVADA; //Por warnings
+}
+
+int obtener_indice_entrada_libre_tlb(){
+    for (int i = 0; i < entradas_tlb; i++){
+        if (!bitarray_test_bit(bitmap_tlb, i)){
+            return i;} //Entrada libre encontrada
+    }
+
+    return -1; //No hay entradas libres
+}
+
+t_entrada_tlb* encontrar_entrada_con_numero_pagina_en_tlb(int numero_pagina_buscada){
+    t_entrada_tlb* entrada_buscada = NULL;
+    for (int i = 0; i < list_size(lista_entradas_tlb); i++){
+        entrada_buscada = list_get(lista_entradas_tlb, i);
+        if (entrada_buscada != NULL && entrada_buscada->pagina == numero_pagina_buscada){
+            return entrada_buscada;
+        }
+    }
+    return NULL;
+}
+
+t_entrada_tlb* seleccionar_entrada_a_reemplazar_segun_algoritmo_tlb(){
+    return NULL;
+}
+
+ t_entrada_tlb* buscar_pagina_en_tlb(t_log* logger, int numero_pagina_buscada, int socket_memoria, t_contexto_cpu* cpu){
+    t_entrada_tlb* entrada_de_la_pagina = encontrar_entrada_con_numero_pagina_en_tlb(numero_pagina_buscada);
+
+    if(entrada_de_la_pagina == NULL){//no la encontre en tlb
+        log_info(logger, "PID: %d - TLB MISS - Pagina: %d", cpu->pid, numero_pagina_buscada);
+        int indice_entrada_libre = obtener_indice_entrada_libre_tlb();
+        if(indice_entrada_libre == -1){ //todas las entradas ocupadas
+            //accedo directamente a memoria
+            entrada_de_la_pagina->pagina = numero_pagina_buscada;
+            entrada_de_la_pagina->frame = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid);
+            t_entrada_tlb* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_tlb();
+            entrada_a_reemplazar = entrada_de_la_pagina;
+            //no hace falta marcar el bit porque al haber estado todas las entradas ocupadas, figuraban ocupadas en el bitmap
+            return entrada_a_reemplazar;
+        } else{//hay una entrada desocupada
+            t_entrada_tlb* entrada = list_get(lista_entradas_tlb, indice_entrada_libre);
+            //le lleno pagina
+            entrada->pagina = numero_pagina_buscada;
+            //le lleno frame
+            entrada->frame = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid);
+            //marco como ocupado
+            bitarray_set_bit(bitmap_tlb, indice_entrada_libre);
+            return entrada;
+        }
+    } else{
+        log_info(logger, "PID: %d - TLB HIT - Pagina: %d", cpu->pid, entrada_de_la_pagina->pagina);
+        return entrada_de_la_pagina;
+    }
+ }
+
+//Notas
+//Calculo la pagina
+
+//Pregunto si Cache esta funcionando
+
+//Esta funcionando
+//Hago operaciones en CACHE:
+//Si la pagina no esta en CACHE, utilizo TLB para acceder al frame directamente y traerme el contenido. Sino seran 2 accesos a memoria: preguntar frame y traerme contenido
+//Si esta en cache, actualizo la de cache.
+
+//ANTES DE REEMPLAZAR UNA PAGINA DE CACHE PREGUNTO SU FUE MODIFICADA RESPECTO A MEMORIA. SI SI, Envio cambios a memoria ppal
+
+//Pregunto si TLB esta funcionando
+
+//Esta funcionando
+//Pregunto si alguna entrada de tlb tiene a esa pagina
+
+//TLB_HIT: Devuelvo numero de frame
+//TLB_MISS: Consulto a memoria. Agrego pagina con nro de frame a una entrada. Si todas estan ocupadas, utilizo algoritmo para elegir cual reemplazar
 
 
 void execute(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
@@ -230,11 +437,11 @@ void execute(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
             break;
         case WRITE:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
-            write_mem(logger, cpu, socket_memoria);
+            //write_mem(logger, cpu, socket_memoria);
             break;
         case READ:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0], cpu->instruccion_parametros[1]);
-            read_mem(logger, cpu, socket_memoria);
+            //read_mem(logger, cpu, socket_memoria);
             break;
         case GOTO:
             log_info(logger, "## PID: %d - Ejecutando: %s - %s", cpu->pid, cpu->instruccion, cpu->instruccion_parametros[0]);

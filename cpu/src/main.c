@@ -107,6 +107,8 @@ int main(int argc, char* argv[]){
     cpu->flag_desalojo = 0;
     cpu->motivo_desalojo = CONTINUE;
     cpu->flag_fin_programa = 0;
+    cpu->estado_cache = setear_estado_cache();
+    cpu->estado_tlb = setear_estado_tlb();
 
     while(1){
         //Tiene un receive bloqueante que permite a la CPU esperar sin espera activa
@@ -166,9 +168,9 @@ void extraer_parametros_cpu(){
     ip_kernel = config_get_string_value(config_cpu, "IP_KERNEL");
     puerto_kernel_dispatch = config_get_string_value(config_cpu, "PUERTO_KERNEL_DISPATCH");
     puerto_kernel_interrupt = config_get_string_value(config_cpu, "PUERTO_KERNEL_INTERRUPT");
-    entradas_tlb = config_get_string_value(config_cpu, "ENTRADAS_TLB");
+    entradas_tlb = config_get_int_value(config_cpu, "ENTRADAS_TLB");
     reemplazo_tlb = config_get_string_value(config_cpu, "REEMPLAZO_TLB");
-    entradas_cache = config_get_string_value(config_cpu, "ENTRADAS_CACHE");
+    entradas_cache = config_get_int_value(config_cpu, "ENTRADAS_CACHE");
     reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
     retardo_cache = config_get_string_value(config_cpu, "RETARDO_CACHE");
     log_level = config_get_string_value(config_cpu, "LOG_LEVEL");

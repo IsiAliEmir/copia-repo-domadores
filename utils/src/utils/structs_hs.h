@@ -40,7 +40,11 @@ typedef enum{
     PID_NOT_FOUND,
     INSTRUCCION_NOT_FOUND,
     //CPU
-    MOTIVO_DESALOJO
+    MOTIVO_DESALOJO,
+    TLB_ACTIVADA,
+    TLB_DESACTIVADA,
+    CACHE_DESACTIVADA,
+    CACHE_ACTIVADA
 } op_code;
 
 typedef enum{
