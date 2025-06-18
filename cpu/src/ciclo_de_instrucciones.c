@@ -127,11 +127,13 @@ void decode(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         if(cpu->estado_cache == CACHE_ACTIVADA){
             t_salida_mmu* salida = mmu(logger, cpu, socket_memoria);
             cpu->salida_mmu->entrada_cache = salida->entrada_cache;
-            //free(salida) todos los mallos
+            //free(salida)
+            //no hago free de entrada cache porque sino libero una de las entradas de cache
         } else{ //CACHE DESACTIVADA
             t_salida_mmu* salida = mmu(logger, cpu, socket_memoria);
             cpu->salida_mmu->direccion_fisica = salida->direccion_fisica;
-            //free(salida) todos los mallos
+            //free(salida->direccion_fisica);
+            //free(salida);
         }*/
     }
 
@@ -167,6 +169,7 @@ t_salida_mmu* mmu(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
 
     if(cpu->estado_cache == CACHE_ACTIVADA){
          salida->entrada_cache = buscar_pagina_en_cache(logger, nro_pagina, socket_memoria, cpu);
+         salida->entrada_cache->desplazamiento = desplazamiento; //util para moverme dentro del frame para hacer WRITE en cache
     } else{
         if(cpu->estado_tlb == TLB_ACTIVADA){
             t_entrada_tlb* entrada_tlb = buscar_pagina_en_tlb(logger, nro_pagina, socket_memoria, cpu);
@@ -225,6 +228,42 @@ int obtener_numero_de_frame_en_memoria(t_log* logger, int numero_pagina, int soc
     return numero_frame;
 }
 
+/*
+char* recibir_contenido_frame(int socket_memoria){
+    t_package* paquete_request = crear_paquete(SOLICITAR_CONTENIDO_FRAME, buffer_vacio());
+    enviar_paquete(paquete_request, socket_memoria);
+    eliminar_paquete(paquete_request);
+
+    t_package* paquete_respuesta = recibir_paquete(socket_memoria);
+    t_list* datos_contenido_frame = deserealizar_paquete(paquete_respuesta);
+    char* contenido_frame_deserealizado = (char*)list_get(datos_contenido_frame, 0);
+
+    char* contenido_frame = malloc(tam_pagina);
+    contenido_frame = contenido_frame_deserealizado;
+
+    //list destroy
+    //eliminar_paquete(paquete_respuesta)
+    return  contenido_frame; //el que lo use que lo libere
+}
+*/
+
+void recibir_contenido_frame(int socket_memoria, t_entrada_cache* entrada){
+    t_package* paquete_request = crear_paquete(SOLICITAR_CONTENIDO_FRAME, buffer_vacio());
+    enviar_paquete(paquete_request, socket_memoria);
+    eliminar_paquete(paquete_request);
+
+    t_package* paquete_respuesta = recibir_paquete(socket_memoria);
+    t_list* datos_contenido_frame = deserealizar_paquete(paquete_respuesta);
+    char* contenido_frame_deserealizado = (char*)list_get(datos_contenido_frame, 0);
+
+    void* direccion_en_cache = entrada->contenido;
+    memcpy(direccion_en_cache, contenido_frame_deserealizado , tam_pagina); //tam_pagina + 1? es un char*
+
+    //list destroy
+    //eliminar_paquete(paquete_respuesta)
+    //return  contenido_frame; //el que lo use que lo libere
+}
+
 void iniciar_cache(){
     lista_entradas_cache = list_create();
     bitmap_cache_mem = calloc(entradas_cache, sizeof(char)); //cant entradas tlb, 1 bit para cada entrada
@@ -234,7 +273,7 @@ void iniciar_cache(){
         t_entrada_cache* entrada_cache = malloc(sizeof(t_entrada_cache));
         //entrada_cache->indice = i;
         entrada_cache->pagina = -1;
-        entrada_cache->contenido = NULL;
+        entrada_cache->contenido = calloc(1, tam_pagina);
         list_add(lista_entradas_cache, entrada_cache);
     }
 
@@ -272,6 +311,18 @@ t_entrada_cache* encontrar_entrada_con_numero_pagina_en_cache(int numero_pagina_
 }
 
 t_entrada_cache* seleccionar_entrada_a_reemplazar_segun_algoritmo_cache(){
+    if(strcmp(reemplazo_cache, "CLOCK") == 0) {
+        return reemplazar_en_cache_con_clock();
+    } else if(strcmp(reemplazo_cache, "CLOCK-M") == 0) {
+        return reemplazar_en_cache_con_clock_modificado();
+    } else return NULL;
+}
+
+t_entrada_cache* reemplazar_en_cache_con_clock(){
+    return NULL;
+}
+
+t_entrada_cache* reemplazar_en_cache_con_clock_modificado(){
     return NULL;
 }
 
@@ -288,7 +339,8 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
             int indice_entrada_libre = obtener_indice_entrada_libre_cache();
             //cargo entrada en cache
             if(indice_entrada_libre == -1){//-no hay espacio libre en bitmap
-                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                //entrada_de_la_pagina->contenido = recibir_contenido_frame(socket_memoria);
+                recibir_contenido_frame(socket_memoria, entrada_de_la_pagina);
                 t_entrada_cache* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_cache();
                 entrada_a_reemplazar = entrada_de_la_pagina;
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
@@ -296,7 +348,8 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
             } else{//-hay espacio libre en bitmap
                 t_entrada_cache* entrada = list_get(lista_entradas_cache, indice_entrada_libre);
                 entrada->pagina = entrada_tlb->frame; //raro
-                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                //entrada->contenido = recibir_contenido_frame(socket_memoria);
+                recibir_contenido_frame(socket_memoria, entrada);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
                 return entrada;
             }
@@ -307,7 +360,8 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
             //cargo entrada en cache
             int indice_entrada_libre = obtener_indice_entrada_libre_cache();
             if(indice_entrada_libre == -1){//-no hay espacio libre en bitmap
-                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                //entrada_de_la_pagina->contenido = recibir_contenido_frame(socket_memoria);
+                recibir_contenido_frame(socket_memoria, entrada_de_la_pagina);
                 t_entrada_cache* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_cache();
                 entrada_a_reemplazar = entrada_de_la_pagina;
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
@@ -315,7 +369,8 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
             } else{//-hay espacio libre en bitmap
                 t_entrada_cache* entrada = list_get(lista_entradas_cache, indice_entrada_libre);
                 entrada->pagina = entrada_de_la_pagina->pagina; //x ahora le pongo frame a esa pagina. raro
-                //entrada_de_la_pagina->contenido = OPERACION LEER O ESCRITURA;
+                //entrada->contenido = recibir_contenido_frame(socket_memoria);
+                recibir_contenido_frame(socket_memoria, entrada);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
                 return entrada;
             }
@@ -375,6 +430,18 @@ t_entrada_tlb* encontrar_entrada_con_numero_pagina_en_tlb(int numero_pagina_busc
 }
 
 t_entrada_tlb* seleccionar_entrada_a_reemplazar_segun_algoritmo_tlb(){
+    if(strcmp(reemplazo_tlb, "FIFO") == 0) {
+        return reemplazar_en_tlb_con_fifo();
+    } else if(strcmp(reemplazo_tlb, "LRU") == 0) {
+        return reemplazar_en_tlb_con_lru();
+    } else return NULL;
+}
+
+t_entrada_tlb* reemplazar_en_tlb_con_fifo(){
+    return NULL;
+}
+
+t_entrada_tlb* reemplazar_en_tlb_con_lru(){
     return NULL;
 }
 
@@ -481,54 +548,58 @@ void noop(){}
 
 void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     log_info(logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->direccion_fisica->numero_frame, cpu->direccion_fisica->desplazamiento, cpu->instruccion_parametros[1]);
-    t_package* request = crear_paquete(WRITE_MEM, buffer_vacio());
-    agregar_a_paquete(request, &cpu->pid, sizeof(uint32_t));
-    agregar_a_paquete(request, &cpu->direccion_fisica->numero_frame, sizeof(uint32_t));
-    agregar_a_paquete(request, &cpu->direccion_fisica->desplazamiento, sizeof(uint32_t));
-    agregar_a_paquete(request, cpu->instruccion_parametros[1], string_length(cpu->instruccion_parametros[1]) + 1);
-    enviar_paquete(request, socket_memoria);
-    eliminar_paquete(request);
+    //Mover log dentro de cada if
 
-    t_package* response = recibir_paquete(socket_memoria);
-    if (response->codigo_operacion != OK_MEMORIA)
-    {
-        if (response->codigo_operacion == SEGFAULT)
-        {
-            log_error(logger, "Segmentation Fault al escribir en la memoria");
-            //flag_desalojo = true;
-            //flag_interrupt = true;
-            //motivo_desalojo = SEGFAULT;
-            eliminar_paquete(response);
-            return;
-        }
-        log_error(logger, "El codigo de operacion es invalido al escribir en la memoria");
-        log_error(logger, "Codigo de operacion del paquete: %d", response->codigo_operacion);
-        //flag_fin_programa = true;
-        //flag_desalojo = true;
-        //flag_interrupt = true;
-        //motivo_desalojo = SEGFAULT;
+    if(cpu->estado_cache == CACHE_ACTIVADA){
+        void* direccion_en_cache = cpu->salida_mmu->entrada_cache->contenido + cpu->salida_mmu->entrada_cache->desplazamiento;
+        //void* direccion_en_cache = entrada->contenido + desplazamiento
+        memcpy(direccion_en_cache, cpu->instruccion_parametros[1], string_length(cpu->instruccion_parametros[1]) + 1);
+        log_info(logger, "Se escribió '%s' en la entrada de cache, desplazamiento %d", cpu->instruccion_parametros[1], cpu->salida_mmu->entrada_cache->desplazamiento);
+
+    } else{ //CACHE DESACTIVADA
+        t_package* request = crear_paquete(WRITE_MEM, buffer_vacio());
+        agregar_a_paquete(request, &cpu->pid, sizeof(uint32_t));
+        agregar_a_paquete(request, &cpu->direccion_fisica->numero_frame, sizeof(uint32_t));
+        agregar_a_paquete(request, &cpu->direccion_fisica->desplazamiento, sizeof(uint32_t));
+        agregar_a_paquete(request, cpu->instruccion_parametros[1], string_length(cpu->instruccion_parametros[1]) + 1);
+        enviar_paquete(request, socket_memoria);
+        eliminar_paquete(request);
+
+        t_package* response = recibir_paquete(socket_memoria);
         eliminar_paquete(response);
     }
-    eliminar_paquete(response);
 }
 
 void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
-    t_package* request = crear_paquete(READ_MEM, buffer_vacio());
-    agregar_a_paquete(request, &cpu->pid, sizeof(uint32_t));
-    agregar_a_paquete(request, &cpu->direccion_fisica->numero_frame, sizeof(uint32_t));
-    agregar_a_paquete(request, &cpu->direccion_fisica->desplazamiento, sizeof(uint32_t));
-    int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]);
-    agregar_a_paquete(request, &tamanio_valor_leido, sizeof(int));
-    enviar_paquete(request, socket_memoria);
-    eliminar_paquete(request);
 
-    t_package* response = recibir_paquete(socket_memoria);
-    t_list* datos_valor_leido = deserealizar_paquete(response);
-    char* valor_leido = (char*)list_get(datos_valor_leido, 0);
-    log_info(logger, "## PID: %d - Accion: LEER - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->direccion_fisica->numero_frame, cpu->direccion_fisica->desplazamiento, valor_leido);
-    //tmb dice que ademas de loguear, lo imprime por pantalla, que onda eso?
-    eliminar_paquete(response);
-    //destruir lista dator_valor_leido
+    if(cpu->estado_cache == CACHE_ACTIVADA){
+        void* direccion_en_cache = cpu->salida_mmu->entrada_cache->contenido + cpu->salida_mmu->entrada_cache->desplazamiento;
+        
+        int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]);
+        char* valor_leido = malloc(tamanio_valor_leido);
+        memcpy(valor_leido, direccion_en_cache, tamanio_valor_leido);
+        log_info(logger, "## PID: %d - Accion: LEER - Entrada N con desplazamiento %d - Valor: %s", cpu->pid, cpu->salida_mmu->entrada_cache->desplazamiento, valor_leido);
+        //free valor leido
+
+    } else{ //CACHE DESACTIVADA
+        t_package* request = crear_paquete(READ_MEM, buffer_vacio());
+        agregar_a_paquete(request, &cpu->pid, sizeof(uint32_t));
+        agregar_a_paquete(request, &cpu->direccion_fisica->numero_frame, sizeof(uint32_t));
+        agregar_a_paquete(request, &cpu->direccion_fisica->desplazamiento, sizeof(uint32_t));
+        int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]);
+        agregar_a_paquete(request, &tamanio_valor_leido, sizeof(int));
+        enviar_paquete(request, socket_memoria);
+        eliminar_paquete(request);
+
+        t_package* response = recibir_paquete(socket_memoria);
+        t_list* datos_valor_leido = deserealizar_paquete(response);
+        char* valor_leido = (char*)list_get(datos_valor_leido, 0);
+        log_info(logger, "## PID: %d - Accion: LEER - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->direccion_fisica->numero_frame, cpu->direccion_fisica->desplazamiento, valor_leido);
+        //tmb dice que ademas de loguear, lo imprime por pantalla, que onda eso?
+        eliminar_paquete(response);
+        //destruir lista dator_valor_leido
+    }
+
 }
 void go_to(t_contexto_cpu* cpu){
     int nuevo_pc = atoi(cpu->instruccion_parametros[0]);

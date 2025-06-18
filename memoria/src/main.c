@@ -39,6 +39,7 @@ void procesar_peticion_cpu(int);
 void obtener_instruccion(t_log*, t_package*, int, t_list*);
 void read_mem(t_package*, int);
 void write_mem(t_package*, int);
+void enviar_contenido_frame(t_package*, int);
 
 
 // -------------------------------------------------------
@@ -359,6 +360,9 @@ void procesar_peticion_cpu(int socket_cliente){
             case WRITE_MEM:
                 write_mem(paquete, socket_cliente);
                 break;
+            case SOLICITAR_CONTENIDO_FRAME:
+                enviar_contenido_frame(paquete, socket_cliente);
+                break;
             default:
                 error = true;
                 break;
@@ -431,7 +435,7 @@ void read_mem(t_package* paquete, int socket_cliente){
     agregar_a_paquete(paquete_respuesta, valor_leido, tamanio_valor_leido);
     enviar_paquete(paquete_respuesta, socket_cliente);
     eliminar_paquete(paquete_respuesta);
-
+    //free de valor leido
 
 
 } //el tamanio recibido cuantos bytes puede ser? max bytes de una pagina es tam_pagina
@@ -455,4 +459,24 @@ void write_mem(t_package* paquete, int socket_cliente){
 
     //list_destroy_and_destroy_elements(datos_paquete_escritura, free); //distintos elementos, cant free de una
     //eliminar_paquete(paquete);
+}
+
+//Cuando CACHE esta activada y se desea utilizar una pagina que no se encuentra cargada en ella
+//CPU debe obtener el frame y ?copiar el contenido?
+void enviar_contenido_frame(t_package* paquete, int socket_cliente){
+    t_list* datos_frame = deserealizar_paquete(paquete);
+    int numero_frame = *((int *)list_get(datos_frame, 0)); //Validar que el frame es del pid?
+
+    void* direccion_fisica = memoria_fisica + (numero_frame * tam_pagina) + 0;
+    char* contenido_pagina = malloc(tam_pagina);
+    memcpy(contenido_pagina, direccion_fisica, tam_pagina);
+
+    //list destroy
+    //eliminar_paquete(paquete);
+    //free malloc
+
+    t_package* paquete_respuesta = crear_paquete(ENVIAR_CONTENIDO_FRAME, buffer_vacio());
+    agregar_a_paquete(paquete_respuesta, contenido_pagina, tam_pagina);
+    enviar_paquete(paquete_respuesta, socket_cliente);
+    eliminar_paquete(paquete_respuesta);
 }

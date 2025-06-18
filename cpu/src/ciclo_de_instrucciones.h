@@ -47,6 +47,7 @@ typedef struct{
     //int indice;
     int pagina;
     void* contenido;
+    int desplazamiento;
 } t_entrada_cache;
 
 typedef struct{
@@ -86,12 +87,15 @@ void execute(t_log*, t_contexto_cpu*, int);
 
 t_salida_mmu* mmu(t_log*, t_contexto_cpu*, int);
 int obtener_numero_de_frame_en_memoria(t_log*, int, int, int);
+void recibir_contenido_frame(int, t_entrada_cache*);
 
 void iniciar_cache();
 op_code setear_estado_cache();
 int obtener_indice_entrada_libre_cache();
 t_entrada_cache* encontrar_entrada_con_numero_pagina_en_cache(int);
 t_entrada_cache* seleccionar_entrada_a_reemplazar_segun_algoritmo_cache();
+t_entrada_cache* reemplazar_en_cache_con_clock();
+t_entrada_cache* reemplazar_en_cache_con_clock_modificado();
 t_entrada_cache* buscar_pagina_en_cache(t_log*, int, int, t_contexto_cpu*);
 
 void iniciar_tlb();
@@ -99,6 +103,8 @@ op_code setear_estado_tlb();
 int obtener_indice_entrada_libre_tlb();
 t_entrada_tlb* encontrar_entrada_con_numero_pagina_en_tlb(int);
 t_entrada_tlb* seleccionar_entrada_a_reemplazar_segun_algoritmo_tlb();
+t_entrada_tlb* reemplazar_en_tlb_con_fifo();
+t_entrada_tlb* reemplazar_en_tlb_con_lru();
 t_entrada_tlb* buscar_pagina_en_tlb(t_log*, int, int, t_contexto_cpu*);
 
 void noop();
