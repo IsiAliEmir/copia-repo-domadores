@@ -41,13 +41,19 @@ typedef struct{
     //int indice;
     int pagina;
     int frame;
+    t_temporal* timestamp; //util para algoritmo de reemplazo fifo y lru
 } t_entrada_tlb;
 
 typedef struct{
     //int indice;
     int pagina;
+    int frame_en_memoria;
     void* contenido;
-    int desplazamiento;
+
+    int desplazamiento; //util en instruccion write_mem() cuando cache esta habilitada
+
+    int bit_uso;
+    int bit_modificado;
 } t_entrada_cache;
 
 typedef struct{
@@ -72,10 +78,11 @@ typedef struct{
     //int fin_de_pseucodigo;
     int flag_fin_programa;
 
-    t_direccion_fisica* direccion_fisica;
+    //t_direccion_fisica* direccion_fisica;
     op_code estado_cache;
     op_code estado_tlb;
     t_salida_mmu* salida_mmu;
+    int puntero_clock;
 } t_contexto_cpu;
 
 
@@ -93,9 +100,9 @@ void iniciar_cache();
 op_code setear_estado_cache();
 int obtener_indice_entrada_libre_cache();
 t_entrada_cache* encontrar_entrada_con_numero_pagina_en_cache(int);
-t_entrada_cache* seleccionar_entrada_a_reemplazar_segun_algoritmo_cache();
-t_entrada_cache* reemplazar_en_cache_con_clock();
-t_entrada_cache* reemplazar_en_cache_con_clock_modificado();
+t_entrada_cache* seleccionar_entrada_a_reemplazar_segun_algoritmo_cache(t_contexto_cpu*);
+t_entrada_cache* reemplazar_en_cache_con_clock(t_contexto_cpu*);
+t_entrada_cache* reemplazar_en_cache_con_clock_modificado(t_contexto_cpu*);
 t_entrada_cache* buscar_pagina_en_cache(t_log*, int, int, t_contexto_cpu*);
 
 void iniciar_tlb();

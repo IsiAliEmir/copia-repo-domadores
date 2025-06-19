@@ -107,8 +107,18 @@ int main(int argc, char* argv[]){
     cpu->flag_desalojo = 0;
     cpu->motivo_desalojo = CONTINUE;
     cpu->flag_fin_programa = 0;
+    cpu->salida_mmu = NULL;
     cpu->estado_cache = setear_estado_cache();
     cpu->estado_tlb = setear_estado_tlb();
+    cpu->puntero_clock = 0;
+
+    if(cpu->estado_cache == CACHE_ACTIVADA){
+        iniciar_cache();
+    }
+
+    if(cpu->estado_tlb == TLB_ACTIVADA){
+        iniciar_tlb();
+    }
 
     while(1){
         //Tiene un receive bloqueante que permite a la CPU esperar sin espera activa
