@@ -639,7 +639,7 @@ void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     if(cpu->estado_cache == CACHE_ACTIVADA){
         void* direccion_en_cache = cpu->salida_mmu->entrada_cache->contenido + cpu->salida_mmu->entrada_cache->desplazamiento;
         
-        int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]);
+        int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]) + 1; //el '\0' del char*
         char* valor_leido = malloc(tamanio_valor_leido);
         memcpy(valor_leido, direccion_en_cache, tamanio_valor_leido);
         log_info(logger, "## PID: %d - Accion: LEER - Entrada N con desplazamiento %d - Valor: %s", cpu->pid, cpu->salida_mmu->entrada_cache->desplazamiento, valor_leido);
@@ -650,7 +650,7 @@ void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         agregar_a_paquete(request, &cpu->pid, sizeof(uint32_t));
         agregar_a_paquete(request, &cpu->salida_mmu->direccion_fisica->numero_frame, sizeof(uint32_t));
         agregar_a_paquete(request, &cpu->salida_mmu->direccion_fisica->desplazamiento, sizeof(uint32_t));
-        int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]);
+        int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]) + 1; //el '\0' del char*
         agregar_a_paquete(request, &tamanio_valor_leido, sizeof(int));
         enviar_paquete(request, socket_memoria);
         eliminar_paquete(request);
