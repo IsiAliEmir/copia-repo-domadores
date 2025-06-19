@@ -184,20 +184,6 @@ int inicializar_semaforos(sem_t* vector_semaforos[], int tam, t_log* logger)
 // ------------------------------------------ DESTRUCCION DE VARIABLES GLOBALES ----------------------------------------------
 // ---------------------------------------------------------------------------------------------------------------------------
 
-int joinear_hilos(pthread_t* vector_hilos[], int tam, t_log* logger)
-{
-	for(int i=0; i<tam; i++)
-	{
-		int res_join = pthread_join(*vector_hilos[i], NULL);
-		if(res_join != 0)
-		{
-			log_error(logger, "Error de pthread_join() (%s).", strerror(res_join));
-			return -1;
-		}
-	}
-	return 0;
-}
-
 int destruir_semaforos(sem_t* vector_semaforos[], int tam, t_log* logger)
 {
 	for(int i=0; i<tam; i++)

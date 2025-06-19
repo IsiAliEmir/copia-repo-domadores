@@ -41,7 +41,6 @@ int inicializar_mutexes(pthread_mutex_t*[], int, t_log*);
 int inicializar_semaforos(sem_t*[], int, t_log*);
 
 // Destruccion de variables globales
-int joinear_hilos(pthread_t*[], int, t_log*);
 int destruir_semaforos(sem_t*[], int, t_log*);
 int destruir_mutexes(pthread_mutex_t*[], int, t_log*);
 void cerrar_socket(int, t_log*);

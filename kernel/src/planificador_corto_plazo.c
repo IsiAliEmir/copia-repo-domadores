@@ -217,12 +217,12 @@ int lanzar_manejador_mensajes_IO()
 
 void* atender_mensajes_IO(void* arg)
 {
-	while(true) // verificador de señales de HAY_MENSAJE_IO.
+	while(true)
 	{
 		sem_wait(&hay_mensaje_IO);
 
         pthread_mutex_lock(&mutex_mensajes_IO);
-		t_mensaje_IO* mensaje = list_get(mensajes_IO, list_size(mensajes_IO)-1); // copio localmente el ultimo mensaje.
+		t_mensaje_IO* mensaje = list_remove(mensajes_IO, list_size(mensajes_IO)-1); // creo una copia local del ultimo mensaje y lo quito de la lista.
 		pthread_mutex_unlock(&mutex_mensajes_IO);
 
         switch(mensaje->codigo_mensaje)
@@ -233,7 +233,7 @@ void* atender_mensajes_IO(void* arg)
                 // actualizar proceso: pasarlo a READY y continuar con su ejecucion.
                 // log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", mensaje->dispositivo->proceso_ejecutando->pid);
                 // actualizar dispositivo: si su cola de procesos esperando no esta vacia, quitar el primero y mandarlo a proceso en ejecucion.
-                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).l
+                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
                 break;
 
             case DESCONEXION:
@@ -256,9 +256,6 @@ void* atender_mensajes_IO(void* arg)
                 free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
                 break;
         }
-		// pthread_mutex_lock(&mutex_mensajes_IO);
-		// t_mensaje_IO* mensaje = list_remove(mensajes_IO, list_size(mensajes_IO)-1); // quito de la lista y copio localmente el ultimo mensaje.
-		// pthread_mutex_unlock(&mutex_mensajes_IO);
 
 		// t_dispositivo_IO* disp = mensaje->dispositivo; // creo una copia local del dispositivo asociado a dicho mensaje.
         

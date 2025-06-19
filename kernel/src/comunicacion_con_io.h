@@ -56,21 +56,17 @@ extern sem_t* semaforos_IO[CANT_SEMAFOROS_IO];
 
 extern int fd_escucha_IO;
 
-extern pthread_t manejador_solicitudes_IO;
-extern pthread_t manejador_peticiones_IO;
-extern pthread_t* manejadores_IO[CANT_MANEJADORES];
-
 // comunicacion
 int iniciar_comunicacion_IO(void);
 int finalizar_comunicacion_IO(void);
 
 // solicitudes
-int inicializar_manejador_solicitudes_IO(void);
+int lanzar_manejador_solicitudes_IO(void);
 void* atender_solicitudes_IO(void*);
 char* esperar_ID(int);
 
 // peticiones
-int inicializar_manejador_peticiones_IO(void);
+int lanzar_manejador_peticiones_IO(void);
 void* atender_peticiones_IO (void*);
 int enviar_peticion_IO(t_peticion_IO*, int);
 t_peticion_IO* crear_peticion_IO(char*, int, t_pcb*);
