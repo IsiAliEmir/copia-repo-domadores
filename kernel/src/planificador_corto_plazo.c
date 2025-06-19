@@ -110,9 +110,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
         case M_IO:
             nombre_io = (char*)list_get(datos, 3);
             tiempo_uso = atoi((char*)list_get(datos, 4));
-            peticion_IO(nombre_io, tiempo_uso);
-            //Para devolver el control a la CPU y seguir las instrucciones restantes
-            ejecutar_proceso(parametros);
+            atender_peticion_IO(nombre_io, tiempo_uso, parametros);
             break;
         case M_INIT_PROC:
             nombre_archivo = (char*)list_get(datos, 3);
@@ -125,7 +123,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
             encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
             //dump_memory(); //le paso el pid
 
-            //cuando memoria finalize el bloqueo:
+            //cuando memoria finalice el bloqueo:
             //- caso exitoso, se manda a ready
             //- caso error, se manda a exit
 
@@ -160,30 +158,112 @@ void* ejecutar_proceso(void* parametros_a_castear){
     return NULL;
 }
 
-void peticion_IO(char* nombre_dispositivo, int tiempo_uso)
+void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, struct_parametros_ejecutar_proceso* parametros)
 {
-    printf("\nSe solicito usar el dispositivo '%s'.\n", nombre_dispositivo);
-    t_dispositivo_IO* dispositivo = buscar_dispositivo_por_ID(nombre_dispositivo);
+    log_debug(logger_kernel, "- ID del dispositivo solicitado: %s", ID_dispositivo);
+    log_debug(logger_kernel, "- Tiempo de uso solicitado: %d ms", tiempo_de_uso/1000);
+    log_debug(logger_kernel, "- PID del proceso solicitante: %d", parametros->proceso->pid);
 
-    printf("\nLista de dispositivos de IO conectados:\n");
-	list_iterate(dispositivos_IO, imprimir_dispositivo);
+    t_peticion_IO* peticion = crear_peticion_IO(ID_dispositivo, tiempo_de_uso, parametros->proceso);
+    t_dispositivo_IO* disp = buscar_dispositivo_por_ID(ID_dispositivo);
 
-    if(dispositivo == NULL){
-        //finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
-        printf("\nEntre por 'no existe el dispositivo'.\n\n");
-    }
-    else if(dispositivo->estado == OCUPADO)
+    if(disp == NULL)
     {
-        //encolar_en_blocked(parametros->proceso, parametros->logger, M_IO);
-        //list_add(dispositivo->procesos_esperando, parametros->proceso);
-        printf("\nEntre por 'existe y esta ocupado'.\n\n");
+        log_warning(logger_kernel, "El dispositivo solicitado no existe.");
+        finalizar_proceso(logger_kernel, parametros->proceso->pid, parametros->cpu->socket); // actualizo el proceso: lo mando a EXIT.
     }
-    else if(dispositivo->estado == LIBRE)
+    else if(disp->estado == OCUPADO)
     {
-        //encolar_en_blocked(parametros->proceso, parametros->logger, M_IO);
-        printf("\nEntre por 'existe y esta libre'.\n\n");
-        //enviar_peticion_io_al_manejador(nombre_dispositivo, tiempo_uso, fd_socket);
+        log_info(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO.");
+        encolar_en_blocked(parametros->proceso, logger_kernel, M_IO); // actualizo el proceso: lo mando a BLOCKED.
+        list_add(disp->procesos_esperando, parametros->proceso); // actualizo el disp: agrego el proceso a su lista de procesos en espera.
     }
+    else if(disp->estado == LIBRE)
+    {
+        log_info(logger_kernel, "El dispositivo solicitado existe y esta LIBRE.");
+        encolar_en_blocked(parametros->proceso, logger_kernel, M_IO); // actualizo el proceso: lo mando a BLOCKED.
+        disp->proceso_ejecutando = peticion->proceso_solicitante; // actualizo el disp: le apunto al proceso su 'proceso en ejecucion'.
+
+        pthread_mutex_lock(&mutex_peticiones_IO);
+	    list_add(peticiones_IO, peticion);
+	    pthread_mutex_unlock(&mutex_peticiones_IO);
+
+        sem_post(&hay_peticion_IO);
+    } 
+}
+// Al recibir la señal de NUEVA PETICION, el manejador de peticiones deberia buscar la ultima peticion de la lista (y hacer lo que corresponda).
+
+// -------------------------------------------------------------------------------------------------------------------------------------
+// ---------------------- Recepcion de mensajes de NUEVA CONEXION, FIN DE IO y DESCONEXION de dispositivos de IO -----------------------
+// -------------------------------------------------------------------------------------------------------------------------------------
+
+int lanzar_manejador_mensajes_IO()
+{
+    pthread_t manejador_mensajes_IO;
+	int res_create = pthread_create(&manejador_mensajes_IO, NULL, atender_mensajes_IO, NULL);
+	if(res_create != 0)
+	{
+		log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_create));
+		return -1;
+	}
+	int res_detach = pthread_detach(manejador_mensajes_IO);
+	if(res_detach != 0)
+	{
+		log_error(logger_kernel, "Error de pthread_detach() (%s).", strerror(res_detach));
+		return -1;
+	}
+	return 0;
+}
+
+void* atender_mensajes_IO(void* arg)
+{
+	while(true) // verificador de señales de HAY_MENSAJE_IO.
+	{
+		sem_wait(&hay_mensaje_IO);
+
+        pthread_mutex_lock(&mutex_mensajes_IO);
+		t_mensaje_IO* mensaje = list_get(mensajes_IO, list_size(mensajes_IO)-1); // copio localmente el ultimo mensaje.
+		pthread_mutex_unlock(&mutex_mensajes_IO);
+
+        switch(mensaje->codigo_mensaje)
+        {
+            case FIN_DE_IO:
+                // log_debug(logger_kernel, "Llego un mensaje de FIN DE IO del dispositivo '%s'.", mensaje->dispositivo->ID);
+
+                // actualizar proceso: pasarlo a READY y continuar con su ejecucion.
+                // log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", mensaje->dispositivo->proceso_ejecutando->pid);
+                // actualizar dispositivo: si su cola de procesos esperando no esta vacia, quitar el primero y mandarlo a proceso en ejecucion.
+                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).l
+                break;
+
+            case DESCONEXION:
+                // log_debug(logger_kernel, "Llego un mensaje de DESCONEXION del dispositivo '%s'.", mensaje->dispositivo->ID);
+
+                // actualizar proceso: si el disp tiene un proceso en ejecucion, pasarlo a EXIT y finalizarlo.
+                // revisar si hay otras instancias del mismo disp y transferirles la cola de procesos en espera, si la hubiera.
+                // actualizar dispositivo: eliminarlo.
+                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
+                break;
+                
+            case NUEVA_CONEXION:
+                // log_debug(logger_kernel, "Llego un mensaje de NUEVA CONEXION del dispositivo '%s'.", mensaje->dispositivo->ID);
+
+                // revisar si hay otra instancia del mismo disp y transferirle el primero de la cola de procesos en espera, si la hubiera.
+                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
+                break;
+
+            default:
+                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
+                break;
+        }
+		// pthread_mutex_lock(&mutex_mensajes_IO);
+		// t_mensaje_IO* mensaje = list_remove(mensajes_IO, list_size(mensajes_IO)-1); // quito de la lista y copio localmente el ultimo mensaje.
+		// pthread_mutex_unlock(&mutex_mensajes_IO);
+
+		// t_dispositivo_IO* disp = mensaje->dispositivo; // creo una copia local del dispositivo asociado a dicho mensaje.
+        
+	}
+	return NULL;
 }
 
 void dump_memory(){}
@@ -223,16 +303,4 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
     eliminar_paquete(paquete_respuesta);
     close(fd_conexion_memoria);
 
-}
-
-t_dispositivo_IO* buscar_dispositivo_por_ID(char* id_buscado)
-{
-    t_dispositivo_IO* dispositivo_buscado = NULL;
-    for (int i = 0; i < list_size(dispositivos_IO); i++)
-    {
-        dispositivo_buscado = (t_dispositivo_IO*)list_get(dispositivos_IO, i);
-        if (dispositivo_buscado != NULL && !strcmp(dispositivo_buscado->ID,id_buscado))
-            return dispositivo_buscado;
-    }
-    return NULL;
 }

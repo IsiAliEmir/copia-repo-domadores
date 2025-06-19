@@ -30,11 +30,13 @@ t_pcb* planificar_corto_plazo_con_sjf();
 t_pcb* planificar_corto_plazo_con_srt();
 
 void* ejecutar_proceso(void*);
-
-void peticion_IO(char*, int);
-void dump_memory();
 void finalizar_proceso(t_log*, int, int);
 
-t_dispositivo_IO* buscar_dispositivo_por_ID(char*);
+// funciones de IO
+int lanzar_manejador_mensajes_IO(void);
+void* atender_mensajes_IO(void*);
+void atender_peticion_IO(char*, int, struct_parametros_ejecutar_proceso*);
+
+void dump_memory();
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

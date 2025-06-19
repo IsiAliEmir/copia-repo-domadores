@@ -46,7 +46,7 @@ int enviar_saludo(int fd_socket, t_log* logger)
         log_error(logger, "Error de send() (%s).", strerror(errno));
         return -1;
     }
-    log_info(logger, "Esperando respuesta del servidor...");
+    // log_info(logger, "Esperando respuesta del servidor...");
 	if(recv(fd_socket, &resultado, sizeof(int), MSG_WAITALL) == -1)
     {
         log_error(logger, "Error de recv() (%s).", strerror(errno));
@@ -56,7 +56,7 @@ int enviar_saludo(int fd_socket, t_log* logger)
     {   log_error(logger, "Error en el handshake (los protocolos no coinciden).");
         return -1;
     }
-	log_info(logger, "Handshake exitoso.");
+	// log_info(logger, "Handshake exitoso.");
 	return 0;
 }
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -121,7 +121,7 @@ int esperar_saludo(int fd_conexion, t_log* logger)
 {
 	int buffer;
 	int resultado; // OK es 1, error es 0.
-	log_info(logger, "Esperando saludo del cliente...");
+	// log_info(logger, "Esperando saludo del cliente...");
 	if(recv(fd_conexion, &buffer, sizeof(int), MSG_WAITALL) == -1)
     {
         log_error(logger, "Error de recv() (%s).", strerror(errno));
@@ -133,7 +133,7 @@ int esperar_saludo(int fd_conexion, t_log* logger)
         log_error(logger, "Error de send() (%s).", strerror(errno));
         return -1;
     }
-	log_info(logger, "Handshake exitoso.");
+	// log_info(logger, "Handshake exitoso.");
 	return 0;
 }
 
@@ -149,7 +149,7 @@ int inicializar_listas(t_list** vector_listas[], int tam, t_log* logger)
 			log_error(logger, "Error al intentar inicializar las listas.");
 			return -1;
 		}
-	log_debug(logger, "Las listas fueron inicializadas correctamente.");
+	// log_debug(logger, "Las listas fueron inicializadas correctamente.");
 	return 0;
 }
 
@@ -164,7 +164,7 @@ int inicializar_mutexes(pthread_mutex_t* vector_mutexes[], int tam, t_log* logge
         	return -1;
 		}
 	}
-	log_debug(logger, "Los mutexes fueron inicializados correctamente.");
+	// log_debug(logger, "Los mutexes fueron inicializados correctamente.");
 	return 0;
 }
 
@@ -176,13 +176,27 @@ int inicializar_semaforos(sem_t* vector_semaforos[], int tam, t_log* logger)
 			log_error(logger, "Error de sem_init() (%s).", strerror(errno));
         	return -1;
 		}
-	log_debug(logger, "Los semaforos fueron inicializados correctamente.");
+	// log_debug(logger, "Los semaforos fueron inicializados correctamente.");
 	return 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // ------------------------------------------ DESTRUCCION DE VARIABLES GLOBALES ----------------------------------------------
 // ---------------------------------------------------------------------------------------------------------------------------
+
+int joinear_hilos(pthread_t* vector_hilos[], int tam, t_log* logger)
+{
+	for(int i=0; i<tam; i++)
+	{
+		int res_join = pthread_join(*vector_hilos[i], NULL);
+		if(res_join != 0)
+		{
+			log_error(logger, "Error de pthread_join() (%s).", strerror(res_join));
+			return -1;
+		}
+	}
+	return 0;
+}
 
 int destruir_semaforos(sem_t* vector_semaforos[], int tam, t_log* logger)
 {
@@ -209,9 +223,9 @@ int destruir_mutexes(pthread_mutex_t* vector_mutexes[], int tam, t_log* logger)
 	return 0;
 }
 
-void destruir_listas(t_list** vector_listas[], int tam, t_log* logger)
+void cerrar_socket(int fd_socket, t_log* logger)
 {
-	for(int i=0; i<tam; i++)
-		if(*vector_listas[i] != NULL)
-			list_destroy_and_destroy_elements(*vector_listas[i], free);
+	if(fd_socket != -1)
+		if(close(fd_socket) == -1)
+			log_error(logger, "Error de close() (%s).", strerror(errno));
 }

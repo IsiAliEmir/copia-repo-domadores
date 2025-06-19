@@ -21,7 +21,6 @@ void iniciar_programa(void);
 void crear_logger_kernel(void);
 void crear_config_kernel(void);
 void extraer_parametros_kernel(void);
-void cerrar_socket(int);
 void finalizar_programa(void);
 
 #endif

@@ -15,8 +15,6 @@ pthread_t thr_cpu_dispatch;
 pthread_t thr_server_kernel_interrupt;
 pthread_t thr_cpu_interrupt;
 
-pthread_t manejador_solicitudes_io = -1;
-
 void* comenzar_servidor_kernel_dispatch();
 //void* atender_dispatch_cpu(void*);
 void* comenzar_servidor_kernel_interrupt();
@@ -33,12 +31,17 @@ int main(int argc, char* argv[]){
 	// Conexion con IO (como server)
 	// -------------------------------------------------------
 
-	log_trace(logger_kernel, "Inicio de comunicacion con IO.");
-	if (iniciar_comunicacion_IO() != 0)
+	log_trace(logger_kernel, "Inicio de comunicacion con dispositivos de IO.");
+	if(iniciar_comunicacion_IO() != 0)
 	{
-		log_error(logger_kernel, "No se pudo iniciar la comunicacion con el modulo de IO.");
-		// manejar el error para que no siga con la ejecucion normal del planificador (do con break?).
+		log_error(logger_kernel, "No se pudo iniciar la comunicacion con dispositivos de IO.");
+		// manejar el error para que no siga con la ejecucion normal del planificador.
 	}
+	if((lanzar_manejador_mensajes_IO()) != 0)
+    {
+        log_error(logger_kernel, "No se pudo lanzar el hilo manejador de mensajes de IO.");
+        // manejar el error para que no siga con la ejecucion normal del planificador.
+    }
 
 	// -------------------------------------------------------
 	// Conexion con CPU (Dispatch) (como server)

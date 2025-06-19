@@ -55,13 +55,6 @@ void extraer_parametros_kernel()
     log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
 }
 
-void cerrar_socket(int fd_socket)
-{
-	if(fd_socket != -1)
-		if(close(fd_socket) == -1)
-			log_error(logger_kernel, "Error. No se pudo cerrar el socket (%s).", strerror(errno)); // OJO que usa un logger global.
-}
-
 void finalizar_programa()
 {
     log_info(logger_kernel, "Fin del programa.");
