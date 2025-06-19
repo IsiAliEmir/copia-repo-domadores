@@ -222,46 +222,61 @@ void* atender_mensajes_IO(void* arg)
 		sem_wait(&hay_mensaje_IO);
 
         pthread_mutex_lock(&mutex_mensajes_IO);
-		t_mensaje_IO* mensaje = list_remove(mensajes_IO, list_size(mensajes_IO)-1); // creo una copia local del ultimo mensaje y lo quito de la lista.
+		t_mensaje_IO* mensaje = list_remove(mensajes_IO, list_size(mensajes_IO)-1); // creo una copia local al ultimo mensaje y lo quito de la lista.
 		pthread_mutex_unlock(&mutex_mensajes_IO);
+
+        log_debug(logger_kernel, "Encontre un mensaje pendiente:");
+        log_debug(logger_kernel, "- mensaje: %p", mensaje);
+        log_debug(logger_kernel, "- mensaje->codigo: %d", mensaje->codigo_mensaje);
+        log_debug(logger_kernel, "- mensaje->ID_disp: %s\n", mensaje->ID_dispositivo);
+
+        t_dispositivo_IO* disp = buscar_dispositivo_por_ID(mensaje->ID_dispositivo); // creo una copia local al disp remitente (NO LIBERAR).
+
+        log_debug(logger_kernel, "Recupere el dispositivo remitente:");
+        log_debug(logger_kernel, "- disp: %p", disp);
+        log_debug(logger_kernel, "- disp->ID: %s", disp->ID);
+        log_debug(logger_kernel, "- disp->fd_conex: %d", disp->fd_conexion);
 
         switch(mensaje->codigo_mensaje)
         {
             case FIN_DE_IO:
-                // log_debug(logger_kernel, "Llego un mensaje de FIN DE IO del dispositivo '%s'.", mensaje->dispositivo->ID);
-
                 // actualizar proceso: pasarlo a READY y continuar con su ejecucion.
-                // log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", mensaje->dispositivo->proceso_ejecutando->pid);
+                log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", disp->proceso_ejecutando->pid);
                 // actualizar dispositivo: si su cola de procesos esperando no esta vacia, quitar el primero y mandarlo a proceso en ejecucion.
-                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
+
                 break;
 
             case DESCONEXION:
-                // log_debug(logger_kernel, "Llego un mensaje de DESCONEXION del dispositivo '%s'.", mensaje->dispositivo->ID);
-
                 // actualizar proceso: si el disp tiene un proceso en ejecucion, pasarlo a EXIT y finalizarlo.
                 // revisar si hay otras instancias del mismo disp y transferirles la cola de procesos en espera, si la hubiera.
-                // actualizar dispositivo: eliminarlo.
-                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
+
+                pthread_mutex_lock(&mutex_dispositivos_IO);
+                list_remove_element(dispositivos_IO, disp); // quito el disp remitente de la lista de dispositivos (pero sigo teniendo la copia).
+                pthread_mutex_unlock(&mutex_dispositivos_IO);
+                
+                // libero todos sus campos menos el del proceso (para no perder los datos):
+
+                // cerrar_socket(disp->fd_conexion, logger_kernel);
+                // list_destroy(disp->procesos_esperando);
+                // free(disp->ID);
+                // free(disp);
+
+                mostrar_dispositivos();
                 break;
                 
             case NUEVA_CONEXION:
-                // log_debug(logger_kernel, "Llego un mensaje de NUEVA CONEXION del dispositivo '%s'.", mensaje->dispositivo->ID);
-
                 // revisar si hay otra instancia del mismo disp y transferirle el primero de la cola de procesos en espera, si la hubiera.
-                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
+                mostrar_dispositivos();
                 break;
 
             default:
-                free(mensaje); // libero el mensaje pero no sus campos (perderia el dispositivo asociado).
+                log_error(logger_kernel, "El mensaje contiene un codigo desconocido.");
                 break;
         }
-
-		// t_dispositivo_IO* disp = mensaje->dispositivo; // creo una copia local del dispositivo asociado a dicho mensaje.
-        
 	}
 	return NULL;
 }
+// Poscondicion:
 
 void dump_memory(){}
 

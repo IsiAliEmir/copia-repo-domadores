@@ -36,8 +36,8 @@ typedef enum{
 } t_codigo_mensaje_IO;
 
 typedef struct{
+    char* ID_dispositivo;
     t_codigo_mensaje_IO codigo_mensaje;
-    t_dispositivo_IO* dispositivo;
 } t_mensaje_IO;
 
 extern t_list* dispositivos_IO;
@@ -76,7 +76,7 @@ void destruir_peticion_IO(void*);
 int lanzar_receptor_mensajes_IO(t_dispositivo_IO*);
 void* escuchar_mensajes_IO (void*);
 t_codigo_mensaje_IO esperar_codigo_mensaje_IO(int);
-t_mensaje_IO* crear_mensaje_IO(t_dispositivo_IO*, t_codigo_mensaje_IO);
+t_mensaje_IO* crear_mensaje_IO(char*, t_codigo_mensaje_IO);
 void destruir_mensaje_IO(void*);
 
 // dispositivos
