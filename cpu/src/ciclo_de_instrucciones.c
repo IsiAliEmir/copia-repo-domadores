@@ -407,7 +407,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada_a_reemplazar->pagina = entrada_tlb->pagina;
                 entrada_a_reemplazar->frame_en_memoria = entrada_tlb->frame;
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
-                entrada_a_reemplazar->bit_modificado = 0;
+                entrada_a_reemplazar->bit_modificado = 0; //como se trata de una nueva entrada, reestablezco el bit de modificado
                 log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
                 return entrada_a_reemplazar;
@@ -436,7 +436,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada_a_reemplazar->pagina = numero_pagina_buscada;
                 entrada_a_reemplazar->frame_en_memoria = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid); 
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
-                entrada_a_reemplazar->bit_modificado = 0;
+                entrada_a_reemplazar->bit_modificado = 0; //como se trata de una nueva entrada, reestablezco el bit de modificado
                 log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
                 return entrada_a_reemplazar;

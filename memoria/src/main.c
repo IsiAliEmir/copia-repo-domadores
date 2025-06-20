@@ -485,6 +485,7 @@ void enviar_contenido_frame(t_package* paquete, int socket_cliente){
     eliminar_paquete(paquete_respuesta);
 }
 
+//cuando se reemplaza una entrada en cpu que fue modificada, previamente actualizo memoria con lo que tenia esa entrada para no perder lo realizado
 void actualizar_contenido_frame(t_package* paquete, int socket_cliente){
     t_list* datos_paquete_actualizacion = deserealizar_paquete(paquete);
     int numero_frame = *((int *)list_get(datos_paquete_actualizacion, 0));
