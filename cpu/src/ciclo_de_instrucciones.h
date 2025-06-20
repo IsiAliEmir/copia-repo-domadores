@@ -48,6 +48,7 @@ typedef struct{
     //int indice;
     int pagina;
     int frame_en_memoria;
+    //char* contenido;
     void* contenido;
 
     int desplazamiento; //util en instruccion write_mem() cuando cache esta habilitada
@@ -95,6 +96,7 @@ void execute(t_log*, t_contexto_cpu*, int);
 t_salida_mmu* mmu(t_log*, t_contexto_cpu*, int);
 int obtener_numero_de_frame_en_memoria(t_log*, int, int, int);
 void recibir_contenido_frame(int, t_entrada_cache*);
+void actualizar_frame_en_memoria(int, t_entrada_cache*);
 
 void iniciar_cache();
 op_code setear_estado_cache();

@@ -40,6 +40,7 @@ void obtener_instruccion(t_log*, t_package*, int, t_list*);
 void read_mem(t_package*, int);
 void write_mem(t_package*, int);
 void enviar_contenido_frame(t_package*, int);
+void actualizar_contenido_frame(t_package*, int);
 
 
 // -------------------------------------------------------
@@ -363,6 +364,9 @@ void procesar_peticion_cpu(int socket_cliente){
             case SOLICITAR_CONTENIDO_FRAME:
                 enviar_contenido_frame(paquete, socket_cliente);
                 break;
+            case ACTUALIZAR_FRAME_COMPLETO:
+                actualizar_contenido_frame(paquete, socket_cliente);
+                break;
             default:
                 error = true;
                 break;
@@ -468,7 +472,7 @@ void enviar_contenido_frame(t_package* paquete, int socket_cliente){
     int numero_frame = *((int *)list_get(datos_frame, 0)); //Validar que el frame es del pid?
 
     void* direccion_fisica = memoria_fisica + (numero_frame * tam_pagina) + 0;
-    char* contenido_pagina = malloc(tam_pagina);
+    char* contenido_pagina = calloc(1, tam_pagina + 1);
     memcpy(contenido_pagina, direccion_fisica, tam_pagina);
 
     //list destroy
@@ -476,7 +480,21 @@ void enviar_contenido_frame(t_package* paquete, int socket_cliente){
     //free malloc
 
     t_package* paquete_respuesta = crear_paquete(ENVIAR_CONTENIDO_FRAME, buffer_vacio());
-    agregar_a_paquete(paquete_respuesta, contenido_pagina, tam_pagina);
+    agregar_a_paquete(paquete_respuesta, contenido_pagina, tam_pagina + 1);
+    enviar_paquete(paquete_respuesta, socket_cliente);
+    eliminar_paquete(paquete_respuesta);
+}
+
+void actualizar_contenido_frame(t_package* paquete, int socket_cliente){
+    t_list* datos_paquete_actualizacion = deserealizar_paquete(paquete);
+    int numero_frame = *((int *)list_get(datos_paquete_actualizacion, 0));
+    char* contenido_frame_deserealizado = (char*)list_get(datos_paquete_actualizacion, 1);
+    void* direccion_fisica =  memoria_fisica + (numero_frame * tam_pagina) + 0;
+    memcpy(direccion_fisica, contenido_frame_deserealizado , tam_pagina + 1); //tam_pagina + 1? es un char*
+    //list destroy
+    //eliminar_paquete(paquete_respuesta)
+
+    t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
     enviar_paquete(paquete_respuesta, socket_cliente);
     eliminar_paquete(paquete_respuesta);
 }

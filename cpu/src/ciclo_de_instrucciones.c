@@ -258,11 +258,23 @@ void recibir_contenido_frame(int socket_memoria, t_entrada_cache* entrada){
     char* contenido_frame_deserealizado = (char*)list_get(datos_contenido_frame, 0);
 
     void* direccion_en_cache = entrada->contenido;
-    memcpy(direccion_en_cache, contenido_frame_deserealizado , tam_pagina); //tam_pagina + 1? es un char*
+    memcpy(direccion_en_cache, contenido_frame_deserealizado , tam_pagina + 1); //tam_pagina + 1? es un char*
 
     //list destroy
     //eliminar_paquete(paquete_respuesta)
 }
+
+void actualizar_frame_en_memoria(int socket_memoria, t_entrada_cache* entrada_a_reemplazar){
+    t_package* request = crear_paquete(ACTUALIZAR_FRAME_COMPLETO, buffer_vacio());
+    agregar_a_paquete(request, &entrada_a_reemplazar->frame_en_memoria, sizeof(int));
+    agregar_a_paquete(request, entrada_a_reemplazar->contenido, tam_pagina + 1);
+    enviar_paquete(request, socket_memoria);
+    eliminar_paquete(request);
+
+    t_package* response = recibir_paquete(socket_memoria);
+    eliminar_paquete(response);
+}
+
 
 void iniciar_cache(){
     lista_entradas_cache = list_create();
@@ -274,9 +286,12 @@ void iniciar_cache(){
         //entrada_cache->indice = i;
         entrada_cache->pagina = -1;
         entrada_cache->frame_en_memoria = -1;
-        entrada_cache->contenido = calloc(1, tam_pagina);
-        entrada_cache->bit_uso = 1; //apenas cargo la entrada pongo bit en 1?
-        entrada_cache->bit_modificado = 1;
+        //entrada_cache->contenido = malloc(tam_pagina + 1);
+        //memset(entrada_cache->contenido, 0, tam_pagina + 1);
+        entrada_cache->contenido = calloc(1, tam_pagina + 1);
+        memset(entrada_cache->contenido, 0, tam_pagina + 1);
+        entrada_cache->bit_uso = 1; //Segun la teoria el bit de uso empieza en 1
+        entrada_cache->bit_modificado = 0; //0 indica que no fue modificado
         list_add(lista_entradas_cache, entrada_cache);
     }
 
@@ -383,9 +398,17 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
             //cargo entrada en cache
             if(indice_entrada_libre == -1){//-no hay espacio libre en bitmap
                 t_entrada_cache* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_cache(cpu);
+                
+                //Actualizar a memoria el frame a reemplazar si la entrada fue modificada
+                if(entrada_a_reemplazar->bit_modificado == 1){
+                    actualizar_frame_en_memoria(socket_memoria, entrada_a_reemplazar);
+                }
+
                 entrada_a_reemplazar->pagina = entrada_tlb->pagina;
                 entrada_a_reemplazar->frame_en_memoria = entrada_tlb->frame;
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
+                entrada_a_reemplazar->bit_modificado = 0;
+                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
                 return entrada_a_reemplazar;
             } else{//-hay espacio libre en bitmap
@@ -393,6 +416,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada->pagina = entrada_tlb->pagina;
                 entrada->frame_en_memoria = entrada_tlb->frame;
                 recibir_contenido_frame(socket_memoria, entrada);
+                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
                 bitarray_set_bit(bitmap_cache, indice_entrada_libre);
                 return entrada;
@@ -403,9 +427,17 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
             int indice_entrada_libre = obtener_indice_entrada_libre_cache();
             if(indice_entrada_libre == -1){//-no hay espacio libre en bitmap
                 t_entrada_cache* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_cache(cpu);
+
+                //Actualizar a memoria el frame a reemplazar si la entrada fue modificada
+                if(entrada_a_reemplazar->bit_modificado == 1){
+                    actualizar_frame_en_memoria(socket_memoria, entrada_a_reemplazar);
+                }
+
                 entrada_a_reemplazar->pagina = numero_pagina_buscada;
                 entrada_a_reemplazar->frame_en_memoria = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid); 
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
+                entrada_a_reemplazar->bit_modificado = 0;
+                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
                 return entrada_a_reemplazar;
             } else{//-hay espacio libre en bitmap
@@ -413,6 +445,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada->pagina = numero_pagina_buscada;
                 entrada->frame_en_memoria = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid);
                 recibir_contenido_frame(socket_memoria, entrada);
+                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
                 bitarray_set_bit(bitmap_cache, indice_entrada_libre);
                 return entrada;
@@ -620,6 +653,7 @@ void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         //void* direccion_en_cache = entrada->contenido + desplazamiento
         memcpy(direccion_en_cache, cpu->instruccion_parametros[1], string_length(cpu->instruccion_parametros[1]) + 1);
         log_info(logger, "Se escribió '%s' en la entrada de cache, desplazamiento %d", cpu->instruccion_parametros[1], cpu->salida_mmu->entrada_cache->desplazamiento);
+        cpu->salida_mmu->entrada_cache->bit_modificado = 1; //me sirve para saber si actualizo o no memoria al querer reemplazar esta entrada por otra en cache
 
     } else{ //CACHE DESACTIVADA
         t_package* request = crear_paquete(WRITE_MEM, buffer_vacio());

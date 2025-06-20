@@ -37,6 +37,7 @@ typedef enum{
     WRITE_MEM,
     SOLICITAR_CONTENIDO_FRAME,
     ENVIAR_CONTENIDO_FRAME,
+    ACTUALIZAR_FRAME_COMPLETO,
     //Memoria envia a CPU: Instruccion del PID recibido o le dice que PID no encontrado. En memoria obtener_instruccion()
     INSTRUCCION,
     PID_NOT_FOUND,
