@@ -37,7 +37,11 @@ typedef struct{
     uint32_t tamanio;
     t_estado estado;
     t_motivo_desalojo motivo_bloqueo;
-    //t_temporal* temporal; //De aca se sacan las metricas del estado: MT y ME
+
+    t_temporal* temporizador_exec_sjf;
+    double estimacion_actual;
+
+    bool bandera_init_proc;
 } t_pcb;
 
 

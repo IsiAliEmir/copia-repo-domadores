@@ -57,14 +57,52 @@ t_pcb* planificar_corto_plazo_con_fifo(){
     return proceso;
 }
 
-//SJF con desalojo
-//Shortest Job First - Trabajo más corto primero
-t_pcb* planificar_corto_plazo_con_sjf(){
-    return NULL;
+
+t_pcb* comparar_estimacion(t_pcb* a, t_pcb* b){
+    t_pcb* proceso1 = (t_pcb*) a;
+    t_pcb* proceso2 = (t_pcb*) b;
+    return proceso1->estimacion_actual <= proceso2->estimacion_actual ? proceso1 : proceso2;
 }
 
 //SJF sin desalojo
+//Shortest Job First - Trabajo más corto primero
+t_pcb* planificar_corto_plazo_con_sjf(){
+
+    pthread_mutex_lock(&mutex_ready);
+    t_pcb* proceso = list_get_minimum(cola_ready, comparar_estimacion);
+
+    //Se busca el indice de ese proceso en la lista
+    t_list_iterator* iterador = list_iterator_create(cola_ready);
+    int indice = -1;
+
+    while (list_iterator_has_next(iterador)){
+        void* elem = list_iterator_next(iterador);
+        if (elem == proceso){
+            indice = list_iterator_index(iterador);
+            break;
+        }
+    }
+
+    list_iterator_destroy(iterador);
+
+    //Se remueve el proceso de la lista
+    if(indice != -1){
+        list_remove(cola_ready, indice);
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    return proceso;
+}
+
+//Notas:
+//dentro de comparar estimacion
+//caso de que hayan dos procesos ingresados al mismo tiempo con igual rafaga
+//elijo el fifo
+//esto esta dado por la naturaleza de insertar en lista
+
+//SJF con desalojo
 //SRT (Shortest Remaining Time) - Tiempo restante más corto
+
 t_pcb* planificar_corto_plazo_con_srt(){
     return NULL;
 }
@@ -76,6 +114,12 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
     log_debug(parametros->logger, "Ejecutando proceso <PID>: %d", parametros->proceso->pid);
     enviar_proceso_a_cpu(parametros->cpu, parametros->proceso);
+
+    //if(motivo_desalojo != M_INIT_PROC){ Este es el que va. Por ahora comentado hasta haber implementado dump memory y quitar su recursividad
+    //if(motivo_desalojo != M_INIT_PROC && motivo_desalojo == M_DUMP_MEMORY){
+    if(parametros->proceso->bandera_init_proc == false){
+        parametros->proceso->temporizador_exec_sjf = temporal_create();
+    }
 
     t_package* paquete = recibir_paquete(parametros->cpu->socket);
     if (paquete->codigo_operacion != MOTIVO_DESALOJO){
@@ -111,11 +155,17 @@ void* ejecutar_proceso(void* parametros_a_castear){
             nombre_io = (char*)list_get(datos, 3);
             tiempo_uso = atoi((char*)list_get(datos, 4));
             atender_peticion_IO(nombre_io, tiempo_uso, parametros);
+
+            temporal_stop (parametros->proceso->temporizador_exec_sjf);
+            double rafaga_real = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
+            //Calculo para la siguiente estimacion
+            parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
             break;
         case M_INIT_PROC:
             nombre_archivo = (char*)list_get(datos, 3);
             tamanio_archivo = atoi((char*)list_get(datos, 4));
             crear_pcb(nombre_archivo, tamanio_archivo, parametros->logger);
+            parametros->proceso->bandera_init_proc = true;
             //Para devolver el control a la CPU y seguir las instrucciones restantes
             ejecutar_proceso(parametros);
             break;
@@ -133,6 +183,8 @@ void* ejecutar_proceso(void* parametros_a_castear){
             //pthread_detach(thread_dump);
 
             //Hasta haber implementado la parte de memoria y creacion de archivo de dump, no creo desalojo y devuelvo control a cpu
+
+            parametros->proceso->bandera_init_proc = true; //momentaneamente. quitar este y ejecutar_proceso dspues de implementar dump
             ejecutar_proceso(parametros);
             break;
         case M_EXIT:
@@ -150,6 +202,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
             finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
             break;
     }
+    parametros->proceso->bandera_init_proc = false;
 
     list_destroy_and_destroy_elements(datos, free);
     eliminar_paquete(paquete);

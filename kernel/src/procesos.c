@@ -29,8 +29,11 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->archivo = string_duplicate(archivo);
     pcb->tamanio = tamanio;
     pcb->estado = NEW;
-    //pcb->temporal = NULL;
     pcb->motivo_bloqueo = NONE;
+
+    pcb->temporizador_exec_sjf = NULL;
+    pcb->estimacion_actual = estimacion_inicial;
+    pcb->bandera_init_proc = false;
 
     pid_counter++;
     encolar_en_new(pcb, logger);

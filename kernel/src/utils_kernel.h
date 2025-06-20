@@ -13,7 +13,8 @@ extern char* puerto_escucha_interrupt;
 extern char* puerto_escucha_io;
 extern char* algoritmo_corto_plazo;
 extern char* algoritmo_ingreso_a_ready;
-extern char* alfa;
+extern float alfa;
+extern double estimacion_inicial;
 extern char* tiempo_suspension;
 extern char* log_level;
 
