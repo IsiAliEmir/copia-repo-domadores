@@ -32,8 +32,9 @@ t_pcb* planificar_corto_plazo_con_srt();
 
 void* ejecutar_proceso(void*);
 void finalizar_proceso(t_log*, int, int);
+void finalizar_proceso_modificado(t_log*, int);
 
-// funciones de IO
+// IO
 int lanzar_manejador_mensajes_IO(void);
 void* atender_mensajes_IO(void*);
 void atender_peticion_IO(char*, int, struct_parametros_ejecutar_proceso*);

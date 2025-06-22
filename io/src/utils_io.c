@@ -77,8 +77,8 @@ void esperar_peticiones()
         esperar_tiempo(&tiempo);
 
         log_warning(logger_IO, "Se recibio una peticion de IO.");
-        log_info(logger_IO, "PID: %d - Inicio de IO - Tiempo: %d.", PID, tiempo);
-        usleep(tiempo); // en microsegundos.
+        log_info(logger_IO, "PID: %d - Inicio de IO - Tiempo: %d ms.", PID, tiempo);
+        usleep(tiempo*1000); // usleep() espera microsegundos.
         log_info(logger_IO, "PID: %d - Fin de IO.", PID);
 
         enviar_aviso_fin_de_IO();
@@ -104,7 +104,7 @@ void esperar_PID(int* buffer_PID)
     // log_debug(logger_IO, "Se recibieron %d bytes.", bytes_recibidos);
 }
 
-void esperar_tiempo(int* buffer_tiempo)
+void esperar_tiempo(int* buffer_tiempo) // en milisegundos.
 {
     int bytes_recibidos = -1;
 

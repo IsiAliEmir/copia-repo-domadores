@@ -1,10 +1,9 @@
 #ifndef COMUNICACION_CON_IO_H
 #define COMUNICACION_CON_IO_H
 
-#define CANT_LISTAS_IO 3
-#define CANT_MUTEXES_IO 3
+#define CANT_LISTAS_IO 4
+#define CANT_MUTEXES_IO 4
 #define CANT_SEMAFOROS_IO 2
-#define CANT_MANEJADORES 2
 #define TAM_MAX_ID 50
 
 #include <utils/utils.h>
@@ -19,14 +18,14 @@ typedef struct{
     char* ID;
     int fd_conexion;
     t_estado_IO estado;
-    t_pcb* proceso_ejecutando;
-    t_list* procesos_esperando;
+    int PID_ejecutando;
+    t_list* PIDs_esperando;
 } t_dispositivo_IO;
 
 typedef struct{
     char* ID_dispositivo;
     int tiempo_de_uso;
-    t_pcb* proceso_solicitante;
+    int PID;
 } t_peticion_IO;
 
 typedef enum{
@@ -41,13 +40,15 @@ typedef struct{
 } t_mensaje_IO;
 
 extern t_list* dispositivos_IO;
-extern t_list* peticiones_IO;
 extern t_list* mensajes_IO;
+extern t_list* peticiones_IO;
+extern t_list* peticiones_pendientes;
 extern t_list** listas_IO[CANT_LISTAS_IO];
 
 extern pthread_mutex_t mutex_dispositivos_IO;
-extern pthread_mutex_t mutex_peticiones_IO;
 extern pthread_mutex_t mutex_mensajes_IO;
+extern pthread_mutex_t mutex_peticiones_IO;
+extern pthread_mutex_t mutex_peticiones_pendientes;
 extern pthread_mutex_t* mutexes_IO[CANT_MUTEXES_IO];
 
 extern sem_t hay_mensaje_IO;
@@ -69,8 +70,12 @@ char* esperar_ID(int);
 int lanzar_manejador_peticiones_IO(void);
 void* atender_peticiones_IO (void*);
 int enviar_peticion_IO(t_peticion_IO*, int);
-t_peticion_IO* crear_peticion_IO(char*, int, t_pcb*);
+t_peticion_IO* crear_peticion_IO(char*, int, int);
 void destruir_peticion_IO(void*);
+void mostrar_peticiones_pendientes(void);
+void imprimir_peticion(void*);
+t_peticion_IO* buscar_peticion_pendiente_por_PID(int);
+int atender_peticion_pendiente_por_PID(int);
 
 // mensajes
 int lanzar_receptor_mensajes_IO(t_dispositivo_IO*);
@@ -84,10 +89,16 @@ t_dispositivo_IO* crear_dispositivo(char*, int);
 void registrar_dispositivo(t_dispositivo_IO*);
 void mostrar_dispositivos(void);
 void imprimir_dispositivo(void*);
+void mostrar_PIDs_esperando(t_dispositivo_IO*);
+void imprimir_PIDs_esperando(void*);
 t_dispositivo_IO* buscar_dispositivo_por_ID(char*);
+t_dispositivo_IO* buscar_instancia_anterior_por_ID(char*);
+t_dispositivo_IO* buscar_otra_instancia(t_dispositivo_IO*);
+void transferir_procesos_en_espera(t_dispositivo_IO*, t_dispositivo_IO*);
 void destruir_dispositivo(void*);
 
-// otros
-void destruir_proceso(void*);
+// test (descartar luego)
+t_dispositivo_IO* agregar_impresora_1(void);
+t_dispositivo_IO* agregar_impresora_2(void);
 
 #endif
