@@ -73,7 +73,7 @@ char* obtener_estado_proceso(t_estado);
 char* obtener_codigo_operacion_en_string(op_code);
 
 void encolar_en_new(t_pcb*,  t_log*);
-void encolar_en_ready(t_pcb*,  t_log*);
+//void encolar_en_ready(t_pcb*,  t_log*);
 void encolar_en_blocked(t_pcb*,  t_log*, t_motivo_desalojo);
 
 void desencolar_proceso_de_donde_este(t_pcb*);
@@ -81,5 +81,11 @@ void desencolar_proceso_de_donde_este(t_pcb*);
 bool iniciar_peticion_memoria(t_pcb*, int);
 
 t_pcb* crear_pcb_desde_susp_ready(char*, int, t_log*);
+
+void desencolar_de_blocked(t_pcb*);
+void mostrar_cola_blocked(void);
+void encolar_en_ready(t_pcb*);
+void mostrar_cola_ready(void);
+void imprimir_proceso(void*);
 
 #endif /* PROCESOS_H_ */

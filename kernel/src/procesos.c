@@ -131,7 +131,6 @@ char* obtener_estado_proceso(t_estado estado){
             estado_str = "EXIT";
             break;
     }
-
     return estado_str;
 }
 
@@ -150,7 +149,6 @@ char* obtener_codigo_operacion_en_string(op_code codigo_operacion){
     }
     return cod_op;
 }
-
 
 void encolar_en_new(t_pcb* proceso, t_log* logger){
     proceso->estado = NEW;
@@ -232,4 +230,69 @@ t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
     encolar_en_susp_ready(pcb, logger);
     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
     return pcb;
+}
+
+// Ali: agrego algunas funcioncitas auxiliares.
+
+void desencolar_de_blocked(t_pcb* proceso)
+{
+    if(list_is_empty(cola_blocked))
+    {
+        log_error(logger_kernel, "No hay procesos en la cola de blocked.");
+        return;
+    }
+    pthread_mutex_lock(&mutex_blocked);
+    bool removido = list_remove_element(cola_blocked, proceso);
+    pthread_mutex_unlock(&mutex_blocked);
+
+    if(removido) return;
+    log_error(logger_kernel, "No se encontro el proceso en la cola de blocked.");
+}
+
+void encolar_en_ready(t_pcb* proceso)
+{
+    if(proceso == NULL)
+    {
+        log_error(logger_kernel, "El proceso no existe.");
+        return;
+    }
+    proceso->estado = READY;
+
+    pthread_mutex_lock(&mutex_ready);
+    list_add(cola_ready, proceso);
+    pthread_mutex_unlock(&mutex_ready);
+
+    sem_post(&sem_nuevo_proceso_en_ready); // TEST: se sigue ejecutando desde el plani desp de esto??
+}
+
+void mostrar_cola_ready()
+{
+	if(list_is_empty(cola_ready))
+	{
+		log_debug(logger_kernel, "No hay procesos en READY.");
+		return;
+	}
+	log_debug(logger_kernel, "Procesos en READY:");
+	list_iterate(cola_ready, imprimir_proceso);
+}
+
+void mostrar_cola_blocked()
+{
+	if(list_is_empty(cola_blocked))
+	{
+		log_debug(logger_kernel, "No hay procesos en BLOCKED.");
+		return;
+	}
+	log_debug(logger_kernel, "Procesos en BLOCKED:");
+	list_iterate(cola_blocked, imprimir_proceso);
+}
+
+// Precondicion: el proceso existe (ptr != NULL).
+void imprimir_proceso(void* ptr)
+{
+	t_pcb* proceso = (t_pcb*)ptr;
+	log_debug(logger_kernel, "- proceso: %p", proceso);
+	log_debug(logger_kernel, "- PID: %d", proceso->pid);
+    log_debug(logger_kernel, "- estado: %s", obtener_estado_proceso(proceso->estado));
+	log_debug(logger_kernel, "----------------------------");
 }

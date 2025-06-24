@@ -13,6 +13,8 @@ struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_plan
     sem_wait(&sem_nuevo_proceso_en_ready);
     sem_wait(&sem_cpu_disponible);
 
+    log_warning(logger_kernel, "Hola encontre un proceso en READY.");
+
     pthread_mutex_lock(&mutex_cpu_disponible);
     t_cpu_conexion* cpu = list_remove(lista_cpus, 0);
     pthread_mutex_unlock(&mutex_cpu_disponible);
@@ -154,7 +156,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
         case M_IO:
             nombre_io = (char*)list_get(datos, 3);
             tiempo_uso = atoi((char*)list_get(datos, 4)); // en milisegundos.
-            atender_peticion_IO(nombre_io, tiempo_uso, parametros);
+            atender_peticion_IO(nombre_io, tiempo_uso, parametros->proceso->pid);
 
             temporal_stop (parametros->proceso->temporizador_exec_sjf);
             double rafaga_real = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
@@ -211,47 +213,50 @@ void* ejecutar_proceso(void* parametros_a_castear){
     return NULL;
 }
 
-// Se podria refactorizar para que reciba solo los parametros necesarios (en vez de todo el struct).
-void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, struct_parametros_ejecutar_proceso* parametros)
+void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
 {
-    t_peticion_IO* peticion = crear_peticion_IO(ID_dispositivo, tiempo_de_uso, parametros->proceso->pid);
-    imprimir_peticion(peticion);
-
+    t_pcb* proceso = buscar_proceso_por_pid(pid);
     t_dispositivo_IO* disp = buscar_dispositivo_por_ID(ID_dispositivo);
     if(disp == NULL)
     {
         log_debug(logger_kernel, "El dispositivo solicitado no existe. Finalizando proceso.");
-        finalizar_proceso_modificado(logger_kernel, parametros->proceso->pid);
+        finalizar_proceso_modificado(logger_kernel, proceso->pid);
+        return;
     }
-    else if(disp->estado == OCUPADO)
+    t_peticion_IO* peticion = crear_peticion_IO(ID_dispositivo, tiempo_de_uso, pid);
+    switch(disp->estado)
     {
-        log_debug(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO. Cargando peticion pendiente.");
-        encolar_en_blocked(parametros->proceso, logger_kernel, M_IO);
+        case LIBRE:
+            log_debug(logger_kernel, "El dispositivo solicitado existe y esta LIBRE. Cargando peticion.");
 
-        int* pid_ptr = malloc(sizeof(int)); // se libera al destruir la lista de PIDs_esperando (o sea al destruir el disp).
-        *pid_ptr = parametros->proceso->pid;
-        list_add(disp->PIDs_esperando, pid_ptr); // agrego el PID actual a la lista de espera (necesito que sea un int*).
-        
-        pthread_mutex_lock(&mutex_peticiones_pendientes);
-        list_add(peticiones_pendientes, peticion);
-        pthread_mutex_unlock(&mutex_peticiones_pendientes);
+            cargar_peticion_IO(peticion);
+            imprimir_peticion(peticion); // debug.
+
+            encolar_en_blocked(proceso, logger_kernel, M_IO);
+            imprimir_proceso(proceso); // debug.
+
+            agregar_PID_ejecutando(disp, proceso->pid);
+            imprimir_dispositivo(disp); // debug.
+
+            sem_post(&hay_peticion_IO);
+            break;
+
+        case OCUPADO:
+            log_debug(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO. Cargando peticion pendiente.");
+
+            cargar_peticion_pendiente(peticion);
+            mostrar_peticiones_pendientes(); // debug.
+            
+            encolar_en_blocked(proceso, logger_kernel, M_IO);
+            imprimir_proceso(proceso); // debug.
+
+            agregar_PID_esperando(disp, proceso->pid);
+            imprimir_dispositivo(disp); // debug.
+            break;
+
+        default:
+            log_error(logger_kernel, "El dispositivo solicitado existe pero su estado actual es desconocido.");
     }
-    else if(disp->estado == LIBRE)
-    {
-        log_debug(logger_kernel, "El dispositivo solicitado existe y esta LIBRE.");
-        encolar_en_blocked(parametros->proceso, logger_kernel, M_IO);
-
-        disp->PID_ejecutando = parametros->proceso->pid; // guardo el PID actual en PID_ejecutando.
-        disp->estado = OCUPADO;
-
-        imprimir_dispositivo(disp); // para debug.
-
-        pthread_mutex_lock(&mutex_peticiones_IO);
-	    list_add(peticiones_IO, peticion);
-	    pthread_mutex_unlock(&mutex_peticiones_IO);
-
-        sem_post(&hay_peticion_IO);
-    } 
 }
 // Poscondicion: segun disponibilidad del disp solicitado, el proceso pasa a EXIT o BLOCKED y se carga una nueva peticion (actual o en pendientes).
 
@@ -293,16 +298,12 @@ void* atender_mensajes_IO(void* arg)
         {
             case FIN_DE_IO:
                 log_warning(logger_kernel, "Llego un mensaje de FIN DE IO del dispositivo '%s'.", disp->ID);
+                t_pcb* proceso = buscar_proceso_por_pid(disp->PID_ejecutando);
+                
+                desencolar_de_blocked(proceso);
 
                 log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", disp->PID_ejecutando);
-                t_pcb* proceso = buscar_proceso_por_pid(disp->PID_ejecutando);
-                proceso->estado = READY;
-
-                pthread_mutex_lock(&mutex_ready);
-                list_add(cola_ready, proceso);
-                pthread_mutex_unlock(&mutex_ready);
-
-                sem_post(&sem_nuevo_proceso_en_ready); // TEST: validar que se sigue ejecutando desde el plani!
+                encolar_en_ready(proceso);
 
                 disp->PID_ejecutando = -1;
                 disp->estado = LIBRE;
@@ -315,8 +316,8 @@ void* atender_mensajes_IO(void* arg)
                     if((atender_peticion_pendiente_por_PID(disp->PID_ejecutando)) == -1)
                         log_error(logger_kernel, "El proceso no tiene ninguna peticion pendiente."); // deberia tener!
                 }
-                imprimir_dispositivo(disp); // para debug.
-
+                imprimir_dispositivo(disp); // debug.
+                imprimir_proceso(proceso); // debug.
                 destruir_mensaje_IO(mensaje);
                 break;
                 // TEST: encolar uno o mas procesos en el mismo disp y validar que se van ejecutando con cada FIN DE IO.
@@ -340,7 +341,7 @@ void* atender_mensajes_IO(void* arg)
                 pthread_mutex_unlock(&mutex_dispositivos_IO);
                 
                 destruir_dispositivo(disp); // y lo destruyo (la copia local se borra sola al hacer return).
-                mostrar_dispositivos(); // para debug.
+                mostrar_dispositivos(); // debug.
 
                 destruir_mensaje_IO(mensaje);
                 break;
@@ -358,7 +359,7 @@ void* atender_mensajes_IO(void* arg)
                     if((atender_peticion_pendiente_por_PID(disp->PID_ejecutando)) == -1)
                         log_error(logger_kernel, "El proceso no tiene ninguna peticion pendiente.");
                 }
-                mostrar_dispositivos(); // para debug.
+                mostrar_dispositivos(); // debug.
                 destruir_mensaje_IO(mensaje);
                 break;
 

@@ -16,7 +16,7 @@ int hs_server_to_module_get_type(int socket_client, hs_code hs_module_origin, t_
 
     // Chequeo si es el modulo se desconecta
     if (HS_Recv_B == HSOK){
-        log_info(logger, "Handshake valido - Conexion aceptada");
+        //log_info(logger, "Handshake valido - Conexion aceptada");
         return HS_Recv_A;
     }
     else{
@@ -39,7 +39,7 @@ bool hs_client_to_module_valid(int socket_server, hs_code hs_module_origin, hs_c
 
     // Chequeo si es el modulo que espero
     if (HS_Recv_A == HS_Expected){
-        log_info(logger, "Handshake valido - Conexion aceptada");
+        //log_info(logger, "Handshake valido - Conexion aceptada");
         HS_Send_A = HSOK;
     }
     else{

@@ -90,10 +90,10 @@ int main(int argc, char* argv[]){
 
 	presionar_enter(logger_kernel);
 
-    log_info(logger_kernel, "Inicio de planificador de largo plazo");
+    log_info(logger_kernel, "Inicio de planificador de largo plazo.");
     pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
 
-	log_info(logger_kernel, "Inicio de planificador de corto plazo");
+	log_info(logger_kernel, "Inicio de planificador de corto plazo.");
 	pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
 
     pthread_join(thr_largo_plazo, NULL);
