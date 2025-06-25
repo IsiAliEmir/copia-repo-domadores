@@ -251,7 +251,7 @@ void desencolar_de_blocked(t_pcb* proceso)
 
 void encolar_en_ready(t_pcb* proceso)
 {
-    if(proceso == NULL)
+    if(!proceso)
     {
         log_error(logger_kernel, "El proceso no existe.");
         return;
@@ -287,10 +287,14 @@ void mostrar_cola_blocked()
 	list_iterate(cola_blocked, imprimir_proceso);
 }
 
-// Precondicion: el proceso existe (ptr != NULL).
 void imprimir_proceso(void* ptr)
 {
 	t_pcb* proceso = (t_pcb*)ptr;
+    if(!proceso)
+    {
+        log_error(logger_kernel, "El proceso no existe.");
+        return;
+    }
 	log_debug(logger_kernel, "- proceso: %p", proceso);
 	log_debug(logger_kernel, "- PID: %d", proceso->pid);
     log_debug(logger_kernel, "- estado: %s", obtener_estado_proceso(proceso->estado));

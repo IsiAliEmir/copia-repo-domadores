@@ -68,28 +68,30 @@ char* esperar_ID(int);
 
 // peticiones
 int lanzar_manejador_peticiones_IO(void);
-void* atender_peticiones_IO (void*);
+void* escuchar_peticiones_IO(void*);
 int enviar_peticion_IO(t_peticion_IO*, int);
 t_peticion_IO* crear_peticion_IO(char*, int, int);
 void cargar_peticion_IO(t_peticion_IO*);
 void cargar_peticion_pendiente(t_peticion_IO*);
+void quitar_peticion_pendiente(t_peticion_IO*);
 void destruir_peticion_IO(void*);
 void mostrar_peticiones_pendientes(void);
 void imprimir_peticion_pendiente(void*);
 void imprimir_peticion(t_peticion_IO*);
-t_peticion_IO* buscar_peticion_pendiente_por_PID(int);
-int atender_peticion_pendiente_por_PID(int);
+t_peticion_IO* buscar_peticion_pendiente(int);
 
 // mensajes
 int lanzar_receptor_mensajes_IO(t_dispositivo_IO*);
-void* escuchar_mensajes_IO (void*);
+void* escuchar_mensajes_IO(void*);
 t_codigo_mensaje_IO esperar_codigo_mensaje_IO(int);
 t_mensaje_IO* crear_mensaje_IO(char*, t_codigo_mensaje_IO);
+void cargar_mensaje_IO(t_mensaje_IO*);
 void destruir_mensaje_IO(void*);
 
 // dispositivos
 t_dispositivo_IO* crear_dispositivo(char*, int);
-void registrar_dispositivo(t_dispositivo_IO*);
+void cargar_dispositivo(t_dispositivo_IO*);
+void quitar_dispositivo(t_dispositivo_IO*);
 void mostrar_dispositivos(void);
 void imprimir_dispositivo(void*);
 char* mostrar_estado_disp(t_estado_IO);
@@ -98,13 +100,15 @@ void imprimir_PIDs_esperando(void*);
 t_dispositivo_IO* buscar_dispositivo_por_ID(char*);
 t_dispositivo_IO* buscar_instancia_anterior_por_ID(char*);
 t_dispositivo_IO* buscar_otra_instancia(t_dispositivo_IO*);
-void agregar_PID_ejecutando(t_dispositivo_IO*, int);
-void agregar_PID_esperando(t_dispositivo_IO*, int);
+void poner_a_ejecutar(t_dispositivo_IO*, int);
+void poner_en_cola_de_espera(t_dispositivo_IO*, int);
 void transferir_procesos_en_espera(t_dispositivo_IO*, t_dispositivo_IO*);
+void transferir_primer_proceso_en_espera(t_dispositivo_IO*, t_dispositivo_IO*);
+void poner_a_ejecutar_primero_en_cola(t_dispositivo_IO*);
 void destruir_dispositivo(void*);
 
 // test (descartar luego)
-t_dispositivo_IO* agregar_impresora_1(void);
-t_dispositivo_IO* agregar_impresora_2(void);
+t_dispositivo_IO* cargar_impresora_ocupada(void);
+t_dispositivo_IO* cargar_impresora_libre(void);
 
 #endif
