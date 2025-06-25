@@ -115,6 +115,7 @@ void* atender_solicitudes_IO(void* arg)
 		t_dispositivo_IO* disp = crear_dispositivo(ID_dispositivo, fd_conexion);
 		free(ID_dispositivo); // libero el espacio alocado por esperar_ID().
 		cargar_dispositivo(disp);
+		log_warning(logger_kernel, "Se registro una NUEVA CONEXION de disp de IO (%s).", disp->ID);
 		cargar_mensaje_IO(crear_mensaje_IO(disp->ID, NUEVA_CONEXION));
 		sem_post(&hay_mensaje_IO);
 
@@ -186,6 +187,7 @@ void* escuchar_mensajes_IO (void* arg)
 		switch(cod)
 		{
 			case FIN_DE_IO:
+				log_warning(logger_kernel, "Se recibio un aviso de FIN DE IO (%s).", disp->ID);
 				cargar_mensaje_IO(crear_mensaje_IO(disp->ID, cod));
 				sem_post(&hay_mensaje_IO);
 				break; // sigo escuchando mensajes del dispositivo.
@@ -193,6 +195,7 @@ void* escuchar_mensajes_IO (void* arg)
 		    case DESCONEXION: 
 				// NOTA: cuando agreguemos manejo de señales, separar este caso del default.
 			default:
+				log_warning(logger_kernel, "Se recibio un aviso de DESCONEXION (%s).", disp->ID);
 				cargar_mensaje_IO(crear_mensaje_IO(disp->ID, DESCONEXION));
 				sem_post(&hay_mensaje_IO);
 				return NULL; // dejo de escuchar mensajes del dispositivo (cierro el hilo), pero aun no lo destruyo.
@@ -413,21 +416,7 @@ t_dispositivo_IO* buscar_dispositivo_por_ID(char* ID_buscado)
     return NULL;
 }
 // Poscondicion: devuelve el ultimo dispositivo de la lista cuyo ID coincide con el buscado.
-// Este orden de recorrido evita devolver instancias anteriores cuando se busca por ID un dispositivo recien conectado.
-
-// Precondicion: el disp de referencia esta al final de la lista.
-t_dispositivo_IO* buscar_instancia_anterior_por_ID(char* ID_buscado)
-{
-    t_dispositivo_IO* instancia;
-    for(int i=0; i < list_size(dispositivos_IO)-1; i++) // le resto 1 para no devolver el mismo disp.
-    {
-        instancia = (t_dispositivo_IO*)list_get(dispositivos_IO, i);
-        if(instancia && !strcmp(instancia->ID, ID_buscado))
-            return instancia;
-    }
-    return NULL;
-}
-// Poscondicion: devuelve una instancia anterior del disp de referencia, o NULL si no la hay.
+// Este orden de recorrido evita devolver instancias anteriores cuando se busca por ID un dispositivo recien conectado (porque está al final).
 
 t_dispositivo_IO* buscar_otra_instancia(t_dispositivo_IO* disp)
 {
@@ -494,34 +483,6 @@ void transferir_procesos_en_espera(t_dispositivo_IO* fuente, t_dispositivo_IO* d
 	imprimir_dispositivo(impresora_1);
 	imprimir_dispositivo(impresora_2);
 */
-
-void transferir_primer_proceso_en_espera(t_dispositivo_IO* fuente, t_dispositivo_IO* destino)
-{
-    if(!fuente || !destino)
-    {
-        log_error(logger_kernel, "Alguno de los dos dispositivos no existe.");
-        return;
-    }
-    if(list_is_empty(fuente->PIDs_esperando))
-    {
-        log_error(logger_kernel, "El dispositivo fuente no tiene procesos en espera.");
-        return;
-    }
-	int* PID_a_transferir = malloc(sizeof(int)); // se libera al destruir el dispositivo (y con él, su cola de procesos en espera).
-	*PID_a_transferir = *(int*)list_remove(fuente->PIDs_esperando, 0); // quita el primero.
-	list_add(destino->PIDs_esperando, PID_a_transferir); // lo transfiere como copia independiente (solo copia el contenido). NO LIBERAR.
-}
-
-void poner_a_ejecutar_primero_en_cola(t_dispositivo_IO* disp)
-{
-	if(list_is_empty(disp->PIDs_esperando))
-	{
-		log_error(logger_kernel, "El disp no tiene ningun proceso en espera.");
-		return;
-	}
-	int PID_a_ejecutar = *(int*)(list_remove(disp->PIDs_esperando, 0));
-	poner_a_ejecutar(disp, PID_a_ejecutar); // ya lo pone en OCUPADO.
-}
 
 t_dispositivo_IO* cargar_impresora_ocupada()
 {

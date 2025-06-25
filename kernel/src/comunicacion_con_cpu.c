@@ -26,4 +26,3 @@ void enviar_proceso_a_cpu(t_cpu_conexion* cpu, t_pcb* proceso){
     enviar_paquete(paquete, cpu->socket);
     eliminar_paquete(paquete);
 }
-

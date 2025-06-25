@@ -238,7 +238,7 @@ void desencolar_de_blocked(t_pcb* proceso)
 {
     if(list_is_empty(cola_blocked))
     {
-        log_error(logger_kernel, "No hay procesos en la cola de blocked.");
+        log_error(logger_kernel, "No hay procesos en la cola de BLOCKED.");
         return;
     }
     pthread_mutex_lock(&mutex_blocked);
@@ -246,7 +246,7 @@ void desencolar_de_blocked(t_pcb* proceso)
     pthread_mutex_unlock(&mutex_blocked);
 
     if(removido) return;
-    log_error(logger_kernel, "No se encontro el proceso en la cola de blocked.");
+    log_error(logger_kernel, "No se encontro el proceso en la cola de BLOCKED.");
 }
 
 void encolar_en_ready(t_pcb* proceso)
@@ -262,7 +262,7 @@ void encolar_en_ready(t_pcb* proceso)
     list_add(cola_ready, proceso);
     pthread_mutex_unlock(&mutex_ready);
 
-    sem_post(&sem_nuevo_proceso_en_ready); // TEST: se sigue ejecutando desde el plani desp de esto??
+    sem_post(&sem_nuevo_proceso_en_ready);
 }
 
 void mostrar_cola_ready()

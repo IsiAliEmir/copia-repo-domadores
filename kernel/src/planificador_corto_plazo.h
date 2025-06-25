@@ -33,11 +33,13 @@ t_pcb* planificar_corto_plazo_con_srt();
 void* ejecutar_proceso(void*);
 void finalizar_proceso(t_log*, int, int);
 void finalizar_proceso_modificado(t_log*, int);
+void cargar_cpu_disponible(t_cpu_conexion*);
 
 // IO
 int lanzar_manejador_mensajes_IO(void);
 void* atender_mensajes_IO(void*);
 void atender_peticion_IO(char*, int, int);
+void atender_peticion_pendiente(int);
 
 void dump_memory();
 

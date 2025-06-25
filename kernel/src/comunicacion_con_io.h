@@ -98,13 +98,10 @@ char* mostrar_estado_disp(t_estado_IO);
 void mostrar_PIDs_esperando(t_dispositivo_IO*);
 void imprimir_PIDs_esperando(void*);
 t_dispositivo_IO* buscar_dispositivo_por_ID(char*);
-t_dispositivo_IO* buscar_instancia_anterior_por_ID(char*);
 t_dispositivo_IO* buscar_otra_instancia(t_dispositivo_IO*);
 void poner_a_ejecutar(t_dispositivo_IO*, int);
 void poner_en_cola_de_espera(t_dispositivo_IO*, int);
 void transferir_procesos_en_espera(t_dispositivo_IO*, t_dispositivo_IO*);
-void transferir_primer_proceso_en_espera(t_dispositivo_IO*, t_dispositivo_IO*);
-void poner_a_ejecutar_primero_en_cola(t_dispositivo_IO*);
 void destruir_dispositivo(void*);
 
 // test (descartar luego)
