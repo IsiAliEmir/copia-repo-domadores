@@ -1,7 +1,7 @@
+#include "planificador_mediano_plazo.h"
 #include "planificador_corto_plazo.h"
 #include "comunicacion_con_io.h"
 
-pthread_t thr_corto_plazo;
 pthread_t thr_ejecucion_por_cpu;
 t_list* lista_hilos_ejecucion = NULL;
 t_list* lista_cpus = NULL;
@@ -303,13 +303,21 @@ void* atender_mensajes_IO(void* arg)
                     log_error(logger_kernel, "El proceso asociado (%d) no existe en el sistema.", disp->PID_ejecutando);
                     break;
                 }
-                log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", disp->PID_ejecutando);
-                desencolar_de_blocked(proceso);
-                encolar_en_ready(proceso);
-                imprimir_proceso(proceso); // debug.
+                if(proceso->estado == SUSP_BLOCKED)
+                {
+                    log_debug(logger_kernel, "El proceso estaba en SUSP_BLOCKED. Avisando al plani de mediano plazo.");
+                    cargar_suspendido_que_finalizo_IO(proceso);
+                    sem_post(&hay_suspendido_que_finalizo_IO);
+                }
+                else
+                {
+                    log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", proceso->pid);
+                    desencolar_de_blocked(proceso);
+                    encolar_en_ready(proceso);
+                    imprimir_proceso(proceso); // debug.
 
-                sem_post(&sem_nuevo_proceso_en_ready); // si la cpu está disponible, va a seguir ejecutando.
-
+                    sem_post(&sem_nuevo_proceso_en_ready); // si la cpu está disponible, va a seguir ejecutando.
+                }
                 if(list_is_empty(disp->PIDs_esperando))
                 {
                     disp->PID_ejecutando = -1;
@@ -388,7 +396,7 @@ void atender_peticion_pendiente(int pid)
     t_peticion_IO* peticion = buscar_peticion_pendiente(pid);
     if(!peticion)
     {
-        log_error(logger_kernel, "El proceso no tiene ninguna peticion pendiente.");
+        log_error(logger_kernel, "No se pudo atender la peticion pendiente asociada al PID ingresado (la peticion no existe).");
         return;
     }
     quitar_peticion_pendiente(peticion);
@@ -436,7 +444,7 @@ void cargar_cpu_disponible(t_cpu_conexion* cpu)
 {
     if(!cpu)
     {
-        log_error(logger_kernel, "La cpu ingresada es NULL.");
+        log_error(logger_kernel, "No se pudo cargar la CPU en disponibles (no existe).");
         return;
     }
     pthread_mutex_lock(&mutex_cpu_disponible);

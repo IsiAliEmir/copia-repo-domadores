@@ -12,8 +12,6 @@ typedef struct{
     t_log* logger;
 } struct_parametros_planificador_largo_plazo;
 
-extern pthread_t thr_largo_plazo;
-
 void presionar_enter(t_log*);
 bool es_de_menor_tamanio(void*, void*);
 void* ejecutar_planificador_largo_plazo(void*);

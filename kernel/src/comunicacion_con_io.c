@@ -24,9 +24,7 @@ sem_t* semaforos_IO[CANT_SEMAFOROS_IO] = {&hay_mensaje_IO, &hay_peticion_IO};
 // Socket de escucha global (es uno solo para todo el programa).
 int fd_escucha_IO = -1;
 
-
-/* 	RESUMEN
-
+/*
 1) iniciar_comunicacion_IO()
 
 	1.1) lanzar_manejador_solicitudes_IO() --> atender_solicitudes_IO() --> esperar_ID()
@@ -36,7 +34,6 @@ int fd_escucha_IO = -1;
 	1.2) lanzar_manejador_peticiones_IO() --> escuchar_peticiones_IO() --> enviar_peticion()
 
 2) finalizar_comunicacion_IO()
-
 */
 
 int iniciar_comunicacion_IO()
@@ -71,7 +68,7 @@ int finalizar_comunicacion_IO()
 }
 
 // -------------------------------------------------------------------------------------------------------------------------------------
-// ------------------------------------ Recepcion de solicitudes de CONEXION de dispositivos de IO ------------------------------------- 
+// Recepcion de solicitudes de CONEXION de dispositivos de IO 
 // -------------------------------------------------------------------------------------------------------------------------------------
 
 // Precondicion: todas las variables globales fueron debidamente inicializadas.

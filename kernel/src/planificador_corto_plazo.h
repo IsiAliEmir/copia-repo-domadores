@@ -6,7 +6,6 @@
 #include "procesos.h"
 #include "syscalls.h"
 
-extern pthread_t thr_corto_plazo;
 extern pthread_t thr_ejecucion_por_cpu;
 extern t_list* lista_hilos_ejecucion;
 extern t_list* lista_cpus;

@@ -13,7 +13,7 @@ char* algoritmo_corto_plazo = NULL;
 char* algoritmo_ingreso_a_ready = NULL;
 float alfa;
 double estimacion_inicial;
-char* tiempo_suspension = NULL;
+int tiempo_suspension = -1;
 char* log_level = NULL;
 
 void iniciar_programa()
@@ -53,7 +53,7 @@ void extraer_parametros_kernel()
     algoritmo_ingreso_a_ready = config_get_string_value(config_kernel, "ALGORITMO_INGRESO_A_READY");
     alfa = config_get_double_value(config_kernel, "ALFA");
     estimacion_inicial = config_get_double_value(config_kernel, "ESTIMACION_INICIAL");
-    tiempo_suspension = config_get_string_value(config_kernel, "TIEMPO_SUSPENSION");
+    tiempo_suspension = config_get_int_value(config_kernel, "TIEMPO_SUSPENSION");
     log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
 }
 

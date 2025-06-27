@@ -1,10 +1,11 @@
+#include <utils/structs_hs.h>
 #include "utils_kernel.h"
-#include "comunicacion_con_io.h"
+#include "procesos.h" //tiene serializar_mensajes.h adentro
 #include "planificador_largo_plazo.h"
 #include "planificador_corto_plazo.h"
-#include "procesos.h" //tiene serializar_mensajes.h adentro
-#include <utils/structs_hs.h>
+#include "planificador_mediano_plazo.h"
 #include "comunicacion_con_cpu.h"
+#include "comunicacion_con_io.h"
 
 int server_kernel_dispatch = -1;
 int server_kernel_interrupt = -1;
@@ -15,44 +16,36 @@ pthread_t thr_cpu_dispatch;
 pthread_t thr_server_kernel_interrupt;
 pthread_t thr_cpu_interrupt;
 
+pthread_t thr_largo_plazo;
+pthread_t thr_mediano_plazo;
+pthread_t thr_corto_plazo;
+
 void* comenzar_servidor_kernel_dispatch();
 //void* atender_dispatch_cpu(void*);
 void* comenzar_servidor_kernel_interrupt();
 void* atender_interrupt_cpu();
 void detach_hilo_ejecucion(void*);
 
-int main(int argc, char* argv[]){
+int main(int argc, char* argv[])
+{
 	iniciar_programa();
 	char* nombre_pseudocodigo_inicial = argv[1]; //strdup
 	char* tamanio_pseudocodigo_inicial_string = argv[2];
 	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string);
 
-	// -------------------------------------------------------
-	// Conexion con IO (como server)
-	// -------------------------------------------------------
-
 	log_trace(logger_kernel, "Inicio de comunicacion con dispositivos de IO.");
 	if(iniciar_comunicacion_IO() != 0)
 	{
 		log_error(logger_kernel, "No se pudo iniciar la comunicacion con dispositivos de IO.");
-		// manejar el error para que no siga con la ejecucion normal del planificador.
+		// manejar el error para que no siga con la ejecucion normal del planificador?
 	}
 	if((lanzar_manejador_mensajes_IO()) != 0)
     {
         log_error(logger_kernel, "No se pudo lanzar el hilo manejador de mensajes de IO.");
-        // manejar el error para que no siga con la ejecucion normal del planificador.
+        // manejar el error para que no siga con la ejecucion normal del planificador?
     }
 
-	// -------------------------------------------------------
-	// Conexion con CPU (Dispatch) (como server)
-	// -------------------------------------------------------
-
 	pthread_create(&thr_server_kernel_dispatch, 0, comenzar_servidor_kernel_dispatch, NULL);
-
-	// -------------------------------------------------------
-	// Conexion con CPU (Interrupt) (como server)
-	// -------------------------------------------------------
-
 	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
 
 	// -------------------------------------------------------
@@ -72,10 +65,12 @@ int main(int argc, char* argv[]){
 
 	lista_hilos_ejecucion = list_create();
 
-	//Parametros que utiliza el planificador de Largo PLazo (Algoritmo utilizado, socket memoria, logger)
+	//Parametros que utiliza el planificador de Largo Plazo (Algoritmo utilizado, socket memoria, logger)
 	struct_parametros_planificador_largo_plazo* p_largo_parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
 	p_largo_parametros->logger = logger_kernel;
+
+	char* p_mediano_parametro = strdup(algoritmo_ingreso_a_ready); // por ahora, creo que es lo unico que necesita.
 
 	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));
 	p_corto_parametros->algoritmo = strdup(algoritmo_corto_plazo);
@@ -90,24 +85,29 @@ int main(int argc, char* argv[]){
 
 	presionar_enter(logger_kernel);
 
-    log_info(logger_kernel, "Inicio de planificador de largo plazo.");
-    pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
+	// inicializar_planificadores()
+		log_trace(logger_kernel, "Inicio de planificador de largo plazo.");
+		pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
 
-	log_info(logger_kernel, "Inicio de planificador de corto plazo.");
-	pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
+		log_trace(logger_kernel, "Inicio de planificador de mediano plazo.");
+		pthread_create(&thr_mediano_plazo, 0, ejecutar_planificador_mediano_plazo, (void*)p_mediano_parametro);
 
-    pthread_join(thr_largo_plazo, NULL);
-	list_iterate(lista_hilos_ejecucion, detach_hilo_ejecucion);
-	pthread_join(thr_corto_plazo, NULL);
+		log_trace(logger_kernel, "Inicio de planificador de corto plazo.");
+		pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
 
-	free(p_largo_parametros->algoritmo);
-	free(p_largo_parametros);
+	// finalizar_planificadores()
+		pthread_join(thr_largo_plazo, NULL);
+		pthread_join(thr_mediano_plazo, NULL);
+		list_iterate(lista_hilos_ejecucion, detach_hilo_ejecucion);
+		pthread_join(thr_corto_plazo, NULL);
 
-	free(p_corto_parametros->algoritmo);
-	free(p_corto_parametros);
+		free(p_corto_parametros->algoritmo);
+		free(p_corto_parametros);
+		free(p_mediano_parametro);
+		free(p_largo_parametros->algoritmo);
+		free(p_largo_parametros);
 
 	finalizar_comunicacion_IO(); // manejar valor de retorno.
-
 	finalizar_programa();
 }
 

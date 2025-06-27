@@ -15,8 +15,12 @@ extern char* algoritmo_corto_plazo;
 extern char* algoritmo_ingreso_a_ready;
 extern float alfa;
 extern double estimacion_inicial;
-extern char* tiempo_suspension;
+extern int tiempo_suspension;
 extern char* log_level;
+
+extern pthread_t thr_largo_plazo;
+extern pthread_t thr_mediano_plazo;
+extern pthread_t thr_corto_plazo;
 
 void iniciar_programa(void);
 void crear_logger_kernel(void);

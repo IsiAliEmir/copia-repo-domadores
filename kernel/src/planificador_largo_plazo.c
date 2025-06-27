@@ -1,6 +1,5 @@
 #include "planificador_largo_plazo.h"
 
-pthread_t thr_largo_plazo;
 
 void presionar_enter(t_log* logger){
     char buffer[10];
@@ -12,13 +11,11 @@ void presionar_enter(t_log* logger){
 }
 //getchar().
 
-
 bool es_de_menor_tamanio(void* pcb1, void* pcb2){
     t_pcb* proceso1 = (t_pcb*) pcb1;
     t_pcb* proceso2 = (t_pcb*) pcb2;
     return proceso1->tamanio <= proceso2->tamanio;
 }
-
 
 /*--Refactor Mejor del Algoritmo de Largo PLazo--*/
 
