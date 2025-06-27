@@ -261,9 +261,8 @@ void encolar_en_ready(t_pcb* proceso)
     pthread_mutex_lock(&mutex_ready);
     list_add(cola_ready, proceso);
     pthread_mutex_unlock(&mutex_ready);
-
-    sem_post(&sem_nuevo_proceso_en_ready);
 }
+// Nota: dejo el sem_post(&sem_nuevo_proceso_en_ready) APARTE para reducir acoplamiento (permite flexibilidad).
 
 void mostrar_cola_ready()
 {
@@ -295,7 +294,7 @@ void imprimir_proceso(void* ptr)
         log_error(logger_kernel, "El proceso no existe.");
         return;
     }
-	log_debug(logger_kernel, "- proceso: %p", proceso);
+	//log_debug(logger_kernel, "- proceso: %p", proceso);
 	log_debug(logger_kernel, "- PID: %d", proceso->pid);
     log_debug(logger_kernel, "- estado: %s", obtener_estado_proceso(proceso->estado));
 	log_debug(logger_kernel, "----------------------------");

@@ -227,10 +227,12 @@ void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
             log_debug(logger_kernel, "El dispositivo solicitado existe y esta LIBRE. Cargando peticion.");
 
             cargar_peticion_IO(peticion);
-            encolar_en_blocked(proceso, logger_kernel, M_IO);
-            poner_a_ejecutar(disp, proceso->pid);
+            imprimir_peticion(peticion); // debug.
 
+            encolar_en_blocked(proceso, logger_kernel, M_IO);
             imprimir_proceso(proceso); // debug.
+
+            poner_a_ejecutar(disp, proceso->pid);
             imprimir_dispositivo(disp); // debug.
 
             sem_post(&hay_peticion_IO);
@@ -240,7 +242,7 @@ void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
             log_debug(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO. Cargando peticion pendiente.");
 
             cargar_peticion_pendiente(peticion);
-            mostrar_peticiones_pendientes(); // debug.
+            imprimir_peticion(peticion); // debug.
             
             encolar_en_blocked(proceso, logger_kernel, M_IO);
             imprimir_proceso(proceso); // debug.
@@ -293,7 +295,7 @@ void* atender_mensajes_IO(void* arg)
         switch(mensaje->codigo_mensaje)
         {
             case FIN_DE_IO:
-                log_debug(logger_kernel, "Atendiendo mensaje de FIN DE IO (%s).", disp->ID);
+                log_debug(logger_kernel, "Atendiendo mensaje de FIN DE IO.");
 
                 t_pcb* proceso = buscar_proceso_por_pid(disp->PID_ejecutando);
                 if(!proceso)
@@ -304,11 +306,15 @@ void* atender_mensajes_IO(void* arg)
                 log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", disp->PID_ejecutando);
                 desencolar_de_blocked(proceso);
                 encolar_en_ready(proceso);
+                imprimir_proceso(proceso); // debug.
+
+                sem_post(&sem_nuevo_proceso_en_ready); // si la cpu está disponible, va a seguir ejecutando.
 
                 if(list_is_empty(disp->PIDs_esperando))
                 {
                     disp->PID_ejecutando = -1;
                     disp->estado = LIBRE;
+                    imprimir_dispositivo(disp); // debug.
                 }
                 else
                 {
@@ -316,15 +322,15 @@ void* atender_mensajes_IO(void* arg)
                     int primero_en_cola = (*(int*)(list_remove(disp->PIDs_esperando, 0)));
 	                poner_a_ejecutar(disp, primero_en_cola);
                     atender_peticion_pendiente(disp->PID_ejecutando);
+
+                    imprimir_proceso(buscar_proceso_por_pid(disp->PID_ejecutando)); // debug.
+                    imprimir_dispositivo(disp); // debug.
                 }
-                imprimir_proceso(proceso); // debug.
-                imprimir_dispositivo(disp); // debug.
                 destruir_mensaje_IO(mensaje);
                 break;
-                // TEST: encolar dos o tres procesos REALES en el mismo disp y validar que se van ejecutando con cada FIN DE IO.
 
             case NUEVA_CONEXION:
-                log_debug(logger_kernel, "Atendiendo mensaje de NUEVA CONEXION (%s).", disp->ID);
+                log_debug(logger_kernel, "Atendiendo mensaje de NUEVA CONEXION.");
 
                 t_dispositivo_IO* instancia_anterior = buscar_otra_instancia(disp);
                 if(instancia_anterior != NULL && !list_is_empty(instancia_anterior->PIDs_esperando))
@@ -340,18 +346,27 @@ void* atender_mensajes_IO(void* arg)
                 break;
 
             case DESCONEXION:
-                log_debug(logger_kernel, "Atendiendo mensaje de DESCONEXION (%s).", disp->ID);
+                log_debug(logger_kernel, "Atendiendo mensaje de DESCONEXION.");
 
                 if((buscar_proceso_por_pid(disp->PID_ejecutando)) != NULL)
                 {
                     log_debug(logger_kernel, "El disp tenia un proceso ejecutando. Finalizando proceso.");
                     finalizar_proceso_modificado(logger_kernel, disp->PID_ejecutando);
                 }
-                t_dispositivo_IO* otra_instancia = buscar_otra_instancia(disp);
-                if(otra_instancia != NULL && !list_is_empty(disp->PIDs_esperando))
+                if(!list_is_empty(disp->PIDs_esperando))
                 {
-                    log_debug(logger_kernel, "Hay otra instancia del mismo disp. Transfiriendo procesos en cola de espera.");
-                    transferir_procesos_en_espera(disp, otra_instancia);
+                    log_debug(logger_kernel, "El disp tenia procesos en espera.");
+                    t_dispositivo_IO* otra_instancia = buscar_otra_instancia(disp);
+                    if(otra_instancia)
+                    {
+                        log_debug(logger_kernel, "Hay otra instancia del mismo disp. Transfiriendo procesos en cola de espera.");
+                        transferir_procesos_en_espera(disp, otra_instancia);
+                    }
+                    else
+                    {
+                        log_debug(logger_kernel, "No hay otras instancias del mismo disp. Finalizando procesos en cola de espera.");
+                        finalizar_procesos_en_espera(disp);
+                    }
                 }
                 quitar_dispositivo(disp);
                 destruir_dispositivo(disp);
@@ -360,7 +375,7 @@ void* atender_mensajes_IO(void* arg)
                 break;
 
             default:
-                log_error(logger_kernel, "Llego un mensaje de codigo desconocido del dispositivo '%s'.", disp->ID);
+                log_error(logger_kernel, "Codigo de mensaje desconocido.");
                 destruir_mensaje_IO(mensaje);
                 break;
         }
@@ -379,6 +394,54 @@ void atender_peticion_pendiente(int pid)
     quitar_peticion_pendiente(peticion);
     cargar_peticion_IO(peticion);
     sem_post(&hay_peticion_IO);
+}
+
+// Ali: agrego esta version temporalmente para no quitar la anterior.
+void finalizar_proceso_modificado(t_log* logger, int pid)
+{
+    t_pcb* proceso = buscar_proceso_por_pid(pid);
+    if(!proceso)
+    {
+        log_error(logger, "No se encontro ningun proceso en el sistema con ese PID.");
+        return;
+    }
+	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
+    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger);
+
+    t_package* paquete_peticion = crear_paquete(FINALIZAR_PROCESO, buffer_vacio());
+    agregar_a_paquete(paquete_peticion, &pid, sizeof(uint32_t));
+    enviar_paquete(paquete_peticion, fd_conexion_memoria);
+    eliminar_paquete(paquete_peticion);
+
+    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
+    if(paquete_respuesta->codigo_operacion == OK_MEMORIA)
+    {
+        log_info(logger, "## (%d) Pasa del estado %s al estado EXIT", proceso->pid, obtener_estado_proceso(proceso->estado));
+        proceso->estado = EXIT; // por ahora es trivial.
+        destruir_peticion_pendiente(proceso->pid);
+
+        log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
+        desencolar_proceso_de_donde_este(proceso);
+        free(proceso->archivo);
+        free(proceso);
+
+        sem_post(&sem_nuevo_proceso_o_finalizado);
+    }
+    eliminar_paquete(paquete_respuesta);
+    cerrar_socket(fd_conexion_memoria, logger);
+}
+
+// Ali: tal vez esta deberia ir en comunicacion_con_cpu.c
+void cargar_cpu_disponible(t_cpu_conexion* cpu)
+{
+    if(!cpu)
+    {
+        log_error(logger_kernel, "La cpu ingresada es NULL.");
+        return;
+    }
+    pthread_mutex_lock(&mutex_cpu_disponible);
+    list_add(lista_cpus, cpu);
+    pthread_mutex_unlock(&mutex_cpu_disponible);
 }
 
 void dump_memory(){}
@@ -418,52 +481,3 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
     close(fd_conexion_memoria);
 }
 
-// Ali: agrego esta version temporalmente para no quitar la anterior (con validacion, log de cambio de estado y sin socket_cpu).
-void finalizar_proceso_modificado(t_log* logger, int pid)
-{
-    t_pcb* proceso = buscar_proceso_por_pid(pid);
-    if(!proceso)
-    {
-        log_error(logger, "No se encontro ningun proceso en el sistema con ese PID.");
-        return;
-    }
-	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
-    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger);
-
-    t_package* paquete_peticion = crear_paquete(FINALIZAR_PROCESO, buffer_vacio());
-    agregar_a_paquete(paquete_peticion, &pid, sizeof(uint32_t));
-    enviar_paquete(paquete_peticion, fd_conexion_memoria);
-
-    eliminar_paquete(paquete_peticion);
-
-    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
-    op_code code_respuesta = paquete_respuesta->codigo_operacion;
-
-    if(code_respuesta == OK_MEMORIA)
-    {
-        log_info(logger, "## (%d) Pasa del estado %s al estado EXIT", proceso->pid, obtener_estado_proceso(proceso->estado));
-        proceso->estado = EXIT; // por ahora es trivial.
-
-        log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
-        desencolar_proceso_de_donde_este(proceso);
-        free(proceso->archivo);
-        free(proceso);
-
-        sem_post(&sem_nuevo_proceso_o_finalizado);
-    }
-    eliminar_paquete(paquete_respuesta);
-    cerrar_socket(fd_conexion_memoria, logger);
-}
-
-// Ali: tal vez esta deberia ir en comunicacion_con_cpu.c
-void cargar_cpu_disponible(t_cpu_conexion* cpu)
-{
-    if(!cpu)
-    {
-        log_error(logger_kernel, "La cpu ingresada es NULL.");
-        return;
-    }
-    pthread_mutex_lock(&mutex_cpu_disponible);
-    list_add(lista_cpus, cpu);
-    pthread_mutex_unlock(&mutex_cpu_disponible);
-}

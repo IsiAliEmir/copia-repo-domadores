@@ -74,6 +74,7 @@ t_peticion_IO* crear_peticion_IO(char*, int, int);
 void cargar_peticion_IO(t_peticion_IO*);
 void cargar_peticion_pendiente(t_peticion_IO*);
 void quitar_peticion_pendiente(t_peticion_IO*);
+void destruir_peticion_pendiente(int);
 void destruir_peticion_IO(void*);
 void mostrar_peticiones_pendientes(void);
 void imprimir_peticion_pendiente(void*);
@@ -102,6 +103,7 @@ t_dispositivo_IO* buscar_otra_instancia(t_dispositivo_IO*);
 void poner_a_ejecutar(t_dispositivo_IO*, int);
 void poner_en_cola_de_espera(t_dispositivo_IO*, int);
 void transferir_procesos_en_espera(t_dispositivo_IO*, t_dispositivo_IO*);
+void finalizar_procesos_en_espera(t_dispositivo_IO*);
 void destruir_dispositivo(void*);
 
 // test (descartar luego)
