@@ -3,19 +3,13 @@
 
 #include <stdlib.h> //malloc
 #include <commons/string.h> //Para funcion del string_duplicate()
-
 #include <commons/collections/list.h>
 #include <commons/temporal.h> //Manejo de tiempo con cronometro
-
+#include <commons/log.h>
 #include <pthread.h>
 #include <semaphore.h>
-
-#include <commons/log.h>
-
 #include <utils/serializar_mensajes.h>
-
 #include <utils/structs_hs.h>
-
 #include "utils_kernel.h"
 
 //#include <commons/collections/queue.h> Seria si solo necesitaramos implementar colas FIFO, en vez de listas ?
@@ -44,19 +38,20 @@ typedef struct{
     bool bandera_init_proc;
 } t_pcb;
 
-
 extern int pid_counter;
 
 extern t_list* cola_new;
-extern t_list* cola_susp_ready;
 extern t_list* cola_ready;
+extern t_list* cola_susp_ready;
 extern t_list* cola_blocked;
+extern t_list* cola_susp_blocked;
 extern t_list* procesos_existentes_en_sistema;
 
 extern pthread_mutex_t mutex_new;
-extern pthread_mutex_t mutex_susp_ready;
 extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_susp_ready;
 extern pthread_mutex_t mutex_blocked;
+extern pthread_mutex_t mutex_susp_blocked;
 extern pthread_mutex_t mutex_cpu_disponible;
 
 extern sem_t sem_nuevo_proceso_o_finalizado;
@@ -82,10 +77,11 @@ bool iniciar_peticion_memoria(t_pcb*, int);
 
 t_pcb* crear_pcb_desde_susp_ready(char*, int, t_log*);
 
-void desencolar_de_blocked(t_pcb*);
 void mostrar_cola_blocked(void);
 void encolar_en_ready(t_pcb*);
 void mostrar_cola_ready(void);
+void mostrar_existentes_en_sistema(void);
+void quitar_de_existentes_en_sistema(t_pcb*);
 void imprimir_proceso(void*);
 
 #endif /* PROCESOS_H_ */

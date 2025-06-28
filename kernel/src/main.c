@@ -29,6 +29,7 @@ void detach_hilo_ejecucion(void*);
 int main(int argc, char* argv[])
 {
 	iniciar_programa();
+
 	char* nombre_pseudocodigo_inicial = argv[1]; //strdup
 	char* tamanio_pseudocodigo_inicial_string = argv[2];
 	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string);
@@ -58,14 +59,14 @@ int main(int argc, char* argv[])
 	sem_init(&sem_cpu_disponible, 0, 0);
 
     cola_new = list_create();
-	cola_susp_ready = list_create();
 	cola_ready = list_create();
+	cola_susp_ready = list_create();
 	cola_blocked = list_create();
+	cola_susp_blocked = list_create();
     procesos_existentes_en_sistema = list_create();
 
 	lista_hilos_ejecucion = list_create();
 
-	//Parametros que utiliza el planificador de Largo Plazo (Algoritmo utilizado, socket memoria, logger)
 	struct_parametros_planificador_largo_plazo* p_largo_parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
 	p_largo_parametros->logger = logger_kernel;

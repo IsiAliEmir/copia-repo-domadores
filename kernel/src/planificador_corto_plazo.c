@@ -192,13 +192,13 @@ void* ejecutar_proceso(void* parametros_a_castear){
             ejecutar_proceso(parametros);
             break;
         case M_EXIT:
-            finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
+            finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
             break;
         default:
             log_error(parametros->logger, "El motivo de desalojo no es valido: %d", motivo_desalojo);
-            finalizar_proceso(parametros->logger, parametros->proceso->pid, parametros->cpu->socket);
+            finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
             break;
     }
     parametros->proceso->bandera_init_proc = false;
@@ -312,7 +312,7 @@ void* atender_mensajes_IO(void* arg)
                 else
                 {
                     log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", proceso->pid);
-                    desencolar_de_blocked(proceso);
+                    desencolar_proceso_de_donde_este(proceso);
                     encolar_en_ready(proceso);
                     imprimir_proceso(proceso); // debug.
 
@@ -425,14 +425,15 @@ void finalizar_proceso_modificado(t_log* logger, int pid)
     if(paquete_respuesta->codigo_operacion == OK_MEMORIA)
     {
         log_info(logger, "## (%d) Pasa del estado %s al estado EXIT", proceso->pid, obtener_estado_proceso(proceso->estado));
-        proceso->estado = EXIT; // por ahora es trivial.
-        destruir_peticion_pendiente(proceso->pid);
-
-        log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
         desencolar_proceso_de_donde_este(proceso);
+        proceso->estado = EXIT; // por ahora es trivial.
+        
+        log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
+        destruir_peticion_pendiente(proceso->pid);
+        quitar_de_existentes_en_sistema(proceso);
+        mostrar_existentes_en_sistema(); // para debug.
         free(proceso->archivo);
         free(proceso);
-
         sem_post(&sem_nuevo_proceso_o_finalizado);
     }
     eliminar_paquete(paquete_respuesta);

@@ -3,16 +3,18 @@
 int pid_counter = 0; //Funcion crear_pcb modifica la variable global con cada nuevo pcb?
 
 t_list* cola_new = NULL;
-t_list* cola_susp_ready = NULL;
 t_list* cola_ready = NULL;
+t_list* cola_susp_ready = NULL;
 t_list* cola_blocked = NULL;
+t_list* cola_susp_blocked = NULL;
 t_list* procesos_existentes_en_sistema = NULL; //check
 
 //Semaforos para mutua exclusion al compartir las listas (recurso comapartido)
 pthread_mutex_t mutex_new;
-pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_ready;
+pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_blocked;
+pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_cpu_disponible;
 
 //Semaforos para indicar coordinar tareas. Si hay o no en las listas. Nota: inicializar en 0 al usarlos en main
@@ -38,6 +40,7 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pid_counter++;
     encolar_en_new(pcb, logger);
     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
+    mostrar_existentes_en_sistema(); // lo agrego para debug.
     return pcb;
 }
 
@@ -195,15 +198,25 @@ void desencolar_proceso_de_donde_este(t_pcb* proceso){
         pthread_mutex_lock(&mutex_new);
         list_remove_element(cola_new, proceso);
         pthread_mutex_unlock(&mutex_new);
+    case READY:
+        pthread_mutex_lock(&mutex_ready);
+        list_remove_element(cola_ready, proceso);
+        pthread_mutex_unlock(&mutex_ready);
+        break;
     case SUSP_READY:
         pthread_mutex_lock(&mutex_susp_ready);
         list_remove_element(cola_susp_ready, proceso);
         pthread_mutex_unlock(&mutex_susp_ready);
         break;
-    case READY:
-        pthread_mutex_lock(&mutex_ready);
-        list_remove_element(cola_ready, proceso);
-        pthread_mutex_unlock(&mutex_ready);
+    case BLOCKED:
+        pthread_mutex_lock(&mutex_blocked);
+        list_remove_element(cola_blocked, proceso);
+        pthread_mutex_unlock(&mutex_blocked);
+        break;
+    case SUSP_BLOCKED:
+        pthread_mutex_lock(&mutex_susp_blocked);
+        list_remove_element(cola_susp_blocked, proceso);
+        pthread_mutex_unlock(&mutex_susp_blocked);
         break;
     case EXEC:
         proceso->estado = EXIT; //EXEC y EXIT deberian ser colas para utilizar las metricas de tiempo?
@@ -233,21 +246,6 @@ t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
 }
 
 // Ali: agrego algunas funcioncitas auxiliares.
-
-void desencolar_de_blocked(t_pcb* proceso)
-{
-    if(list_is_empty(cola_blocked))
-    {
-        log_error(logger_kernel, "No hay procesos en la cola de BLOCKED.");
-        return;
-    }
-    pthread_mutex_lock(&mutex_blocked);
-    bool removido = list_remove_element(cola_blocked, proceso);
-    pthread_mutex_unlock(&mutex_blocked);
-
-    if(removido) return;
-    log_error(logger_kernel, "No se encontro el proceso en la cola de BLOCKED.");
-}
 
 void encolar_en_ready(t_pcb* proceso)
 {
@@ -284,6 +282,28 @@ void mostrar_cola_blocked()
 	}
 	log_debug(logger_kernel, "Procesos en BLOCKED:");
 	list_iterate(cola_blocked, imprimir_proceso);
+}
+
+void mostrar_existentes_en_sistema()
+{
+	if(list_is_empty(procesos_existentes_en_sistema))
+	{
+		log_debug(logger_kernel, "No hay procesos en el sistema.");
+		return;
+	}
+	log_debug(logger_kernel, "Procesos en el sistema:");
+	list_iterate(procesos_existentes_en_sistema, imprimir_proceso);
+}
+
+void quitar_de_existentes_en_sistema(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "No se pudo quitar el proceso del sistema (no existe).");
+        return;
+    }
+    bool removido = list_remove_element(procesos_existentes_en_sistema, proceso);
+    if(!removido) log_error(logger_kernel, "El proceso no estaba en la lista de existentes en sistema."); // para debug.
 }
 
 void imprimir_proceso(void* ptr)
