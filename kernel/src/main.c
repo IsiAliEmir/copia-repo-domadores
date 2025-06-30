@@ -86,11 +86,12 @@ int main(int argc, char* argv[])
 
 	presionar_enter(logger_kernel);
 
-	// inicializar_planificadores()
+	// iniciar_planificadores()
 		log_trace(logger_kernel, "Inicio de planificador de largo plazo.");
 		pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
 
 		log_trace(logger_kernel, "Inicio de planificador de mediano plazo.");
+		inicializar_variables_globales_mediano_plazo();
 		pthread_create(&thr_mediano_plazo, 0, ejecutar_planificador_mediano_plazo, (void*)p_mediano_parametro);
 
 		log_trace(logger_kernel, "Inicio de planificador de corto plazo.");
@@ -99,6 +100,7 @@ int main(int argc, char* argv[])
 	// finalizar_planificadores()
 		pthread_join(thr_largo_plazo, NULL);
 		pthread_join(thr_mediano_plazo, NULL);
+		destruir_variables_globales_mediano_plazo();
 		list_iterate(lista_hilos_ejecucion, detach_hilo_ejecucion);
 		pthread_join(thr_corto_plazo, NULL);
 

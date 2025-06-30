@@ -7,36 +7,34 @@ t_list* lista_hilos_ejecucion = NULL;
 t_list* lista_cpus = NULL;
 
 void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
-struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
-   while(1){
+    struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
+    while(1){
 
-    sem_wait(&sem_nuevo_proceso_en_ready);
-    sem_wait(&sem_cpu_disponible);
+        sem_wait(&sem_nuevo_proceso_en_ready);
+        sem_wait(&sem_cpu_disponible);
 
-    //log_warning(logger_kernel, "Hola encontre un proceso en READY.");
+        pthread_mutex_lock(&mutex_cpu_disponible);
+        t_cpu_conexion* cpu = list_remove(lista_cpus, 0);
+        pthread_mutex_unlock(&mutex_cpu_disponible);
 
-    pthread_mutex_lock(&mutex_cpu_disponible);
-    t_cpu_conexion* cpu = list_remove(lista_cpus, 0);
-    pthread_mutex_unlock(&mutex_cpu_disponible);
+        t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
+        proceso->estado = EXEC;
+        log_info(parametros->logger,"## (%d) Pasa del estado READY al estado %s", proceso->pid, obtener_estado_proceso(proceso->estado)); //READY
+        
+        struct_parametros_ejecutar_proceso* parametros_ejecutar_proceso = malloc(sizeof(struct_parametros_ejecutar_proceso));
+        parametros_ejecutar_proceso->cpu = cpu; //Checkear si no habria que hacer malloc tanto de cpu y proceso. Son punteros a structs
+        parametros_ejecutar_proceso->proceso = proceso;
+        parametros_ejecutar_proceso->logger = parametros->logger;
 
-    t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
-    proceso->estado = EXEC;
-    log_info(parametros->logger,"## (%d) Pasa del estado READY al estado %s", proceso->pid, obtener_estado_proceso(proceso->estado)); //READY
-    
-    struct_parametros_ejecutar_proceso* parametros_ejecutar_proceso = malloc(sizeof(struct_parametros_ejecutar_proceso));
-    parametros_ejecutar_proceso->cpu = cpu; //Checkear si no habria que hacer malloc tanto de cpu y proceso. Son punteros a structs
-    parametros_ejecutar_proceso->proceso = proceso;
-    parametros_ejecutar_proceso->logger = parametros->logger;
+        //Para que las cpus puedan recibir procesos sin esperar a que la otra finalize ejecutar_proceso, utilizo hilos para la ejecucion del proceso en cada una de ellas. Detach con Iterate en Main
+        pthread_create(&thr_ejecucion_por_cpu, 0, ejecutar_proceso, (void*)parametros_ejecutar_proceso);
+        list_add(lista_hilos_ejecucion, (void*)thr_ejecucion_por_cpu); //cuidado, nota
 
-    //Para que las cpus puedan recibir procesos sin esperar a que la otra finalize ejecutar_proceso, utilizo hilos para la ejecucion del proceso en cada una de ellas. Detach con Iterate en Main
-    pthread_create(&thr_ejecucion_por_cpu, 0, ejecutar_proceso, (void*)parametros_ejecutar_proceso);
-    list_add(lista_hilos_ejecucion, (void*)thr_ejecucion_por_cpu); //cuidado, nota
-
-    //Nota: Castear thr_ejecucion_por_cpu a void* puede tener comportamiento indefinido, depende del sistema.
-    //pthread_t no es necesariamente un tipo que entre correctamente en un void*.
-    //Puede que pthread_t es un entero y void* tiene el mismo tamaño, pero es comportamiento indefinido en general, y no portable
-    //Solucion usar malloc t_pthread y recien aniadir a lista
-    }
+        //Nota: Castear thr_ejecucion_por_cpu a void* puede tener comportamiento indefinido, depende del sistema.
+        //pthread_t no es necesariamente un tipo que entre correctamente en un void*.
+        //Puede que pthread_t es un entero y void* tiene el mismo tamaño, pero es comportamiento indefinido en general, y no portable
+        //Solucion usar malloc t_pthread y recien aniadir a lista
+        }
 
     return NULL;
 }
@@ -58,7 +56,6 @@ t_pcb* planificar_corto_plazo_con_fifo(){
 
     return proceso;
 }
-
 
 t_pcb* comparar_estimacion(t_pcb* a, t_pcb* b){
     t_pcb* proceso1 = (t_pcb*) a;
@@ -312,7 +309,7 @@ void* atender_mensajes_IO(void* arg)
                 else
                 {
                     log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", proceso->pid);
-                    desencolar_proceso_de_donde_este(proceso);
+                    desencolar_de_donde_este(proceso);
                     encolar_en_ready(proceso);
                     imprimir_proceso(proceso); // debug.
 
@@ -425,7 +422,7 @@ void finalizar_proceso_modificado(t_log* logger, int pid)
     if(paquete_respuesta->codigo_operacion == OK_MEMORIA)
     {
         log_info(logger, "## (%d) Pasa del estado %s al estado EXIT", proceso->pid, obtener_estado_proceso(proceso->estado));
-        desencolar_proceso_de_donde_este(proceso);
+        desencolar_de_donde_este(proceso);
         proceso->estado = EXIT; // por ahora es trivial.
         
         log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
@@ -479,7 +476,7 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
         log_info(logger, "## (%d) - Finaliza el proceso", proceso_a_finalizar->pid);
 
         //Desencolar proceso de todas las colas
-        desencolar_proceso_de_donde_este(proceso_a_finalizar);
+        desencolar_de_donde_este(proceso_a_finalizar);
         //liberar pcb
         free(proceso_a_finalizar->archivo);
         free(proceso_a_finalizar);

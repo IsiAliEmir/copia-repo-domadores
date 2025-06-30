@@ -71,7 +71,6 @@ t_pcb* buscar_proceso_por_pid(uint32_t pid){
     return NULL;
 }
 
-
 //Envio un proceso serializado con pid, ruta de archivo y tamanio a memoria. Memoria me responde en el return si puede crear el proceso o no
 op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear){
     
@@ -107,7 +106,6 @@ op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear){
 //-RUTA DEL ARCHIVO
 //-TAMANIO DE TAMANIO
 //-TAMANIO
-
 
 char* obtener_estado_proceso(t_estado estado){
     char *estado_str; //Chequear liberacion memoria. Supuestamente al ser una funcion, el espacio asignado se destruye solo al final
@@ -164,15 +162,29 @@ void encolar_en_new(t_pcb* proceso, t_log* logger){
     sem_post(&sem_nuevo_proceso_o_finalizado);
 }
 
-void encolar_en_susp_ready(t_pcb* proceso, t_log* logger){
+void encolar_en_ready(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "No se pudo encolar en READY (el proceso no existe).");
+        return;
+    }
+    proceso->estado = READY;
+    pthread_mutex_lock(&mutex_ready);
+    list_add(cola_ready, proceso);
+    pthread_mutex_unlock(&mutex_ready);
+}
+// Nota: dejo el sem_post(&sem_nuevo_proceso_en_ready) desacoplado para mayor flexibilidad.
+
+void encolar_en_susp_ready(t_pcb* proceso){
     proceso->estado = SUSP_READY;
     //proceso->temporal = temporal_create(); //Validar si es NULL
     pthread_mutex_lock(&mutex_susp_ready);
     list_add(cola_susp_ready, proceso);
     pthread_mutex_unlock(&mutex_susp_ready);
-    //log_info(logger, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
+    //log_info(logger_kernel, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
     //solo mantengo este log de abajo x ahora para los tests
-    log_info(logger, "## (%d) Se crea el proceso - Estado: SUSP_READY", proceso->pid);
+    log_info(logger_kernel, "## (%d) Se crea el proceso - Estado: SUSP_READY", proceso->pid);
     sem_post(&sem_nuevo_proceso_o_finalizado);
 }
 
@@ -186,46 +198,68 @@ void encolar_en_blocked(t_pcb* proceso, t_log* logger, t_motivo_desalojo motivo_
     pthread_mutex_unlock(&mutex_blocked);
     sem_post(&sem_nuevo_proceso_bloqueado);
 }
+// TODO: que arranque el timer ni bien pasan a BLOCKED, para pasar automaticamente a SUSP_BLOCKED.
 
-//encolar_en_susp_blocked //TODO
-//encolar_en_ready implementado directamente sobre el algoritmo de corto plazo
+void encolar_en_susp_blocked(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "No se pudo encolar en SUSP_BLOCKED (el proceso no existe).");
+        return;
+    }
+    proceso->estado = SUSP_BLOCKED;
+    pthread_mutex_lock(&mutex_susp_blocked);
+    list_add(cola_susp_blocked, proceso);
+    pthread_mutex_unlock(&mutex_susp_blocked);
+}
 
 //La funcion finalizar_proceso() no se utiliza solamente en M_EXIT. Por ej tmb se usa en M_IO en un caso,
 //por lo que se desencolara al proceso en diferentes estados
-void desencolar_proceso_de_donde_este(t_pcb* proceso){
+void desencolar_de_donde_este(t_pcb* proceso){
     switch (proceso->estado){
-    case NEW:
-        pthread_mutex_lock(&mutex_new);
-        list_remove_element(cola_new, proceso);
-        pthread_mutex_unlock(&mutex_new);
-    case READY:
-        pthread_mutex_lock(&mutex_ready);
-        list_remove_element(cola_ready, proceso);
-        pthread_mutex_unlock(&mutex_ready);
-        break;
-    case SUSP_READY:
-        pthread_mutex_lock(&mutex_susp_ready);
-        list_remove_element(cola_susp_ready, proceso);
-        pthread_mutex_unlock(&mutex_susp_ready);
-        break;
-    case BLOCKED:
-        pthread_mutex_lock(&mutex_blocked);
-        list_remove_element(cola_blocked, proceso);
-        pthread_mutex_unlock(&mutex_blocked);
-        break;
-    case SUSP_BLOCKED:
-        pthread_mutex_lock(&mutex_susp_blocked);
-        list_remove_element(cola_susp_blocked, proceso);
-        pthread_mutex_unlock(&mutex_susp_blocked);
-        break;
-    case EXEC:
-        proceso->estado = EXIT; //EXEC y EXIT deberian ser colas para utilizar las metricas de tiempo?
-        break;
-    case EXIT:
-        break;
-    default:
-        break;
+        case NEW:
+            pthread_mutex_lock(&mutex_new);
+            list_remove_element(cola_new, proceso);
+            pthread_mutex_unlock(&mutex_new);
+        case READY:
+            pthread_mutex_lock(&mutex_ready);
+            list_remove_element(cola_ready, proceso);
+            pthread_mutex_unlock(&mutex_ready);
+            break;
+        case SUSP_READY:
+            pthread_mutex_lock(&mutex_susp_ready);
+            list_remove_element(cola_susp_ready, proceso);
+            pthread_mutex_unlock(&mutex_susp_ready);
+            break;
+        case BLOCKED:
+            pthread_mutex_lock(&mutex_blocked);
+            list_remove_element(cola_blocked, proceso);
+            pthread_mutex_unlock(&mutex_blocked);
+            break;
+        case SUSP_BLOCKED:
+            pthread_mutex_lock(&mutex_susp_blocked);
+            list_remove_element(cola_susp_blocked, proceso);
+            pthread_mutex_unlock(&mutex_susp_blocked);
+            break;
+        case EXEC:
+            proceso->estado = EXIT; //EXEC y EXIT deberian ser colas para utilizar las metricas de tiempo?
+            break;
+        case EXIT:
+            break;
+        default:
+            break;
     }
+}
+
+void quitar_de_existentes_en_sistema(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "No se pudo quitar el proceso del sistema (no existe).");
+        return;
+    }
+    bool removido = list_remove_element(procesos_existentes_en_sistema, proceso);
+    if(!removido) log_error(logger_kernel, "El proceso no estaba en la lista de existentes en sistema."); // para debug.
 }
 
 //Solo para testear
@@ -240,27 +274,10 @@ t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
     pcb->motivo_bloqueo = NONE;
 
     pid_counter++;
-    encolar_en_susp_ready(pcb, logger);
+    encolar_en_susp_ready(pcb);
     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
     return pcb;
 }
-
-// Ali: agrego algunas funcioncitas auxiliares.
-
-void encolar_en_ready(t_pcb* proceso)
-{
-    if(!proceso)
-    {
-        log_error(logger_kernel, "El proceso no existe.");
-        return;
-    }
-    proceso->estado = READY;
-
-    pthread_mutex_lock(&mutex_ready);
-    list_add(cola_ready, proceso);
-    pthread_mutex_unlock(&mutex_ready);
-}
-// Nota: dejo el sem_post(&sem_nuevo_proceso_en_ready) APARTE para reducir acoplamiento (permite flexibilidad).
 
 void mostrar_cola_ready()
 {
@@ -293,17 +310,6 @@ void mostrar_existentes_en_sistema()
 	}
 	log_debug(logger_kernel, "Procesos en el sistema:");
 	list_iterate(procesos_existentes_en_sistema, imprimir_proceso);
-}
-
-void quitar_de_existentes_en_sistema(t_pcb* proceso)
-{
-    if(!proceso)
-    {
-        log_error(logger_kernel, "No se pudo quitar el proceso del sistema (no existe).");
-        return;
-    }
-    bool removido = list_remove_element(procesos_existentes_en_sistema, proceso);
-    if(!removido) log_error(logger_kernel, "El proceso no estaba en la lista de existentes en sistema."); // para debug.
 }
 
 void imprimir_proceso(void* ptr)
