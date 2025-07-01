@@ -144,7 +144,6 @@ void* atender_suspendidos_que_finalizaron_IO(void* arg)
         desencolar_de_donde_este(proceso);
         encolar_en_susp_ready(proceso);
         imprimir_proceso(proceso); // para debug.
-        
         sem_post(&nuevo_proceso_en_susp_ready);
     }
 }

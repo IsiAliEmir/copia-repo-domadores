@@ -3,7 +3,7 @@
 
 void presionar_enter(t_log* logger){
     char buffer[10];
-    log_debug(logger, "Planificador en STOP. Presione ENTER para iniciar.\n");
+    log_warning(logger, "Planificador en STOP. Presione ENTER para iniciar.\n");
     fgets(buffer, sizeof(buffer), stdin);
     while(strcmp(buffer, "\n") != 0){
         fgets(buffer, sizeof(buffer), stdin);

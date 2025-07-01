@@ -47,7 +47,7 @@ void extraer_parametros_IO()
 
 void finalizar_programa(int status)
 {
-    log_info(logger_IO, "Fin del programa.");
+    log_debug(logger_IO, "Fin del programa.");
     cerrar_socket(fd_conexion, logger_IO);
     config_destroy(config_IO);
     log_destroy(logger_IO);
@@ -64,14 +64,14 @@ void enviar_identificacion(char* ID)
         log_error(logger_IO, "Error de send() (%s).", strerror(errno));
         finalizar_programa(EXIT_FAILURE);
     }
-    // log_debug(logger_IO, "Se enviaron %d bytes.", bytes_enviados);
+    log_trace(logger_IO, "Se enviaron %d bytes.", bytes_enviados);
 }
 
 void esperar_peticiones()
 {
     while(true) // loop de recibir, dormir y avisar.
     {
-        log_info(logger_IO, "Esperando peticiones del Kernel...");
+        log_debug(logger_IO, "Esperando peticiones del Kernel...");
         int PID, tiempo;
         esperar_PID(&PID);
         esperar_tiempo(&tiempo);
@@ -101,7 +101,7 @@ void esperar_PID(int* buffer_PID)
         log_error(logger_IO, "Error de recv() (El remitente cerro la conexion).");
         finalizar_programa(EXIT_FAILURE);
     }
-    // log_debug(logger_IO, "Se recibieron %d bytes.", bytes_recibidos);
+    log_trace(logger_IO, "Se recibieron %d bytes.", bytes_recibidos);
 }
 
 void esperar_tiempo(int* buffer_tiempo) // en milisegundos.
@@ -119,7 +119,7 @@ void esperar_tiempo(int* buffer_tiempo) // en milisegundos.
         log_error(logger_IO, "Error de recv() (El remitente cerro la conexion).");
         finalizar_programa(EXIT_FAILURE);
     }
-    // log_debug(logger_IO, "Se recibieron %d bytes.", bytes_recibidos);
+    log_trace(logger_IO, "Se recibieron %d bytes.", bytes_recibidos);
 }
 
 void enviar_aviso_fin_de_IO()
@@ -133,7 +133,7 @@ void enviar_aviso_fin_de_IO()
         log_error(logger_IO, "Error de send() (%s).", strerror(errno));
         finalizar_programa(EXIT_FAILURE);
     }
-    // log_debug(logger_IO, "Se enviaron %d bytes.", bytes_enviados);
+    log_trace(logger_IO, "Se enviaron %d bytes.", bytes_enviados);
 }
 
 void enviar_aviso_desconexion()
@@ -147,5 +147,5 @@ void enviar_aviso_desconexion()
         log_error(logger_IO, "Error de send() (%s).", strerror(errno));
         finalizar_programa(EXIT_FAILURE);
     }
-    // log_debug(logger_IO, "Se enviaron %d bytes.", bytes_enviados);
+    log_trace(logger_IO, "Se enviaron %d bytes.", bytes_enviados);
 }

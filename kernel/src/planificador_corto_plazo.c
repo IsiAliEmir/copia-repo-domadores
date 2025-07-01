@@ -153,7 +153,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
         case M_IO:
             nombre_io = (char*)list_get(datos, 3);
             tiempo_uso = atoi((char*)list_get(datos, 4)); // en milisegundos.
-            atender_peticion_IO(nombre_io, tiempo_uso, parametros->proceso->pid);
+            atender_syscall_IO(nombre_io, tiempo_uso, parametros->proceso->pid);
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
             //
@@ -171,7 +171,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
             ejecutar_proceso(parametros);
             break;
         case M_DUMP_MEMORY:
-            encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
+            // encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
             //dump_memory(); //le paso el pid
 
             //cuando memoria finalice el bloqueo:
@@ -207,8 +207,11 @@ void* ejecutar_proceso(void* parametros_a_castear){
     return NULL;
 }
 
-void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
+void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
 {
+    log_debug(logger_kernel, "- ID disp: %s", ID_dispositivo);
+	log_debug(logger_kernel, "- tiempo de uso: %d ms", tiempo_de_uso);
+
     t_pcb* proceso = buscar_proceso_por_pid(pid);
     t_dispositivo_IO* disp = buscar_dispositivo_por_ID(ID_dispositivo);
     if(!disp)
@@ -222,28 +225,19 @@ void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
     {
         case LIBRE:
             log_debug(logger_kernel, "El dispositivo solicitado existe y esta LIBRE. Cargando peticion.");
-
             cargar_peticion_IO(peticion);
-            imprimir_peticion(peticion); // debug.
-
             encolar_en_blocked(proceso, logger_kernel, M_IO);
             imprimir_proceso(proceso); // debug.
-
-            poner_a_ejecutar(disp, proceso->pid);
+            poner_a_ejecutar_IO(disp, proceso->pid);
             imprimir_dispositivo(disp); // debug.
-
             sem_post(&hay_peticion_IO);
             break;
 
         case OCUPADO:
             log_debug(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO. Cargando peticion pendiente.");
-
             cargar_peticion_pendiente(peticion);
-            imprimir_peticion(peticion); // debug.
-            
             encolar_en_blocked(proceso, logger_kernel, M_IO);
             imprimir_proceso(proceso); // debug.
-
             poner_en_cola_de_espera(disp, proceso->pid);
             imprimir_dispositivo(disp); // debug.
             break;
@@ -254,154 +248,9 @@ void atender_peticion_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
     }
 }
 // Poscondicion: segun disponibilidad del disp solicitado, el proceso pasa a EXIT o BLOCKED y se carga una nueva peticion (actual o en pendientes).
+// NOTA: como con atender_peticion_IO(), aqui no interesa distinguir entre dispositivos con el mismo ID. Basta con que alguno reciba la peticion.
 
-// -------------------------------------------------------------------------------------------------------------------------------------
-// ---------------------- Recepcion de mensajes de NUEVA CONEXION, FIN DE IO y DESCONEXION de dispositivos de IO -----------------------
-// -------------------------------------------------------------------------------------------------------------------------------------
-
-int lanzar_manejador_mensajes_IO()
-{
-    pthread_t manejador_mensajes_IO;
-	int res_create = pthread_create(&manejador_mensajes_IO, NULL, atender_mensajes_IO, NULL);
-	if(res_create != 0)
-	{
-		log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_create));
-		return -1;
-	}
-	int res_detach = pthread_detach(manejador_mensajes_IO);
-	if(res_detach != 0)
-	{
-		log_error(logger_kernel, "Error de pthread_detach() (%s).", strerror(res_detach));
-		return -1;
-	}
-	return 0;
-}
-
-void* atender_mensajes_IO(void* arg)
-{
-	while(true)
-	{
-		sem_wait(&hay_mensaje_IO);
-
-        pthread_mutex_lock(&mutex_mensajes_IO);
-		t_mensaje_IO* mensaje = list_remove(mensajes_IO, list_size(mensajes_IO)-1);
-		pthread_mutex_unlock(&mutex_mensajes_IO);
-
-        t_dispositivo_IO* disp = buscar_dispositivo_por_ID(mensaje->ID_dispositivo);
-        
-        switch(mensaje->codigo_mensaje)
-        {
-            case FIN_DE_IO:
-                log_debug(logger_kernel, "Atendiendo mensaje de FIN DE IO.");
-
-                t_pcb* proceso = buscar_proceso_por_pid(disp->PID_ejecutando);
-                if(!proceso)
-                {
-                    log_error(logger_kernel, "El proceso asociado (%d) no existe en el sistema.", disp->PID_ejecutando);
-                    break;
-                }
-                if(proceso->estado == SUSP_BLOCKED)
-                {
-                    log_debug(logger_kernel, "El proceso estaba en SUSP_BLOCKED. Avisando al plani de mediano plazo.");
-                    cargar_suspendido_que_finalizo_IO(proceso);
-                    sem_post(&hay_suspendido_que_finalizo_IO);
-                }
-                else
-                {
-                    log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", proceso->pid);
-                    desencolar_de_donde_este(proceso);
-                    encolar_en_ready(proceso);
-                    imprimir_proceso(proceso); // debug.
-
-                    sem_post(&sem_nuevo_proceso_en_ready); // si la cpu está disponible, va a seguir ejecutando.
-                }
-                if(list_is_empty(disp->PIDs_esperando))
-                {
-                    disp->PID_ejecutando = -1;
-                    disp->estado = LIBRE;
-                    imprimir_dispositivo(disp); // debug.
-                }
-                else
-                {
-                    log_debug(logger_kernel, "El disp tenia otros procesos esperando. Enviando a ejecutar el primero en cola.");
-                    int primero_en_cola = (*(int*)(list_remove(disp->PIDs_esperando, 0)));
-	                poner_a_ejecutar(disp, primero_en_cola);
-                    atender_peticion_pendiente(disp->PID_ejecutando);
-
-                    imprimir_proceso(buscar_proceso_por_pid(disp->PID_ejecutando)); // debug.
-                    imprimir_dispositivo(disp); // debug.
-                }
-                destruir_mensaje_IO(mensaje);
-                break;
-
-            case NUEVA_CONEXION:
-                log_debug(logger_kernel, "Atendiendo mensaje de NUEVA CONEXION.");
-
-                t_dispositivo_IO* instancia_anterior = buscar_otra_instancia(disp);
-                if(instancia_anterior != NULL && !list_is_empty(instancia_anterior->PIDs_esperando))
-                {
-                    log_debug(logger_kernel, "Hay una instancia anterior con procesos esperando. Transfiriendo el primero en cola.");
-
-                    int primero_en_cola = *(int*)(list_remove(instancia_anterior->PIDs_esperando, 0));
-	                poner_a_ejecutar(disp, primero_en_cola);
-                    atender_peticion_pendiente(disp->PID_ejecutando);
-                }
-                mostrar_dispositivos(); // debug.
-                destruir_mensaje_IO(mensaje);
-                break;
-
-            case DESCONEXION:
-                log_debug(logger_kernel, "Atendiendo mensaje de DESCONEXION.");
-
-                if((buscar_proceso_por_pid(disp->PID_ejecutando)) != NULL)
-                {
-                    log_debug(logger_kernel, "El disp tenia un proceso ejecutando. Finalizando proceso.");
-                    finalizar_proceso_modificado(logger_kernel, disp->PID_ejecutando);
-                }
-                if(!list_is_empty(disp->PIDs_esperando))
-                {
-                    log_debug(logger_kernel, "El disp tenia procesos en espera.");
-                    t_dispositivo_IO* otra_instancia = buscar_otra_instancia(disp);
-                    if(otra_instancia)
-                    {
-                        log_debug(logger_kernel, "Hay otra instancia del mismo disp. Transfiriendo procesos en cola de espera.");
-                        transferir_procesos_en_espera(disp, otra_instancia);
-                    }
-                    else
-                    {
-                        log_debug(logger_kernel, "No hay otras instancias del mismo disp. Finalizando procesos en cola de espera.");
-                        finalizar_procesos_en_espera(disp);
-                    }
-                }
-                quitar_dispositivo(disp);
-                destruir_dispositivo(disp);
-                mostrar_dispositivos(); // debug.
-                destruir_mensaje_IO(mensaje);
-                break;
-
-            default:
-                log_error(logger_kernel, "Codigo de mensaje desconocido.");
-                destruir_mensaje_IO(mensaje);
-                break;
-        }
-	}
-	return NULL;
-}
-
-void atender_peticion_pendiente(int pid)
-{
-    t_peticion_IO* peticion = buscar_peticion_pendiente(pid);
-    if(!peticion)
-    {
-        log_error(logger_kernel, "No se pudo atender la peticion pendiente asociada al PID ingresado (la peticion no existe).");
-        return;
-    }
-    quitar_peticion_pendiente(peticion);
-    cargar_peticion_IO(peticion);
-    sem_post(&hay_peticion_IO);
-}
-
-// Ali: agrego esta version temporalmente para no quitar la anterior.
+// Ali: agrego esta version temporalmente para no quitar la otra.
 void finalizar_proceso_modificado(t_log* logger, int pid)
 {
     t_pcb* proceso = buscar_proceso_por_pid(pid);
@@ -410,6 +259,7 @@ void finalizar_proceso_modificado(t_log* logger, int pid)
         log_error(logger, "No se encontro ningun proceso en el sistema con ese PID.");
         return;
     }
+    log_trace(logger_kernel, "Iniciando comunicacion con Memoria.");
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger);
 
@@ -454,7 +304,7 @@ void dump_memory(){}
 
 void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
 
-    log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
+    log_trace(logger_kernel, "Iniciando comunicacion con Memoria.");
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
 

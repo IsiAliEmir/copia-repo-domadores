@@ -34,17 +34,12 @@ int main(int argc, char* argv[])
 	char* tamanio_pseudocodigo_inicial_string = argv[2];
 	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string);
 
-	log_trace(logger_kernel, "Inicio de comunicacion con dispositivos de IO.");
+	log_trace(logger_kernel, "Iniciando comunicacion con dispositivos de IO.");
 	if(iniciar_comunicacion_IO() != 0)
 	{
 		log_error(logger_kernel, "No se pudo iniciar la comunicacion con dispositivos de IO.");
-		// manejar el error para que no siga con la ejecucion normal del planificador?
+		exit(EXIT_FAILURE);
 	}
-	if((lanzar_manejador_mensajes_IO()) != 0)
-    {
-        log_error(logger_kernel, "No se pudo lanzar el hilo manejador de mensajes de IO.");
-        // manejar el error para que no siga con la ejecucion normal del planificador?
-    }
 
 	pthread_create(&thr_server_kernel_dispatch, 0, comenzar_servidor_kernel_dispatch, NULL);
 	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
@@ -87,14 +82,14 @@ int main(int argc, char* argv[])
 	presionar_enter(logger_kernel);
 
 	// iniciar_planificadores()
-		log_trace(logger_kernel, "Inicio de planificador de largo plazo.");
+		log_trace(logger_kernel, "Iniciando planificador de largo plazo.");
 		pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
 
-		log_trace(logger_kernel, "Inicio de planificador de mediano plazo.");
+		log_trace(logger_kernel, "Iniciando planificador de mediano plazo.");
 		inicializar_variables_globales_mediano_plazo();
 		pthread_create(&thr_mediano_plazo, 0, ejecutar_planificador_mediano_plazo, (void*)p_mediano_parametro);
 
-		log_trace(logger_kernel, "Inicio de planificador de corto plazo.");
+		log_trace(logger_kernel, "Iniciando planificador de corto plazo.");
 		pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
 
 	// finalizar_planificadores()
@@ -116,7 +111,7 @@ int main(int argc, char* argv[])
 
 void* comenzar_servidor_kernel_dispatch(){
 
-	log_trace(logger_kernel, "Inicio de comunicacion con CPU para Dispatch.");
+	log_trace(logger_kernel, "Iniciando comunicacion con CPU para Dispatch.");
 
     server_kernel_dispatch = iniciar_servidor(puerto_escucha_dispatch, logger_kernel); 
     if (server_kernel_dispatch == -1){
@@ -184,7 +179,7 @@ void* atender_dispatch_cpu(void* connection_info){
 
 void* comenzar_servidor_kernel_interrupt(){
 
-	log_trace(logger_kernel, "Inicio de comunicacion con CPU para Interrupciones.");
+	log_trace(logger_kernel, "Iniciando comunicacion con CPU para Interrupciones.");
 
     server_kernel_interrupt = iniciar_servidor(puerto_escucha_interrupt, logger_kernel); 
     if (server_kernel_interrupt == -1){
