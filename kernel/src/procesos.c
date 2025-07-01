@@ -176,7 +176,21 @@ void encolar_en_ready(t_pcb* proceso)
 }
 // Nota: dejo el sem_post(&sem_nuevo_proceso_en_ready) desacoplado para mayor flexibilidad.
 
-void encolar_en_susp_ready(t_pcb* proceso){
+void encolar_en_susp_ready(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "No se pudo encolar en SUSP_READY (el proceso no existe).");
+        return;
+    }
+    proceso->estado = SUSP_READY;
+    pthread_mutex_lock(&mutex_susp_ready);
+    list_add(cola_susp_ready, proceso);
+    pthread_mutex_unlock(&mutex_susp_ready);
+}
+// Nota: dejo el sem_post(&nuevo_proceso_en_susp_ready) desacoplado para mayor flexibilidad.
+
+void encolar_en_susp_ready_test(t_pcb* proceso){
     proceso->estado = SUSP_READY;
     //proceso->temporal = temporal_create(); //Validar si es NULL
     pthread_mutex_lock(&mutex_susp_ready);
@@ -274,7 +288,7 @@ t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
     pcb->motivo_bloqueo = NONE;
 
     pid_counter++;
-    encolar_en_susp_ready(pcb);
+    encolar_en_susp_ready_test(pcb);
     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
     return pcb;
 }

@@ -70,6 +70,7 @@ char* obtener_codigo_operacion_en_string(op_code);
 void encolar_en_new(t_pcb*, t_log*);
 void encolar_en_ready(t_pcb*);
 void encolar_en_susp_ready(t_pcb*);
+void encolar_en_susp_ready_test(t_pcb*);
 void encolar_en_blocked(t_pcb*, t_log*, t_motivo_desalojo);
 void encolar_en_susp_blocked(t_pcb*);
 void desencolar_de_donde_este(t_pcb*);

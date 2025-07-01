@@ -17,7 +17,7 @@ pthread_t thr_server_kernel_interrupt;
 pthread_t thr_cpu_interrupt;
 
 pthread_t thr_largo_plazo;
-pthread_t thr_mediano_plazo;
+//pthread_t thr_mediano_plazo;
 pthread_t thr_corto_plazo;
 
 void* comenzar_servidor_kernel_dispatch();
@@ -66,7 +66,7 @@ int main(int argc, char* argv[])
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
 	p_largo_parametros->logger = logger_kernel;
 
-	char* p_mediano_parametro = strdup(algoritmo_ingreso_a_ready); // por ahora, creo que es lo unico que necesita.
+	char* algoritmo_mediano_plazo = strdup(algoritmo_ingreso_a_ready); // por ahora, creo que es lo unico que necesita.
 
 	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));
 	p_corto_parametros->algoritmo = strdup(algoritmo_corto_plazo);
@@ -86,22 +86,27 @@ int main(int argc, char* argv[])
 		pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
 
 		log_trace(logger_kernel, "Iniciando planificador de mediano plazo.");
-		inicializar_variables_globales_mediano_plazo();
-		pthread_create(&thr_mediano_plazo, 0, ejecutar_planificador_mediano_plazo, (void*)p_mediano_parametro);
-
+		if(iniciar_planificador_mediano_plazo(algoritmo_mediano_plazo))
+		{
+			log_error(logger_kernel, "No se pudo iniciar el planificador de mediano plazo.");
+			exit(EXIT_FAILURE);
+		}
 		log_trace(logger_kernel, "Iniciando planificador de corto plazo.");
 		pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
 
 	// finalizar_planificadores()
 		pthread_join(thr_largo_plazo, NULL);
-		pthread_join(thr_mediano_plazo, NULL);
-		destruir_variables_globales_mediano_plazo();
+		if(finalizar_planificador_mediano_plazo())
+		{
+			log_error(logger_kernel, "No se pudo finalizar correctamente el planificador de mediano plazo.");
+			exit(EXIT_FAILURE);
+		}
 		list_iterate(lista_hilos_ejecucion, detach_hilo_ejecucion);
 		pthread_join(thr_corto_plazo, NULL);
 
 		free(p_corto_parametros->algoritmo);
 		free(p_corto_parametros);
-		free(p_mediano_parametro);
+		free(algoritmo_mediano_plazo);
 		free(p_largo_parametros->algoritmo);
 		free(p_largo_parametros);
 

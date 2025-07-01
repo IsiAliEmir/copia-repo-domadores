@@ -12,11 +12,7 @@ pthread_t planificador_mediano_plazo; // OJO: usar o este, o el del kernel.
 
 	1.1) inicializar_variables_globales_mediano_plazo()
 
-	1.2) crear_hilo_planificador_mediano_plazo() --> ejecutar_planificador_mediano_plazo()
-        
-            1.2.1) lanzar_manejador_suspendidos_que_finalizaron_IO() --> atender_suspendidos_que_finalizaron_IO()
-
-            1.2.2) planificar_segun_algoritmo()
+	1.2) crear_hilo_planificador_mediano_plazo() --> ejecutar_planificador_mediano_plazo() --> planificar_segun_algoritmo()
 
 2) finalizar_planificador_mediano_plazo()
 
@@ -92,11 +88,6 @@ void* ejecutar_planificador_mediano_plazo(void* arg)
         log_error(logger_kernel, "No se pudo ejecutar el planificador (el algoritmo recibido es NULL).");
         return NULL;
     }
-    if(lanzar_manejador_suspendidos_que_finalizaron_IO())
-    {
-        log_error(logger_kernel, "No se pudo ejecutar el planificador (error al crear el hilo manejador de suspendidos en fin de IO).");
-        return NULL;
-    }
     log_debug(logger_kernel, "Ejecutando planificador de mediano plazo. Algoritmo: %s.", algoritmo);
     while(true)
     {
@@ -107,49 +98,6 @@ void* ejecutar_planificador_mediano_plazo(void* arg)
     }
     return NULL;
 }
-
-// 1.2.1)
-
-int lanzar_manejador_suspendidos_que_finalizaron_IO()
-{
-    pthread_t manejador_suspendidos_que_finalizaron_IO;
-	int res_pthread_create = pthread_create(&manejador_suspendidos_que_finalizaron_IO, NULL, atender_suspendidos_que_finalizaron_IO, NULL);
-	if(res_pthread_create)
-	{
-		log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_pthread_create));
-		return -1;
-	}
-	int res_pthread_detach = pthread_detach(manejador_suspendidos_que_finalizaron_IO);
-	if(res_pthread_detach)
-	{
-		log_error(logger_kernel, "Error de pthread_detach() (%s).", strerror(res_pthread_detach));
-		return -1;
-	}
-    return 0;
-}
-
-void* atender_suspendidos_que_finalizaron_IO(void* arg)
-{
-    log_debug(logger_kernel, "Escuchando mensajes de FIN DE IO de procesos en SUSP BLOCKED.");
-    while(true)
-    {
-        sem_wait(&hay_suspendido_que_finalizo_IO);
-        t_pcb* proceso = traer_suspendido_que_finalizo_IO();
-        if(!proceso)
-        {
-            log_error(logger_kernel, "El proceso traido de la lista de suspendidos que finalizaron IO es NULL.");
-            continue;
-        }
-        log_info(logger_kernel, "## (%d) finalizó IO y pasa a SUSP_READY.", proceso->pid);
-        desencolar_de_donde_este(proceso);
-        encolar_en_susp_ready(proceso);
-        imprimir_proceso(proceso); // para debug.
-        sem_post(&nuevo_proceso_en_susp_ready);
-    }
-}
-// Nota: solo necesito el proceso. El resto de acciones sobre el mensaje, la peticion, el disp, etc. las hace el plani de corto.
-
-// 1.2.2)
 
 void planificar_segun_algoritmo(char* algoritmo)
 {

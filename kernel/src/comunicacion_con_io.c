@@ -324,9 +324,12 @@ void* atender_mensajes_IO(void* arg)
                 }
                 if(proceso->estado == SUSP_BLOCKED)
                 {
-                    log_debug(logger_kernel, "El proceso estaba en SUSP_BLOCKED. Avisando al plani de mediano plazo.");
-                    cargar_suspendido_que_finalizo_IO(proceso);
-                    sem_post(&hay_suspendido_que_finalizo_IO); // AVISA AL PLANI DE MEDIANO PLAZO.
+                    log_debug(logger_kernel, "El proceso estaba en SUSP_BLOCKED.");
+					log_info(logger_kernel, "## (%d) finalizó IO y pasa a SUSP_READY.", proceso->pid);
+					desencolar_de_donde_este(proceso);
+					encolar_en_susp_ready(proceso);
+					imprimir_proceso(proceso); // debug.
+					sem_post(&nuevo_proceso_en_susp_ready); // AVISA AL PLANI DE MEDIANO PLAZO PARA QUE PLANIFIQUE.
                 }
                 else
                 {
@@ -334,7 +337,7 @@ void* atender_mensajes_IO(void* arg)
                     desencolar_de_donde_este(proceso);
                     encolar_en_ready(proceso);
                     imprimir_proceso(proceso); // debug.
-                    sem_post(&sem_nuevo_proceso_en_ready); // AVISA AL PLANI DE CORTO PLAZO.
+                    sem_post(&sem_nuevo_proceso_en_ready); // AVISA AL PLANI DE CORTO PLAZO PARA QUE PLANIFIQUE.
                 }
                 if(list_is_empty(disp->PIDs_esperando))
                 {
@@ -380,7 +383,7 @@ void* atender_mensajes_IO(void* arg)
                     if(otra_instancia)
                     {
                         log_debug(logger_kernel, "Hay otra instancia del mismo dispositivo. Transfiriendo procesos en cola de espera.");
-                        transferir_procesos_en_espera(disp, otra_instancia);
+                        transferir_procesos_en_espera(disp, otra_instancia); // esto ya pone a ejecutar el primero en cola.
                     }
                     else
                     {

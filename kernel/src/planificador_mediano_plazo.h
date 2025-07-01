@@ -17,8 +17,6 @@ int inicializar_variables_globales_mediano_plazo(void);
 int crear_hilo_planificador_mediano_plazo(char*);
 
 void* ejecutar_planificador_mediano_plazo(void*);
-int lanzar_manejador_suspendidos_que_finalizaron_IO(void);
-void* atender_suspendidos_que_finalizaron_IO(void*);
 void planificar_segun_algoritmo(char*); // TODO.
 
 int finalizar_planificador_mediano_plazo(void);

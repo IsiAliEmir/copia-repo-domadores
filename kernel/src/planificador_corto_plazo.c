@@ -248,7 +248,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
     }
 }
 // Poscondicion: segun disponibilidad del disp solicitado, el proceso pasa a EXIT o BLOCKED y se carga una nueva peticion (actual o en pendientes).
-// NOTA: como con atender_peticion_IO(), aqui no interesa distinguir entre dispositivos con el mismo ID. Basta con que alguno reciba la peticion.
+// NOTA: como con atender_peticiones_IO(), aqui no interesa distinguir entre dispositivos con el mismo ID. Basta con que alguno reciba la peticion.
 
 // Ali: agrego esta version temporalmente para no quitar la otra.
 void finalizar_proceso_modificado(t_log* logger, int pid)

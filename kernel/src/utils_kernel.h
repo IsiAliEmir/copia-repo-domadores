@@ -19,7 +19,7 @@ extern int tiempo_suspension;
 extern char* log_level;
 
 extern pthread_t thr_largo_plazo;
-extern pthread_t thr_mediano_plazo;
+//extern pthread_t thr_mediano_plazo;
 extern pthread_t thr_corto_plazo;
 
 void iniciar_programa(void);
