@@ -5,6 +5,7 @@
 pthread_t thr_ejecucion_por_cpu;
 t_list* lista_hilos_ejecucion = NULL;
 t_list* lista_cpus = NULL;
+t_list* lista_cpus_interrupt = NULL;
 
 void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
     struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
@@ -18,8 +19,7 @@ void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
         pthread_mutex_unlock(&mutex_cpu_disponible);
 
         t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
-        proceso->estado = EXEC;
-        log_info(parametros->logger,"## (%d) Pasa del estado READY al estado %s", proceso->pid, obtener_estado_proceso(proceso->estado)); //READY
+        encolar_en_exec(proceso, parametros->logger); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
         
         struct_parametros_ejecutar_proceso* parametros_ejecutar_proceso = malloc(sizeof(struct_parametros_ejecutar_proceso));
         parametros_ejecutar_proceso->cpu = cpu; //Checkear si no habria que hacer malloc tanto de cpu y proceso. Son punteros a structs
@@ -57,53 +57,43 @@ t_pcb* planificar_corto_plazo_con_fifo(){
     return proceso;
 }
 
+//SJF sin desalojo
+//Shortest Job First - Trabajo más corto primero
+
 t_pcb* comparar_estimacion(t_pcb* a, t_pcb* b){
     t_pcb* proceso1 = (t_pcb*) a;
     t_pcb* proceso2 = (t_pcb*) b;
     return proceso1->estimacion_actual <= proceso2->estimacion_actual ? proceso1 : proceso2;
 }
+//Notas?
+//- Dentro de comparar estimacion: caso de que hayan dos procesos ingresados al mismo tiempo con igual rafaga, se utiliza fifo, esto esta dado por la naturaleza de insertar en lista
+//- Caso borde: Que sucede en el caso de que solo haya un proceso en la lista y no dos?
 
-//SJF sin desalojo
-//Shortest Job First - Trabajo más corto primero
 t_pcb* planificar_corto_plazo_con_sjf(){
-
     pthread_mutex_lock(&mutex_ready);
     t_pcb* proceso = list_get_minimum(cola_ready, comparar_estimacion);
 
-    //Se busca el indice de ese proceso en la lista
-    t_list_iterator* iterador = list_iterator_create(cola_ready);
-    int indice = -1;
-
-    while (list_iterator_has_next(iterador)){
-        void* elem = list_iterator_next(iterador);
-        if (elem == proceso){
-            indice = list_iterator_index(iterador);
-            break;
-        }
-    }
-
-    list_iterator_destroy(iterador);
-
-    //Se remueve el proceso de la lista
-    if(indice != -1){
-        list_remove(cola_ready, indice);
+    if (proceso != NULL) {
+        list_remove_element(cola_ready, proceso);
     }
     pthread_mutex_unlock(&mutex_ready);
 
     return proceso;
 }
 
-//Notas:
-//dentro de comparar estimacion
-//caso de que hayan dos procesos ingresados al mismo tiempo con igual rafaga
-//elijo el fifo
-//esto esta dado por la naturaleza de insertar en lista
-
-//SJF con desalojo
-//SRT (Shortest Remaining Time) - Tiempo restante más corto
+//SRT (Shortest Remaining Time) - Tiempo restante más corto.
+//(Es IGUAL a SJF con desalojo, diferencia: hay un hilo que evaluara por cada proceso nuevo en ready si corresponde interrumpir o no la cpu
 
 t_pcb* planificar_corto_plazo_con_srt(){
-    return NULL;
+    pthread_mutex_lock(&mutex_ready);
+    t_pcb* proceso = list_get_minimum(cola_ready, comparar_estimacion);
+
+    if (proceso != NULL) {
+        list_remove_element(cola_ready, proceso);
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    return proceso;
 }
 
 void* ejecutar_proceso(void* parametros_a_castear){

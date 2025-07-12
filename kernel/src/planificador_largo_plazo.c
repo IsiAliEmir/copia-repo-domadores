@@ -49,6 +49,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                     pthread_mutex_unlock(&mutex_ready);
 
                     sem_post(&sem_nuevo_proceso_en_ready);
+                    if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
                     //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
                 } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
@@ -82,6 +83,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                         pthread_mutex_unlock(&mutex_ready);
 
                         sem_post(&sem_nuevo_proceso_en_ready);
+                        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
                         //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
                     } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
@@ -127,6 +129,7 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
         pthread_mutex_unlock(&mutex_ready);
 
         sem_post(&sem_nuevo_proceso_en_ready);
+        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
     } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
         return SIZE_ERROR;
@@ -160,6 +163,7 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
         pthread_mutex_unlock(&mutex_ready);
 
         sem_post(&sem_nuevo_proceso_en_ready);
+        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
     
     } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
         return SIZE_ERROR;

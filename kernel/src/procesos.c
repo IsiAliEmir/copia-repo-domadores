@@ -3,25 +3,30 @@
 int pid_counter = 0; //Funcion crear_pcb modifica la variable global con cada nuevo pcb?
 
 t_list* cola_new = NULL;
-t_list* cola_ready = NULL;
 t_list* cola_susp_ready = NULL;
+t_list* cola_ready = NULL;
 t_list* cola_blocked = NULL;
 t_list* cola_susp_blocked = NULL;
-t_list* procesos_existentes_en_sistema = NULL; //check
+t_list* cola_exec = NULL; //me sirve para algoritmo srt, saber que procesos estan ejecutando y podria desalojar
+t_list* procesos_existentes_en_sistema = NULL;
+
 
 //Semaforos para mutua exclusion al compartir las listas (recurso comapartido)
 pthread_mutex_t mutex_new;
-pthread_mutex_t mutex_ready;
 pthread_mutex_t mutex_susp_ready;
+pthread_mutex_t mutex_ready;
 pthread_mutex_t mutex_blocked;
 pthread_mutex_t mutex_susp_blocked;
+pthread_mutex_t mutex_exec;
 pthread_mutex_t mutex_cpu_disponible;
+pthread_mutex_t mutex_cpus_interrupt;
 
 //Semaforos para indicar coordinar tareas. Si hay o no en las listas. Nota: inicializar en 0 al usarlos en main
 sem_t sem_nuevo_proceso_o_finalizado;
 sem_t sem_nuevo_proceso_en_ready;
 sem_t sem_nuevo_proceso_bloqueado;
 sem_t sem_cpu_disponible;
+sem_t sem_check_srt; //cada vez que ingresa un proceso a la cola ready y a la vez no hay cpus libres, se evalua si se desaloja o no de cpu
 
 //Cada proceso (pcb) debe ser un nodo ya que es lo que se aniade con list_add en cada lista
 t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
@@ -34,7 +39,7 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->motivo_bloqueo = NONE;
 
     pcb->temporizador_exec_sjf = NULL;
-    pcb->estimacion_actual = estimacion_inicial;
+    pcb->estimacion_actual = alfa * 0 + (1 - alfa) * estimacion_inicial;
     pcb->bandera_init_proc = false;
 
     pid_counter++;
@@ -151,6 +156,9 @@ char* obtener_codigo_operacion_en_string(op_code codigo_operacion){
     return cod_op;
 }
 
+//encolar_en_ready implementado directamente sobre el algoritmo de corto plazo
+//Ali agrego uno abajo
+
 void encolar_en_new(t_pcb* proceso, t_log* logger){
     proceso->estado = NEW;
     //proceso->temporal = temporal_create(); //Validar si es NULL
@@ -227,6 +235,15 @@ void encolar_en_susp_blocked(t_pcb* proceso)
     pthread_mutex_unlock(&mutex_susp_blocked);
 }
 
+//me sirve que exec sea una lista para el algoritmo srt, saber que procesos estan ejecutando y podria desalojar
+void encolar_en_exec(t_pcb* proceso, t_log* logger){
+    log_info(logger,"## (%d) Pasa del estado %s al estado EXEC", proceso->pid, obtener_estado_proceso(proceso->estado)); //BLOCKED
+    proceso->estado = EXEC;
+    pthread_mutex_lock(&mutex_exec);
+    list_add(cola_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+}
+
 //La funcion finalizar_proceso() no se utiliza solamente en M_EXIT. Por ej tmb se usa en M_IO en un caso,
 //por lo que se desencolara al proceso en diferentes estados
 void desencolar_de_donde_este(t_pcb* proceso){
@@ -256,7 +273,9 @@ void desencolar_de_donde_este(t_pcb* proceso){
             pthread_mutex_unlock(&mutex_susp_blocked);
             break;
         case EXEC:
-            proceso->estado = EXIT; //EXEC y EXIT deberian ser colas para utilizar las metricas de tiempo?
+            pthread_mutex_lock(&mutex_exec);
+            list_remove_element(cola_exec, proceso);
+            pthread_mutex_unlock(&mutex_exec);
             break;
         case EXIT:
             break;

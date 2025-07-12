@@ -71,6 +71,7 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
                 //motivo_desalojo = SEGFAULT;
                 break;
         }
+        //TODO
 
         eliminar_paquete(response);
         return;
@@ -408,7 +409,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada_a_reemplazar->frame_en_memoria = entrada_tlb->frame;
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
                 entrada_a_reemplazar->bit_modificado = 0; //como se trata de una nueva entrada, reestablezco el bit de modificado
-                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
+                //log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
                 return entrada_a_reemplazar;
             } else{//-hay espacio libre en bitmap
@@ -416,7 +417,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada->pagina = entrada_tlb->pagina;
                 entrada->frame_en_memoria = entrada_tlb->frame;
                 recibir_contenido_frame(socket_memoria, entrada);
-                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada->contenido);
+                //log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
                 bitarray_set_bit(bitmap_cache, indice_entrada_libre);
                 return entrada;
@@ -437,7 +438,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada_a_reemplazar->frame_en_memoria = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid); 
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
                 entrada_a_reemplazar->bit_modificado = 0; //como se trata de una nueva entrada, reestablezco el bit de modificado
-                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
+                //log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada_a_reemplazar->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada_a_reemplazar->pagina);
                 return entrada_a_reemplazar;
             } else{//-hay espacio libre en bitmap
@@ -445,7 +446,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 entrada->pagina = numero_pagina_buscada;
                 entrada->frame_en_memoria = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid);
                 recibir_contenido_frame(socket_memoria, entrada);
-                log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada->contenido);
+                //log_info(logger, "Valor: %.*s", tam_pagina + 1, entrada->contenido);
                 log_info(logger, "PID: %d - Cache Add - Pagina: %d", cpu->pid, entrada->pagina);
                 bitarray_set_bit(bitmap_cache, indice_entrada_libre);
                 return entrada;
@@ -761,5 +762,12 @@ void limpiar_contexto_cpu(t_contexto_cpu* cpu){
     if(cpu->instruccion_parametros != NULL){
         string_array_destroy(cpu->instruccion_parametros);
         cpu->instruccion_parametros = NULL;
+    }
+}
+
+void check_interrupt(t_log* logger, t_contexto_cpu* cpu){
+    if(flag_global_interrupt == 1){
+        log_info(logger, "Hay una interrupcion recibida desde kernel");
+        cpu->flag_interrupt_srt = 1;
     }
 }

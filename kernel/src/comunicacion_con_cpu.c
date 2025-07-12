@@ -20,6 +20,7 @@ t_cpu_conexion* tomar_primera_cpu_disponible(t_list* lista_cpus){
 */
 
 void enviar_proceso_a_cpu(t_cpu_conexion* cpu, t_pcb* proceso){
+    cpu->pid_proceso_ejecutando = proceso->pid; //cpu sabe que proceso se encuentra ejecutando
     t_package* paquete = crear_paquete(DISPATCH_PROCESO, buffer_vacio());
     agregar_a_paquete(paquete, &(proceso->pid), sizeof(uint32_t));
     agregar_a_paquete(paquete, &(proceso->pc), sizeof(uint32_t));

@@ -41,23 +41,27 @@ typedef struct{
 extern int pid_counter;
 
 extern t_list* cola_new;
-extern t_list* cola_ready;
 extern t_list* cola_susp_ready;
+extern t_list* cola_ready;
 extern t_list* cola_blocked;
 extern t_list* cola_susp_blocked;
+extern t_list* cola_exec;
 extern t_list* procesos_existentes_en_sistema;
 
 extern pthread_mutex_t mutex_new;
-extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_susp_ready;
+extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_blocked;
 extern pthread_mutex_t mutex_susp_blocked;
+extern pthread_mutex_t mutex_exec;
 extern pthread_mutex_t mutex_cpu_disponible;
+extern pthread_mutex_t mutex_cpus_interrupt;
 
 extern sem_t sem_nuevo_proceso_o_finalizado;
 extern sem_t sem_nuevo_proceso_en_ready;
 extern sem_t sem_nuevo_proceso_bloqueado;
 extern sem_t sem_cpu_disponible;
+extern sem_t sem_check_srt;
 
 t_pcb* crear_pcb(char*, int, t_log*);
 void liberar_pcb(t_pcb*);
@@ -68,11 +72,12 @@ char* obtener_estado_proceso(t_estado);
 char* obtener_codigo_operacion_en_string(op_code);
 
 void encolar_en_new(t_pcb*, t_log*);
-void encolar_en_ready(t_pcb*);
+void encolar_en_ready(t_pcb*); //Agregado por ali
 void encolar_en_susp_ready(t_pcb*);
 void encolar_en_susp_ready_test(t_pcb*);
 void encolar_en_blocked(t_pcb*, t_log*, t_motivo_desalojo);
 void encolar_en_susp_blocked(t_pcb*);
+void encolar_en_exec(t_pcb*, t_log*);
 void desencolar_de_donde_este(t_pcb*);
 void quitar_de_existentes_en_sistema(t_pcb*);
 

@@ -10,9 +10,17 @@ typedef enum{
 } estado_cpu;
 
 typedef struct{
-    int socket;
     char* id;
+    int socket;
+    //int socket_interrupt; //asigno a la cpu el socket para recibir interrupciones por algortimos srt
+    int pid_proceso_ejecutando;
 } t_cpu_conexion;
+
+typedef struct{
+    char* id;
+    int socket_interrupt; //asigno a la cpu el socket para recibir interrupciones por algortimos srt
+    //int pid_proceso_ejecutando;
+} t_cpu_conexion_interrupt;
 
 /*
 bool cpu_esta_disponible(void*);

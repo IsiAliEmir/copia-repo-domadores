@@ -84,6 +84,8 @@ typedef struct{
     op_code estado_tlb;
     t_salida_mmu* salida_mmu;
     int puntero_clock;
+
+    int flag_interrupt_srt;
 } t_contexto_cpu;
 
 
@@ -92,6 +94,7 @@ void fetch(t_log*, t_contexto_cpu*, int);
 void obtener_intruccion(t_log*, t_contexto_cpu*, int);
 void decode(t_log*, t_contexto_cpu*, int);
 void execute(t_log*, t_contexto_cpu*, int);
+void check_interrupt(t_log*, t_contexto_cpu*);
 
 t_salida_mmu* mmu(t_log*, t_contexto_cpu*, int);
 int obtener_numero_de_frame_en_memoria(t_log*, int, int, int);

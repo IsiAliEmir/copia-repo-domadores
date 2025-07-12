@@ -11,6 +11,7 @@ void crear_logger_cpu(char*);
 void crear_config_cpu(void);
 void extraer_parametros_cpu(void);
 void recibir_info_esquema_memoria(int);
+void escuchar_interrupciones_de_kernel();
 
 // -------------------------------------------------------
 // Programa principal (cpu_main.c)
@@ -54,14 +55,12 @@ int main(int argc, char* argv[]){
     // -------------------------------------------------------
 
     log_trace(logger_cpu, "Inicio de conexion con Kernel (Dispatch).");
-    int fd_conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_kernel_dispatch, logger_cpu);
+    fd_conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_kernel_dispatch, logger_cpu);
     if(fd_conexion_kernel_dispatch != -1){
         log_info(logger_cpu, "Inicio de handshake.");
         if(hs_client_to_module_valid(fd_conexion_kernel_dispatch, HSCPU, HSKERNEL, logger_cpu)){
             t_package* paquete_id = crear_paquete(CPU_ID, buffer_vacio());
-
             int32_t tamanio_id = string_length(id_cpu) + 1;
-
             agregar_a_paquete(paquete_id, id_cpu, tamanio_id);
             enviar_paquete(paquete_id, fd_conexion_kernel_dispatch);
             eliminar_paquete(paquete_id);
@@ -77,22 +76,26 @@ int main(int argc, char* argv[]){
     // -------------------------------------------------------
 
     log_trace(logger_cpu, "Inicio de conexion con Kernel (Interrupt).");
-    int fd_conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_kernel_interrupt, logger_cpu);
+    fd_conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_kernel_interrupt, logger_cpu);
     if(fd_conexion_kernel_interrupt != -1){
         log_info(logger_cpu, "Inicio de handshake.");
-        hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu);
-        /*if(hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu) == HSOK){
+        //hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu);
+        
+        if(hs_client_to_module_valid(fd_conexion_kernel_interrupt, HSCPUINTERRUPTION, HSKERNEL, logger_cpu)){
             t_package* paquete_id = crear_paquete(CPU_ID, buffer_vacio());
-
-            int32_t tamanio_id = string_length(tamanio_id) + 1;
-
+            int32_t tamanio_id = string_length(id_cpu) + 1;
             agregar_a_paquete(paquete_id, id_cpu, tamanio_id);
             enviar_paquete(paquete_id, fd_conexion_kernel_interrupt);
             eliminar_paquete(paquete_id);
-        }*/
+        }
+        
         //send(fd_conexion_kernel_interrupt, id_cpu, strlen(id_cpu)+1, 0);}
-        close(fd_conexion_kernel_interrupt);
+        //close(fd_conexion_kernel_interrupt);
     }
+
+    paquetes_interrupt = list_create();
+    //pthread_create(&thr_recibir_interrupciones, 0, escuchar_interrupciones_de_kernel, NULL);
+    //pthread_join(thr_recibir_interrupciones, NULL); //posicion
     
     // -------------------------------------------------------
     // Ciclo de instrucciones
@@ -111,6 +114,7 @@ int main(int argc, char* argv[]){
     cpu->estado_cache = setear_estado_cache();
     cpu->estado_tlb = setear_estado_tlb();
     cpu->puntero_clock = 0;
+    cpu->flag_interrupt_srt = 0;
 
     if(cpu->estado_cache == CACHE_ACTIVADA){
         iniciar_cache();
@@ -129,7 +133,7 @@ int main(int argc, char* argv[]){
             fetch(logger_cpu, cpu, fd_conexion_memoria);
             decode(logger_cpu, cpu, fd_conexion_memoria);
             execute(logger_cpu, cpu, fd_conexion_memoria);
-            //check_interrupt();
+            //check_interrupt(logger_cpu, cpu);
 
             if (cpu->flag_desalojo == 0){
                 cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;
@@ -139,6 +143,10 @@ int main(int argc, char* argv[]){
                 cpu->instruccion_parametros = NULL;
             }
         } while(cpu->flag_desalojo == 0 && cpu->flag_fin_programa == 0);
+        //&& cpu->flag_interrupt_srt == 0
+        //flag desalojo viene por syscalls desalojantes
+        //flag fin programa es por fin del archivo de pseudocodigo
+        //flag interrupt srt es por interrupcion recibida desde kernel
 
         //Si existe un motivo de desalojo, comunico a kernel para que tome el control
         if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT && cpu->flag_desalojo == 1){
@@ -194,4 +202,41 @@ void recibir_info_esquema_memoria(int socket_memoria){
     cantidad_niveles = *((int *)list_get(lista_de_elementos_del_paquete, 2));
     list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
     free(paquete);
+}
+
+void escuchar_interrupciones_de_kernel(){
+    bool error = false;
+    while(!error){
+        t_package* paquete_interrupcion = recibir_paquete(fd_conexion_kernel_interrupt);
+        switch(paquete_interrupcion->codigo_operacion){
+            case RECIBIR_INTERRUPCION:
+                flag_global_interrupt = 1;
+                //cpu->flag_interrupt_srt = 1;
+
+                //list_add(paquetes_interrupt, paquete_interrupcion);
+                //Salgo del ciclo de instrucciones para planificar el nuevo proceso
+                //Al proceso que fue desalojado le actualizo su estimacion
+
+
+
+
+
+
+                /*
+                //deserializo y obtengo pid
+                t_list* datos_interrupcion = deserealizar_paquete(paquete_interrupcion);
+                int pid_nuevo_proceso = *((int*)list_get(datos_interrupcion, 0));
+
+                //2 maneras
+                //- 1 lista
+                //- 1 flag
+
+                list_add(interrupts, pid_nuevo_proceso);
+                */
+                break;
+            default:
+                error = true;
+                break;
+        }
+    }
 }

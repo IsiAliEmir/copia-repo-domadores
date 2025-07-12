@@ -15,6 +15,9 @@ char* reemplazo_cache = NULL;
 char* retardo_cache = NULL;
 char* log_level = NULL;
 
+int fd_conexion_kernel_dispatch;
+int fd_conexion_kernel_interrupt;
+
 //int tam_memoria;
 int tam_pagina;
 int entradas_por_tabla;
@@ -27,3 +30,7 @@ t_bitarray* bitmap_tlb; //= NULL;
 t_list* lista_entradas_cache = NULL;
 char* bitmap_cache_mem; //= NULL;
 t_bitarray* bitmap_cache; //= NULL;
+
+pthread_t thr_recibir_interrupciones;
+t_list* paquetes_interrupt = NULL;
+int flag_global_interrupt;

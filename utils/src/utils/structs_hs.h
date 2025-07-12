@@ -47,7 +47,8 @@ typedef enum{
     TLB_ACTIVADA,
     TLB_DESACTIVADA,
     CACHE_DESACTIVADA,
-    CACHE_ACTIVADA
+    CACHE_ACTIVADA,
+    RECIBIR_INTERRUPCION
 } op_code;
 
 typedef enum{

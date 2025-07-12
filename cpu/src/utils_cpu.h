@@ -19,6 +19,9 @@ extern char* reemplazo_cache;
 extern char* retardo_cache;
 extern char* log_level;
 
+extern int fd_conexion_kernel_dispatch;
+extern int fd_conexion_kernel_interrupt;
+
 //extern int tam_memoria;
 extern int tam_pagina;
 extern int entradas_por_tabla;
@@ -31,5 +34,9 @@ extern t_bitarray* bitmap_tlb;
 extern t_list* lista_entradas_cache;
 extern char* bitmap_cache_mem; //= NULL;
 extern t_bitarray* bitmap_cache; //= NULL;
+
+extern pthread_t thr_recibir_interrupciones;
+extern t_list* paquetes_interrupt;
+extern int flag_global_interrupt;
 
 #endif /* UTILS_CPU_H_ */

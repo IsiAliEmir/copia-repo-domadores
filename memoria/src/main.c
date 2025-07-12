@@ -182,7 +182,7 @@ void procesar_peticion_kernel(int socket){
     t_package* paquete = recibir_paquete(socket);
     //printf("Paquete recibido de kernel\n");
     //chequear secuencialidad/// hilos necesidad?
-    switch (paquete->codigo_operacion){
+    switch(paquete->codigo_operacion){
         case CREAR_PROCESO:
             peticion_para_crear_proceso(paquete, socket);
             break;
@@ -191,7 +191,8 @@ void procesar_peticion_kernel(int socket){
             break;
         default:
             break;
-        }
+    }
+
     eliminar_paquete(paquete);
     }
 }
@@ -348,7 +349,7 @@ void procesar_peticion_cpu(int socket_cliente){
         t_package* paquete = recibir_paquete(socket_cliente);
         log_info(logger_memoria, "Paquete con codigo de operacion recibido de CPU");
         usleep(retardo_memoria);
-        switch (paquete->codigo_operacion){
+        switch(paquete->codigo_operacion){
             case OBTENER_INSTRUCCION:
                 obtener_instruccion(logger_memoria, paquete, socket_cliente, lista_de_pids);
                 break;

@@ -9,6 +9,7 @@
 extern pthread_t thr_ejecucion_por_cpu;
 extern t_list* lista_hilos_ejecucion;
 extern t_list* lista_cpus;
+extern t_list* lista_cpus_interrupt;
 
 typedef struct{
     char* algoritmo;
