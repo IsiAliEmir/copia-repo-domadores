@@ -265,7 +265,7 @@ void recibir_contenido_frame(int socket_memoria, t_entrada_cache* entrada){
     //eliminar_paquete(paquete_respuesta)
 }
 
-void actualizar_frame_en_memoria(int socket_memoria, t_entrada_cache* entrada_a_reemplazar){
+void actualizar_frame_en_memoria(t_log* logger, int socket_memoria, t_entrada_cache* entrada_a_reemplazar){
     t_package* request = crear_paquete(ACTUALIZAR_FRAME_COMPLETO, buffer_vacio());
     agregar_a_paquete(request, &entrada_a_reemplazar->frame_en_memoria, sizeof(int));
     agregar_a_paquete(request, entrada_a_reemplazar->contenido, tam_pagina + 1);
@@ -273,7 +273,14 @@ void actualizar_frame_en_memoria(int socket_memoria, t_entrada_cache* entrada_a_
     eliminar_paquete(request);
 
     t_package* response = recibir_paquete(socket_memoria);
+    op_code respuesta = response->codigo_operacion;
     eliminar_paquete(response);
+
+    if(respuesta == OK_MEMORIA){
+        log_info(logger, "PID: %d - Memory Update - Página: %d - Frame: %d", entrada_a_reemplazar->pid, entrada_a_reemplazar->pagina, entrada_a_reemplazar->frame_en_memoria);
+    } else{
+        log_info(logger, "Error al intentar actualizar frame en memoria. PID: %d - Página: %d - Frame: %d", entrada_a_reemplazar->pid, entrada_a_reemplazar->pagina, entrada_a_reemplazar->frame_en_memoria);
+    }
 }
 
 
@@ -284,7 +291,8 @@ void iniciar_cache(){
 
     for(int i = 0; i < entradas_cache; i++){
         t_entrada_cache* entrada_cache = malloc(sizeof(t_entrada_cache));
-        //entrada_cache->indice = i;
+        entrada_cache->indice_nro_entrada = i;
+        entrada_cache->pid = -1;
         entrada_cache->pagina = -1;
         entrada_cache->frame_en_memoria = -1;
         //entrada_cache->contenido = malloc(tam_pagina + 1);
@@ -402,9 +410,10 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 
                 //Actualizar a memoria el frame a reemplazar si la entrada fue modificada
                 if(entrada_a_reemplazar->bit_modificado == 1){
-                    actualizar_frame_en_memoria(socket_memoria, entrada_a_reemplazar);
+                    actualizar_frame_en_memoria(logger, socket_memoria, entrada_a_reemplazar);
                 }
 
+                entrada_a_reemplazar->pid = cpu->pid;
                 entrada_a_reemplazar->pagina = entrada_tlb->pagina;
                 entrada_a_reemplazar->frame_en_memoria = entrada_tlb->frame;
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
@@ -414,6 +423,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 return entrada_a_reemplazar;
             } else{//-hay espacio libre en bitmap
                 t_entrada_cache* entrada = list_get(lista_entradas_cache, indice_entrada_libre);
+                entrada->pid = cpu->pid;
                 entrada->pagina = entrada_tlb->pagina;
                 entrada->frame_en_memoria = entrada_tlb->frame;
                 recibir_contenido_frame(socket_memoria, entrada);
@@ -431,9 +441,10 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
 
                 //Actualizar a memoria el frame a reemplazar si la entrada fue modificada
                 if(entrada_a_reemplazar->bit_modificado == 1){
-                    actualizar_frame_en_memoria(socket_memoria, entrada_a_reemplazar);
+                    actualizar_frame_en_memoria(logger, socket_memoria, entrada_a_reemplazar);
                 }
 
+                entrada_a_reemplazar->pid = cpu->pid;
                 entrada_a_reemplazar->pagina = numero_pagina_buscada;
                 entrada_a_reemplazar->frame_en_memoria = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid); 
                 recibir_contenido_frame(socket_memoria, entrada_a_reemplazar);
@@ -443,6 +454,7 @@ t_entrada_cache* buscar_pagina_en_cache(t_log* logger, int numero_pagina_buscada
                 return entrada_a_reemplazar;
             } else{//-hay espacio libre en bitmap
                 t_entrada_cache* entrada = list_get(lista_entradas_cache, indice_entrada_libre);
+                entrada->pid = cpu->pid;
                 entrada->pagina = numero_pagina_buscada;
                 entrada->frame_en_memoria = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid);
                 recibir_contenido_frame(socket_memoria, entrada);
@@ -468,6 +480,7 @@ void iniciar_tlb(){
     for(int i = 0; i < entradas_tlb; i++){
         t_entrada_tlb* entrada_tlb = malloc(sizeof(t_entrada_tlb));
         //entrada_tlb->indice = i;
+        entrada_tlb->pid = -1;
         entrada_tlb->pagina = -1;
         entrada_tlb->frame = -1; //necesario bitmap?
         entrada_tlb->timestamp = NULL;
@@ -549,12 +562,14 @@ t_entrada_tlb* buscar_pagina_en_tlb(t_log* logger, int numero_pagina_buscada, in
         int indice_entrada_libre = obtener_indice_entrada_libre_tlb();
         if(indice_entrada_libre == -1){ //Todas las entradas ocupadas
             t_entrada_tlb* entrada_a_reemplazar = seleccionar_entrada_a_reemplazar_segun_algoritmo_tlb();
+            entrada_a_reemplazar->pid = cpu->pid;
             entrada_a_reemplazar->pagina = numero_pagina_buscada; 
             entrada_a_reemplazar->frame = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid);
             //no hace falta marcar el bit porque al haber estado todas las entradas ocupadas, figuraban ocupadas en el bitmap
             return entrada_a_reemplazar;
         } else{//Hay al menos una entrada desocupada
             t_entrada_tlb* entrada = list_get(lista_entradas_tlb, indice_entrada_libre);
+            entrada->pid = cpu->pid;
             entrada->pagina = numero_pagina_buscada;
             entrada->frame = obtener_numero_de_frame_en_memoria(logger, numero_pagina_buscada, socket_memoria, cpu->pid);
             entrada->timestamp = temporal_create();
@@ -646,14 +661,15 @@ void execute(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
 void noop(){}
 
 void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
-    log_info(logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->salida_mmu->direccion_fisica->numero_frame, cpu->salida_mmu->direccion_fisica->desplazamiento, cpu->instruccion_parametros[1]);
+    //log_info(logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->salida_mmu->direccion_fisica->numero_frame, cpu->salida_mmu->direccion_fisica->desplazamiento, cpu->instruccion_parametros[1]);
     //Mover log dentro de cada if
 
     if(cpu->estado_cache == CACHE_ACTIVADA){
         void* direccion_en_cache = cpu->salida_mmu->entrada_cache->contenido + cpu->salida_mmu->entrada_cache->desplazamiento;
         //void* direccion_en_cache = entrada->contenido + desplazamiento
         memcpy(direccion_en_cache, cpu->instruccion_parametros[1], string_length(cpu->instruccion_parametros[1]) + 1);
-        log_info(logger, "Se escribió '%s' en la entrada de cache, desplazamiento %d", cpu->instruccion_parametros[1], cpu->salida_mmu->entrada_cache->desplazamiento);
+        log_info(logger, "## PID: %d - Accion: ESCRIBIR - Entrada de CACHE Nro. %d desplazamiento %d - Valor: %s", cpu->pid, cpu->salida_mmu->entrada_cache->indice_nro_entrada, cpu->salida_mmu->entrada_cache->desplazamiento, cpu->instruccion_parametros[1]);
+        //log_info(logger, "Se escribió '%s' en la entrada de cache, desplazamiento %d", cpu->instruccion_parametros[1], cpu->salida_mmu->entrada_cache->desplazamiento);
         cpu->salida_mmu->entrada_cache->bit_modificado = 1; //me sirve para saber si actualizo o no memoria al querer reemplazar esta entrada por otra en cache
 
     } else{ //CACHE DESACTIVADA
@@ -666,6 +682,7 @@ void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         eliminar_paquete(request);
 
         t_package* response = recibir_paquete(socket_memoria);
+        log_info(logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->salida_mmu->direccion_fisica->numero_frame, cpu->salida_mmu->direccion_fisica->desplazamiento, cpu->instruccion_parametros[1]);
         eliminar_paquete(response);
     }
 }
@@ -677,7 +694,7 @@ void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         int tamanio_valor_leido = atoi(cpu->instruccion_parametros[1]) + 1; //el '\0' del char*
         char* valor_leido = malloc(tamanio_valor_leido);
         memcpy(valor_leido, direccion_en_cache, tamanio_valor_leido);
-        log_info(logger, "## PID: %d - Accion: LEER - Entrada N con desplazamiento %d - Valor: %s", cpu->pid, cpu->salida_mmu->entrada_cache->desplazamiento, valor_leido);
+        log_info(logger, "## PID: %d - Accion: LEER - Entrada de CACHE Nro. %d desplazamiento %d - Valor: %s", cpu->pid, cpu->salida_mmu->entrada_cache->indice_nro_entrada, cpu->salida_mmu->entrada_cache->desplazamiento, valor_leido);
         //free valor leido
 
     } else{ //CACHE DESACTIVADA

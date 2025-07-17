@@ -13,6 +13,9 @@ void extraer_parametros_cpu(void);
 void recibir_info_esquema_memoria(int);
 void escuchar_interrupciones_de_kernel();
 
+void eliminar_entradas_cache(t_log*, t_contexto_cpu*, int);
+void eliminar_entradas_tlb(t_contexto_cpu*);
+
 // -------------------------------------------------------
 // Programa principal (cpu_main.c)
 // -------------------------------------------------------
@@ -149,9 +152,16 @@ int main(int argc, char* argv[]){
         //flag interrupt srt es por interrupcion recibida desde kernel
 
         //Si existe un motivo de desalojo, comunico a kernel para que tome el control
-        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT && cpu->flag_desalojo == 1){
+        //if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != SEGFAULT && cpu->flag_desalojo == 1){
+        if(cpu->motivo_desalojo != CONTINUE && cpu->flag_desalojo == 1){
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
             limpiar_contexto_cpu(cpu);
+        }
+
+        //cuidado con borrar el pid antes
+        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != M_INIT_PROC && cpu->flag_desalojo == 1){
+            if(cpu->estado_cache == CACHE_ACTIVADA){ eliminar_entradas_cache(logger_cpu, cpu, fd_conexion_memoria); }
+            if(cpu->estado_tlb == TLB_ACTIVADA){ eliminar_entradas_tlb(cpu); }
         }
 
         flag_global_interrupt = 0;
@@ -214,28 +224,6 @@ void escuchar_interrupciones_de_kernel(){
         switch(paquete_interrupcion->codigo_operacion){
             case RECIBIR_INTERRUPCION:
                 flag_global_interrupt = 1;
-                //cpu->flag_interrupt_srt = 1;
-
-                //list_add(paquetes_interrupt, paquete_interrupcion);
-                //Salgo del ciclo de instrucciones para planificar el nuevo proceso
-                //Al proceso que fue desalojado le actualizo su estimacion
-
-
-
-
-
-
-                /*
-                //deserializo y obtengo pid
-                t_list* datos_interrupcion = deserealizar_paquete(paquete_interrupcion);
-                int pid_nuevo_proceso = *((int*)list_get(datos_interrupcion, 0));
-
-                //2 maneras
-                //- 1 lista
-                //- 1 flag
-
-                list_add(interrupts, pid_nuevo_proceso);
-                */
                 break;
             default:
                 error = true;
@@ -243,3 +231,55 @@ void escuchar_interrupciones_de_kernel(){
         }
     }
 }
+
+
+//TODO: ordenar en cache y tlb.c
+
+void eliminar_entradas_cache(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
+    //por cada entrada
+    for(int i = 0; i < entradas_cache; i++){
+        t_entrada_cache* entrada = list_get(lista_entradas_cache, i);
+
+        //Valido que las entradas a eliminar pertenezcan al proceso que esta desalojando en este ciclo de ejecucion
+        if(cpu->pid == entrada->pid){
+            //pregunto bit modificado
+            if(entrada->bit_modificado == 1){
+                actualizar_frame_en_memoria(logger, socket_memoria, entrada);
+            }
+
+            //Pregunto si el bit esta ocupado, si lo esta, limpiarlo.
+            //log_info(logger_cpu,"ENTRADA CACHE NRO %d. Valor del bit de bitmap: %d", i, bitarray_test_bit(bitmap_cache, i));
+            if(bitarray_test_bit(bitmap_cache, i) == 1){
+                //No elimino la entrada, simplemente marco que su bit en el bitmap como disponible
+                bitarray_clean_bit(bitmap_cache, i);
+            }
+        }
+
+    }
+}
+
+//Old: Puede que no esten todas las entradas cargadas y el list_remove daria error ( = list_remove(lista_entradas_cache, 0); )
+//Me corrijo: La cantidad de entradas siempre se carga a la lista de entradas de cache en iniciar_cache()
+
+void eliminar_entradas_tlb(t_contexto_cpu* cpu){
+    //por cada entrada
+    for(int i = 0; i < entradas_tlb; i++){
+        t_entrada_tlb* entrada = list_get(lista_entradas_tlb, i);
+
+        //Valido que las entradas a eliminar pertenezcan al proceso que esta desalojando en este ciclo de ejecucion
+        if(cpu->pid == entrada->pid){
+            //Pregunto si el bit esta ocupado, si lo esta, limpiarlo.
+            //log_info(logger_cpu,"ENTRADA TLB NRO %d. Valor del bit de bitmap: %d", i, bitarray_test_bit(bitmap_tlb, i));
+            if(bitarray_test_bit(bitmap_tlb, i) == 1){
+                //marco que su bit en el bitmap como disponible
+                bitarray_clean_bit(bitmap_tlb, i);
+            }
+        }
+    }
+}
+
+
+//LAST UPDATE: PUEDO TENER ENTRADAS EN CACHE DE DIFERENTES PROCESOS?
+//Posible problema:
+//tengo en cache entradas de diferentes procesos
+//tengo que eliminar las entradas que correspondan al proceso que desalojo

@@ -38,14 +38,16 @@ typedef struct{
 
 
 typedef struct{
-    //int indice;
+    //int indice_nro_entrada;
+    int pid; //se lo asigno de la cpu
     int pagina;
     int frame;
     t_temporal* timestamp; //util para algoritmo de reemplazo fifo y lru
 } t_entrada_tlb;
 
 typedef struct{
-    //int indice;
+    int indice_nro_entrada;
+    int pid; //se lo asigno de la cpu
     int pagina;
     int frame_en_memoria;
     //char* contenido;
@@ -99,7 +101,7 @@ void check_interrupt(t_log*, t_contexto_cpu*);
 t_salida_mmu* mmu(t_log*, t_contexto_cpu*, int);
 int obtener_numero_de_frame_en_memoria(t_log*, int, int, int);
 void recibir_contenido_frame(int, t_entrada_cache*);
-void actualizar_frame_en_memoria(int, t_entrada_cache*);
+void actualizar_frame_en_memoria(t_log*, int, t_entrada_cache*);
 
 void iniciar_cache();
 op_code setear_estado_cache();

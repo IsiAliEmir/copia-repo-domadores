@@ -332,7 +332,8 @@ void peticion_para_finalizar_proceso(t_package* paquete, int socket){
     eliminar_paquete(respuesta);
 }
 
-
+//Para leer el archivo .dmp creado, pararse en /home/utnso/dump_files/ y en consola ejecutar
+//COMANDO: hexdump -C <nombre_del_archivo_.dmp>
 void peticion_para_dumpear_proceso(t_package* paquete, int socket){
 
     t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
@@ -366,6 +367,8 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
     enviar_paquete(paquete_respuesta, socket);
     eliminar_paquete(paquete_respuesta);
+
+    ///free(ruta_archivo);
 }
 
 /*---- Operaciones Memoria con CPU ----*/
