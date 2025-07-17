@@ -22,6 +22,11 @@ typedef struct{
     t_log* logger;
 } struct_parametros_ejecutar_proceso;
 
+typedef struct{
+    t_pcb* proceso;
+    t_log* logger;
+} struct_parametros_dumpear_proceso;
+
 void iniciar_planificador_corto_plazo(t_log*);
 void* ejecutar_planificador_corto_plazo(void*);
 t_pcb* planificar_corto_plazo_segun_algoritmo(char*);
@@ -37,6 +42,9 @@ void cargar_cpu_disponible(t_cpu_conexion*);
 
 // syscalls
 void atender_syscall_IO(char*, int, int);
-void dump_memory();
+void dump_memory(t_log*, int);
+void* atender_syscall_dump(void*);
+
+void interrupcion(t_log*, int);
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

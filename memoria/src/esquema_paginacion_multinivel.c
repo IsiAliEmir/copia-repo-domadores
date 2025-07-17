@@ -101,6 +101,18 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
     return tabla_paginas;
 }
 
+int obtener_frame_inicial(t_tabla_de_paginas* tabla, int niveles_restantes){
+    t_entrada_de_tabla* entrada = list_get(tabla->entradas_de_tabla, 0);
+
+    //Pagina de frames
+    if (niveles_restantes == 1){
+        return entrada->numero_frame;
+    //Es pagina de paginas, ciclo hasta encontrar la pagina de frames
+    } else{
+        return obtener_frame_inicial(entrada->siguiente_nivel, niveles_restantes - 1);
+    }
+}
+
 int asignar_frame_memoria_fisica(){
     for(int i = 0; i < cantidad_frames; i++){
         if(!bitarray_test_bit(bitmap, i)){ //si esta libre (bit en 0)

@@ -221,7 +221,7 @@ void encolar_en_blocked(t_pcb* proceso, t_log* logger, t_motivo_desalojo motivo_
     pthread_mutex_lock(&mutex_blocked);
     list_add(cola_blocked, proceso);
     pthread_mutex_unlock(&mutex_blocked);
-    sem_post(&sem_nuevo_proceso_bloqueado);
+    sem_post(&sem_nuevo_proceso_bloqueado); //?
 }
 // TODO: que arranque el timer ni bien pasan a BLOCKED, para pasar automaticamente a SUSP_BLOCKED.
 

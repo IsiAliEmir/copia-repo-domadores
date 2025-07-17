@@ -133,7 +133,7 @@ int main(int argc, char* argv[]){
             fetch(logger_cpu, cpu, fd_conexion_memoria);
             decode(logger_cpu, cpu, fd_conexion_memoria);
             execute(logger_cpu, cpu, fd_conexion_memoria);
-            //check_interrupt(logger_cpu, cpu);
+            check_interrupt(logger_cpu, cpu);
 
             if (cpu->flag_desalojo == 0){
                 cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;

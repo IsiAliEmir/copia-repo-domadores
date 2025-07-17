@@ -104,9 +104,9 @@ void* ejecutar_proceso(void* parametros_a_castear){
     log_debug(parametros->logger, "Ejecutando proceso %d.", parametros->proceso->pid);
     enviar_proceso_a_cpu(parametros->cpu, parametros->proceso);
 
-    //if(motivo_desalojo != M_INIT_PROC){ Este es el que va. Por ahora comentado hasta haber implementado dump memory y quitar su recursividad
+    //if(motivo_desalojo != M_INIT_PROC){ //Este es el que va. Por ahora comentado hasta haber implementado dump memory y quitar su recursividad
     //if(motivo_desalojo != M_INIT_PROC && motivo_desalojo == M_DUMP_MEMORY){
-    if(parametros->proceso->bandera_init_proc == false){
+    if(parametros->proceso->bandera_init_proc == false){ //estaba este
         parametros->proceso->temporizador_exec_sjf = temporal_create();
     }
 
@@ -176,6 +176,8 @@ void* ejecutar_proceso(void* parametros_a_castear){
                 //o
                 //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
                 interrupcion(parametros->logger, parametros->proceso->pid);
+                cargar_cpu_disponible(parametros->cpu);
+                sem_post(&sem_cpu_disponible);
             }
             break;
         case M_INTERRUPT:
@@ -186,10 +188,17 @@ void* ejecutar_proceso(void* parametros_a_castear){
             //o
             //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
             interrupcion(parametros->logger, parametros->proceso->pid);
+            cargar_cpu_disponible(parametros->cpu);
+            sem_post(&sem_cpu_disponible);
             break;
         case M_DUMP_MEMORY:
-            // encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
-            //dump_memory(); //le paso el pid
+            //desencolar proceso actual
+            desencolar_de_donde_este(parametros->proceso);
+            //encolar en blocked
+            encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
+            cargar_cpu_disponible(parametros->cpu);
+            sem_post(&sem_cpu_disponible);
+            dump_memory(parametros->logger, parametros->proceso->pid);
 
             //cuando memoria finalice el bloqueo:
             //- caso exitoso, se manda a ready
@@ -202,8 +211,8 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
             //Hasta haber implementado la parte de memoria y creacion de archivo de dump, no creo desalojo y devuelvo control a cpu
 
-            parametros->proceso->bandera_init_proc = true; //momentaneamente. quitar este y ejecutar_proceso dspues de implementar dump
-            ejecutar_proceso(parametros);
+            //parametros->proceso->bandera_init_proc = true; //momentaneamente. quitar este y ejecutar_proceso dspues de implementar dump
+            //ejecutar_proceso(parametros);
             break;
         case M_EXIT:
             finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
@@ -317,13 +326,68 @@ void cargar_cpu_disponible(t_cpu_conexion* cpu)
     pthread_mutex_unlock(&mutex_cpu_disponible);
 }
 
-void dump_memory(){}
+
+void dump_memory(t_log* logger, int pid){
+    t_pcb* proceso = buscar_proceso_por_pid(pid);
+
+    struct_parametros_dumpear_proceso* parametros_dumpear_proceso = malloc(sizeof(struct_parametros_dumpear_proceso));
+    parametros_dumpear_proceso->proceso = proceso;
+    parametros_dumpear_proceso->logger = logger;
+
+    pthread_t thr_dump_memory;
+    pthread_create(&thr_dump_memory, NULL, atender_syscall_dump, (void*)parametros_dumpear_proceso);
+    pthread_detach(thr_dump_memory);
+}
+
+
+void* atender_syscall_dump(void* parametros_a_castear){
+
+    struct_parametros_dumpear_proceso* parametros = (struct_parametros_dumpear_proceso*)parametros_a_castear;
+
+    log_trace(parametros->logger, "Iniciando comunicacion con Memoria.");
+	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, parametros->logger);
+    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, parametros->logger);
+
+    t_package* paquete_peticion = crear_paquete(DUMPEAR_PROCESO, buffer_vacio());
+    agregar_a_paquete(paquete_peticion, &parametros->proceso->pid, sizeof(uint32_t));
+    enviar_paquete(paquete_peticion, fd_conexion_memoria);
+    eliminar_paquete(paquete_peticion);
+
+    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
+    op_code respuesta = paquete_respuesta->codigo_operacion;
+    eliminar_paquete(paquete_respuesta);
+    cerrar_socket(fd_conexion_memoria, parametros->logger);
+
+    //proceso se mantiene bloqueado hasta que memoria confirme la finalizacion de la operacion. se desbloquea y pasa a ready
+    if(respuesta == OK_MEMORIA){
+        desencolar_de_donde_este(parametros->proceso);
+
+        log_info(parametros->logger, "## (%d) Pasa del estado %s al estado READY", parametros->proceso->pid, obtener_estado_proceso(parametros->proceso->estado));
+        parametros->proceso->estado = READY;
+
+        pthread_mutex_lock(&mutex_ready);
+        list_add(cola_ready, parametros->proceso);
+        pthread_mutex_unlock(&mutex_ready);
+
+        sem_post(&sem_nuevo_proceso_en_ready);
+        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
+    }
+    else{ //en caso de error, proceso pasa a exit
+        log_info(parametros->logger,"CODIGO DE OPERACION DEL PAQUETE: %d",respuesta);
+        log_info(parametros->logger, "Error al realizar el dump de memoria del proceso con PID: %d", parametros->proceso->pid);
+        finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
+    }
+
+    return NULL;
+    
+}
+
 
 void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
 
-    log_trace(logger_kernel, "Iniciando comunicacion con Memoria.");
-	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
-    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
+    log_trace(logger, "Iniciando comunicacion con Memoria.");
+	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
+    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger);
 
     t_package* paquete_peticion = crear_paquete(FINALIZAR_PROCESO, buffer_vacio());
     agregar_a_paquete(paquete_peticion, &pid, sizeof(uint32_t));
