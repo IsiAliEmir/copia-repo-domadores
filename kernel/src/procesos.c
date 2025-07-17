@@ -182,7 +182,10 @@ void encolar_en_ready(t_pcb* proceso)
     list_add(cola_ready, proceso);
     pthread_mutex_unlock(&mutex_ready);
 }
+//Log desacoplado
 // Nota: dejo el sem_post(&sem_nuevo_proceso_en_ready) desacoplado para mayor flexibilidad.
+//TODO
+//Cuidado, hacer tambien if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
 void encolar_en_susp_ready(t_pcb* proceso)
 {

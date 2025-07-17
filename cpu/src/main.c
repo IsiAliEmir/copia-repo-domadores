@@ -142,8 +142,8 @@ int main(int argc, char* argv[]){
                 string_array_destroy(cpu->instruccion_parametros);
                 cpu->instruccion_parametros = NULL;
             }
-        } while(cpu->flag_desalojo == 0 && cpu->flag_fin_programa == 0);
-        //&& cpu->flag_interrupt_srt == 0
+        //} while(cpu->flag_desalojo == 0 && cpu->flag_fin_programa == 0);
+        } while(cpu->flag_desalojo == 0 && cpu->flag_interrupt_srt == 0 && cpu->flag_fin_programa == 0);
         //flag desalojo viene por syscalls desalojantes
         //flag fin programa es por fin del archivo de pseudocodigo
         //flag interrupt srt es por interrupcion recibida desde kernel
@@ -153,6 +153,9 @@ int main(int argc, char* argv[]){
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
             limpiar_contexto_cpu(cpu);
         }
+
+        flag_global_interrupt = 0;
+        cpu->flag_interrupt_srt = 0;
 
     }
 

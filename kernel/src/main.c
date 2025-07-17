@@ -23,7 +23,7 @@ void* comenzar_servidor_kernel_dispatch();
 t_cpu_conexion_interrupt* encontrar_cpu_por_nombre(char* nombre_buscado);
 void* comenzar_servidor_kernel_interrupt();
 t_cpu_conexion* encontrar_cpu_por_pid(int);
-void enviar_interrupcion(int, int);
+void enviar_interrupcion(int);//,int)
 void* manejar_interrupciones_por_srt();
 void detach_hilo_ejecucion(void*);
 
@@ -165,15 +165,6 @@ void* comenzar_servidor_kernel_dispatch(){
 			//Check reservas
 			//Puedo quitar el struct t_client_connection* connection_info_dispatch.
 
-
-			/*//Old
-			if(connection_info_dispatch->HS_module == HSCPU){
-            //Por cada CPU, utilizo un hilo para mantener la conexion en paralelo
-            pthread_create(&thr_cpu_dispatch, 0, atender_dispatch_cpu, (void*)connection_info_dispatch);
-			} else{
-				free(connection_info_dispatch);
-			}
-			*/
         }
         else{
             free(connection_info_dispatch);
@@ -240,16 +231,6 @@ void* comenzar_servidor_kernel_interrupt(){
 			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto INTERRUPT", cpu_interrupt->id, cpu_interrupt->socket_interrupt);
 			eliminar_paquete(paquete_id_cpu_interrupt);
 			//destroy_list(lista_id_cpu)
-
-			//}
-			/*
-			if(connection_info_interrupt->HS_module == HSCPUINTERRUPTION){
-            //Por cada CPU, utilizo un hilo para mantener la conexion en paralelo
-            pthread_create(&thr_cpu_interrupt, 0, atender_interrupt_cpu, (void*)connection_info_interrupt);
-			} else{
-				free(connection_info_interrupt);
-			}
-			*/
         }
         else{
             free(connection_info_interrupt);
@@ -270,11 +251,10 @@ t_cpu_conexion* encontrar_cpu_por_pid(int pid_buscado){
     return NULL;
 }
 
-void enviar_interrupcion(int proceso_a_desalojar_pid, int nuevo_proceso_pid){ // esta función debería encontrar la CPU y mandar mensaje
+void enviar_interrupcion(int proceso_a_desalojar_pid){ // esta función encuentra la CPU con el PID ejecutando y le dice que desaloje
 	t_cpu_conexion* cpu_dispatch = encontrar_cpu_por_pid(proceso_a_desalojar_pid);
 	t_cpu_conexion_interrupt* cpu_a_interrumpir =  encontrar_cpu_por_nombre(cpu_dispatch->id);
 	t_package* notificacion_interrupcion = crear_paquete(RECIBIR_INTERRUPCION, buffer_vacio());
-	agregar_a_paquete(notificacion_interrupcion, &nuevo_proceso_pid, sizeof(int));
     enviar_paquete(notificacion_interrupcion, cpu_a_interrumpir->socket_interrupt);
     eliminar_paquete(notificacion_interrupcion);
 }
@@ -324,8 +304,7 @@ void* manejar_interrupciones_por_srt(){
 		*/
 
 		if (ultimo_proceso->estimacion_actual < mayor_tiempo_restante && candidato_desalojo != NULL){
-			//log_info(logger_kernel, "Interrumpiendo a PID %d (estimación restante %.2f) para planificar PID %d (estimación %.2f)", candidato_desalojo->pid, mayor_tiempo_restante, nuevo->pid, nuevo->estimacion_actual);
-			enviar_interrupcion(candidato_desalojo->pid, ultimo_proceso->pid); //envio proceso a desalojar para buscar esa cpu y le envio el pid del nuevo proceso (se supone que es el ultimo de la lista)
+			enviar_interrupcion(candidato_desalojo->pid); //envio proceso a desalojar para buscar esa cpu y le envio el pid del nuevo proceso (se supone que es el ultimo de la lista)
 		}
 	}
 }
@@ -341,9 +320,6 @@ planifica el nuevo proceso
 */
 
 
-
-
-
 /*
 pthread_create(&thr_ejecucion_por_cpu, 0, ejecutar_proceso, (void*)parametros_ejecutar_proceso);
 
@@ -352,13 +328,10 @@ pthread_t* hilo_ptr = malloc(sizeof(pthread_t));
 *hilo_ptr = thr_ejecucion_por_cpu;
 list_add(lista_hilos_ejecucion, hilo_ptr);
 */
+
+
 void detach_hilo_ejecucion(void* elemento){
     pthread_t* hilo = (pthread_t*)elemento;
     pthread_detach(*hilo);
     //free(hilo);
 }
-
-
-//TODO: Quitar todos pthread_exit()
-//change ok_memoria
-//list iterate detach hilo

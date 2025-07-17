@@ -58,7 +58,7 @@ typedef enum{
     M_IO,
     M_INIT_PROC,
     M_EXIT,
-    INTERRUPCION,
+    M_INTERRUPT,
     SEGFAULT
 } t_motivo_desalojo;
 

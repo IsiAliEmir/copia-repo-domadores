@@ -19,7 +19,7 @@ char* syscall_enum_to_string(t_motivo_desalojo motivo) {
         case CONTINUE:
             nombre_syscall = "CONTINUE";
             break;
-        case INTERRUPCION:
+        case M_INTERRUPT:
             nombre_syscall = "INTERRUPCION";
             break;
         case SEGFAULT:

@@ -122,6 +122,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
     uint32_t pid = *((uint32_t*)list_get(datos, 0));
     uint32_t pc = *((uint32_t*)list_get(datos, 1));
     t_motivo_desalojo motivo_desalojo = *((t_motivo_desalojo*)list_get(datos, 2));
+    int hubo_interrupcion_srt = *((int*)list_get(datos, 3));
 
     if(pid != parametros->proceso->pid){
         log_error(parametros->logger, "Recibido un proceso (PID: %d) que no es el que se estaba ejecutando (PID: %d).", pid, parametros->proceso->pid);
@@ -141,24 +142,50 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
     switch (motivo_desalojo){
         case M_IO:
-            nombre_io = (char*)list_get(datos, 3);
-            tiempo_uso = atoi((char*)list_get(datos, 4)); // en milisegundos.
+            nombre_io = (char*)list_get(datos, 4);
+            tiempo_uso = atoi((char*)list_get(datos, 5)); // en milisegundos.
             atender_syscall_IO(nombre_io, tiempo_uso, parametros->proceso->pid);
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
             //
-            temporal_stop (parametros->proceso->temporizador_exec_sjf);
+            temporal_stop(parametros->proceso->temporizador_exec_sjf);
             double rafaga_real = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
             //Calculo para la siguiente estimacion
             parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
+
+            //TODO: Verificar esto de abajo en cada case
+            //Supongo que Ali hace esto dentro de su funcion
+            //desencolar de exec
+            //encolar en ready o donde corresponda
+
             break;
         case M_INIT_PROC:
-            nombre_archivo = (char*)list_get(datos, 3);
-            tamanio_archivo = atoi((char*)list_get(datos, 4));
+            nombre_archivo = (char*)list_get(datos, 4);
+            tamanio_archivo = atoi((char*)list_get(datos, 5));
             crear_pcb(nombre_archivo, tamanio_archivo, parametros->logger);
             parametros->proceso->bandera_init_proc = true;
+
             //Para devolver el control a la CPU y seguir las instrucciones restantes
-            ejecutar_proceso(parametros);
+            if(hubo_interrupcion_srt == 0){ ejecutar_proceso(parametros); }
+
+            //Si bien INIT_PROC no desaloja, en este caso hubo una interrupcion
+            if(hubo_interrupcion_srt == 1){
+                temporal_stop(parametros->proceso->temporizador_exec_sjf);
+                double tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
+                parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
+                //o
+                //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
+                interrupcion(parametros->logger, parametros->proceso->pid);
+            }
+            break;
+        case M_INTERRUPT:
+            temporal_stop(parametros->proceso->temporizador_exec_sjf);
+            double tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
+            //estara bien solamente asignarle el tiempo restante?
+            parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
+            //o
+            //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
+            interrupcion(parametros->logger, parametros->proceso->pid);
             break;
         case M_DUMP_MEMORY:
             // encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
@@ -325,5 +352,20 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
     }
     eliminar_paquete(paquete_respuesta);
     close(fd_conexion_memoria);
+}
+
+void interrupcion(t_log* logger, int pid){
+    t_pcb* proceso = buscar_proceso_por_pid(pid);
+    desencolar_de_donde_este(proceso);
+
+    log_info(logger, "## (%d) Pasa del estado %s al estado READY", proceso->pid, obtener_estado_proceso(proceso->estado));
+    proceso->estado = READY;
+
+    pthread_mutex_lock(&mutex_ready);
+    list_add(cola_ready, proceso);
+    pthread_mutex_unlock(&mutex_ready);
+
+    sem_post(&sem_nuevo_proceso_en_ready);
+    if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 }
 

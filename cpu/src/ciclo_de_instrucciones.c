@@ -706,7 +706,7 @@ void go_to(t_contexto_cpu* cpu){
 }
 
 void desalojar_cpu(t_contexto_cpu* cpu, t_motivo_desalojo motivo_desalojo){
-    cpu->flag_desalojo = 1;
+    cpu->flag_desalojo = 1; //en realidad INIT_PROC no desaloja pero si retorna a kernel
     cpu->motivo_desalojo = motivo_desalojo;
 
     if(motivo_desalojo == M_EXIT){
@@ -724,6 +724,7 @@ void comunicar_desalojo_a_kernel(t_contexto_cpu* cpu, int socket_kernel){
     agregar_a_paquete(paquete, &cpu->pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, &cpu->pc, sizeof(uint32_t));
     agregar_a_paquete(paquete, &cpu->motivo_desalojo, sizeof(t_motivo_desalojo));
+    agregar_a_paquete(paquete, &cpu->flag_interrupt_srt, sizeof(int));
 
     switch(cpu->motivo_desalojo){
         case M_IO:
@@ -765,9 +766,30 @@ void limpiar_contexto_cpu(t_contexto_cpu* cpu){
     }
 }
 
+
 void check_interrupt(t_log* logger, t_contexto_cpu* cpu){
     if(flag_global_interrupt == 1){
-        log_info(logger, "Hay una interrupcion recibida desde kernel");
-        cpu->flag_interrupt_srt = 1;
+        //syscall
+        if(cpu->flag_desalojo == 1){
+            if(cpu->motivo_desalojo == M_INIT_PROC){
+                cpu->flag_interrupt_srt = 1;
+                log_info(logger, "Registrada interrupción SRT secundaria tras M_INIT_PROC.");
+            } else{
+                cpu->flag_interrupt_srt = 0;
+                log_info(logger, "Registrada interrupción ignorada tras cualquier syscall ya desalojante.");
+            }
+        }
+
+        //no syscall
+        else{
+            cpu->flag_interrupt_srt = 1;
+            cpu->motivo_desalojo = M_INTERRUPT;
+            log_info(logger, "Registrada interrupción tras haber ejecutado una instruccion no privilegiada.");
+        }
     }
 }
+
+//flag_global_interrupt
+
+//syscall pero no desaloja el proceso
+//demas syscalls que ya desalojan el proceso, no hace falta el M_INTERRUPT de kernel
