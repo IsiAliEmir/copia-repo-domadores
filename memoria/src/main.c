@@ -33,6 +33,7 @@ void peticion_para_crear_proceso(t_package*, int);
 op_code verificar_espacio_para_el_proceso(int, t_log*);
 t_proceso* buscar_proceso_en_memoria(uint32_t);
 void peticion_para_finalizar_proceso(t_package*, int);
+void peticion_para_dumpear_proceso(t_package*, int);
 
 void enviar_info_esquema_memoria(int);
 void procesar_peticion_cpu(int);
@@ -333,62 +334,38 @@ void peticion_para_finalizar_proceso(t_package* paquete, int socket){
 
 
 void peticion_para_dumpear_proceso(t_package* paquete, int socket){
-    log_info(logger_memoria,"1");
+
     t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
-    log_info(logger_memoria,"2");
     int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
-    log_info(logger_memoria,"3");
 
     t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
-    log_info(logger_memoria,"4");
 
     int numero_de_frame_inicial = obtener_frame_inicial(proceso->tabla_de_paginas_raiz, cantidad_niveles);
-    log_info(logger_memoria,"5");
     log_info(logger_memoria,"NUMERO DE FRAME INICIAL: %d", numero_de_frame_inicial);
     void* espacio_dump = malloc(proceso->tamanio);
-    log_info(logger_memoria,"6");
     memcpy(espacio_dump, memoria_fisica + (numero_de_frame_inicial * tam_pagina), proceso->tamanio);
-    log_info(logger_memoria,"7");
 
     //crear archivo con el tamanio reservado por el proceso
-
     char* pid_string = string_itoa(pid);
-    log_info(logger_memoria,"8");
     char* timestamp_string = temporal_get_string_time("%d-%m-%y_%H-%M-%S");
-    log_info(logger_memoria,"9");
     char* ruta_archivo = string_new();
-    log_info(logger_memoria,"10");
     string_append(&ruta_archivo, dump_path);
-    log_info(logger_memoria,"11");
     string_append(&ruta_archivo, pid_string);
-    log_info(logger_memoria,"12");
     string_append(&ruta_archivo, "-");
-    log_info(logger_memoria,"13");
     string_append(&ruta_archivo, timestamp_string);
-    log_info(logger_memoria,"14");
     string_append(&ruta_archivo, ".dmp");
-    log_info(logger_memoria,"15");
 
     //escribir en dicho archivo el contenido actual en memoria del mismo
 
-    //pensaba usar el bitmap para ver que frames estan escritos, pero es verdad que inicialize todos los frames en 0, asi que todos estan escritos
-    //unica validacion seria que los frames correspondan a ese proceso?
-
     FILE* archivo_dump = fopen(ruta_archivo, "wb");
-    log_info(logger_memoria,"16");
     fwrite(espacio_dump, 1, proceso->tamanio, archivo_dump);
-    log_info(logger_memoria,"17");
+
     fclose(archivo_dump);
-    log_info(logger_memoria,"18");
     free(espacio_dump);
-    log_info(logger_memoria,"19");
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
-    log_info(logger_memoria,"20");
     enviar_paquete(paquete_respuesta, socket);
-    log_info(logger_memoria,"21");
     eliminar_paquete(paquete_respuesta);
-    log_info(logger_memoria,"22");
 }
 
 /*---- Operaciones Memoria con CPU ----*/

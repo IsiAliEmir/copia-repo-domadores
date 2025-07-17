@@ -68,10 +68,10 @@ t_proceso* buscar_pid_en_memoria(int, t_list*);
 
 t_tabla_de_paginas* crear_tabla_paginas(t_proceso*, t_log*);
 t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso*, int, t_log*);
+int obtener_frame_inicial(t_tabla_de_paginas*, int);
 int asignar_frame_memoria_fisica();
 void liberar_frame_memoria_fisica(int);
 //t_direccion_fisica* obtener_direccion_fisica(char*, t_proceso*);
 void obtener_numero_frame(t_log*, t_package*, int);
-
 
 #endif /* ESQUEMA_PAGINACION_MULTINIVEL_H_ */
