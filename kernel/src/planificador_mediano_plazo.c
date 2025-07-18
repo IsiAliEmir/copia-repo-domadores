@@ -1,59 +1,63 @@
 #include "planificador_mediano_plazo.h"
 #include "comunicacion_con_io.h"
 
-t_list* suspendidos_que_finalizaron_IO = NULL;
-pthread_mutex_t mutex_suspendidos_que_finalizaron_IO;
-sem_t hay_suspendido_que_finalizo_IO;
+pthread_t manejador_bloqueados;
+sem_t nuevo_proceso_en_blocked;
+int tiempo_de_suspension = -1; // en ms.
+
+pthread_t manejador_suspendidos;
 sem_t nuevo_proceso_en_susp_ready;
-pthread_t planificador_mediano_plazo; // OJO: usar o este, o el del kernel.
+char* algoritmo_planificacion = NULL;
 
 /*
 1) iniciar_planificador_mediano_plazo()
 
 	1.1) inicializar_variables_globales_mediano_plazo()
 
-	1.2) crear_hilo_planificador_mediano_plazo() --> ejecutar_planificador_mediano_plazo() --> planificar_segun_algoritmo()
+	1.2) iniciar_manejador_bloqueados() --> planificar_bloqueados()
+
+        1.2.1) lanzar_temporizador() --> temporizar_suspension()
+    
+    1.3) iniciar_manejador_suspendidos() --> planificar_suspendidos()
 
 2) finalizar_planificador_mediano_plazo()
 
-    2.1) cerrar_hilo_planificador_mediano_plazo()
+    2.1) cerrar_manejador_suspendidos()
+    
+    2.2) cerrar_manejador_bloqueados()
 
-    2.2) destruir_variables_globales_mediano_plazo()
+    2.3) destruir_variables_globales_mediano_plazo()
 */
 
 // 1)
 
-int iniciar_planificador_mediano_plazo(char* algoritmo)
+// Precondicion: recibe el algoritmo de planificacion y tiempo de suspension como parámetros del Kernel.
+int iniciar_planificador_mediano_plazo(int tiempo_susp, char* algo_plani)
 {
-    if(inicializar_variables_globales_mediano_plazo())
+    if(inicializar_variables_globales_mediano_plazo(tiempo_susp, algo_plani))
     {
         log_error(logger_kernel, "No se pudieron inicializar las variables globales.");
         return -1;
     }
-    if(crear_hilo_planificador_mediano_plazo(algoritmo))
+    if(iniciar_manejador_bloqueados())
     {
-        log_error(logger_kernel, "No se pudo crear el hilo principal.");
+        log_error(logger_kernel, "No se pudo crear el hilo manejador de bloqueados.");
+        return -1;
+    }
+    if(iniciar_manejador_suspendidos())
+    {
+        log_error(logger_kernel, "No se pudo crear el hilo manejador de suspendidos.");
         return -1;
     }
     return 0;
 }
+// Nota: no dettacheo los hilos principales para poder finalizarlos con join de forma controlada desde el kernel.
 
 // 1.1)
 
-int inicializar_variables_globales_mediano_plazo()
+int inicializar_variables_globales_mediano_plazo(int tiempo_susp, char* algo_plani)
 {
-    if((suspendidos_que_finalizaron_IO = list_create()) == NULL)
-	{
-		log_error(logger_kernel, "No se pudo inicializar la lista de suspendidos que finalizaron IO.");
-		return -1;
-	}
-    int res_pthread_mutex_init = pthread_mutex_init(&mutex_suspendidos_que_finalizaron_IO, NULL);
-    if(res_pthread_mutex_init)
-    {
-        log_error(logger_kernel, "Error de pthread_mutex_init() (%s).", strerror(res_pthread_mutex_init));
-        return -1;
-    }
-    if(sem_init(&hay_suspendido_que_finalizo_IO, 0, 0))
+    if(sem_init(&nuevo_proceso_en_blocked, 0, 0))
     {
         log_error(logger_kernel, "Error de sem_init() (%s).", strerror(errno));
         return -1;
@@ -63,14 +67,95 @@ int inicializar_variables_globales_mediano_plazo()
         log_error(logger_kernel, "Error de sem_init() (%s).", strerror(errno));
         return -1;
     }
+    tiempo_de_suspension = tiempo_susp; // lo guardo en una variable global para facilitar su uso.
+    if(tiempo_de_suspension < 0)
+    {
+        log_error(logger_kernel, "El tiempo de suspension es invalido.");
+        return -1;
+    }
+    algoritmo_planificacion = strdup(algo_plani); // lo guardo en una variable global para facilitar su uso.
+    if(algoritmo_planificacion == NULL)
+    {
+        log_error(logger_kernel, "El algoritmo de planificacion es invalido.");
+        return -1;
+    }
     return 0;
 }
 
 // 1.2)
 
-int crear_hilo_planificador_mediano_plazo(char* algoritmo)
+// Hilo manejador de bloqueados, general para todos los procesos del sistema que entren a BLOCKED.
+int iniciar_manejador_bloqueados()
 {
-    int res_pthread_create = pthread_create(&planificador_mediano_plazo, NULL, ejecutar_planificador_mediano_plazo, (void*)algoritmo);
+	int res_pthread_create = pthread_create(&manejador_bloqueados, NULL, planificar_bloqueados, NULL);
+	if(res_pthread_create != 0)
+	{
+		log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_pthread_create));
+		return -1;
+	}
+	return 0;
+}
+
+// Cada vez que recibe un aviso de nuevo proceso en BLOCKED, lanza un hilo temporizador para ese proceso y vuelve a escuchar.
+void* planificar_bloqueados(void* arg)
+{
+    log_debug(logger_kernel, "Esperando nuevos procesos en BLOCKED. Tiempo de suspension: %d ms.", tiempo_de_suspension);
+	while(true)
+	{
+		sem_wait(&nuevo_proceso_en_blocked);
+
+        pthread_mutex_lock(&mutex_blocked);
+        t_pcb* proceso = (t_pcb*)list_get(cola_blocked, list_size(cola_blocked)-1); // toma el último en entrar a BLOCKED.
+        pthread_mutex_unlock(&mutex_blocked);
+
+        log_debug(logger_kernel, "Hay un nuevo proceso en BLOCKED (%d). Iniciando temporizador.", proceso->pid);
+        lanzar_temporizador(proceso);
+	}
+	return NULL;
+}
+
+// 1.2.1)
+
+// Hilo temporizador, particular para cada proceso que entre a BLOCKED. 
+int lanzar_temporizador(t_pcb* proceso)
+{
+    pthread_t temporizador;
+	int res_pthread_create = pthread_create(&temporizador, NULL, temporizar_suspension, (void*)proceso);
+	if(res_pthread_create != 0)
+	{
+		log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_pthread_create));
+		return -1;
+	}
+	int res_pthread_detach = pthread_detach(temporizador);
+	if(res_pthread_detach != 0)
+	{
+		log_error(logger_kernel, "Error de pthread_detach() (%s).", strerror(res_pthread_detach));
+		return -1;
+	}
+	return 0;
+
+}
+// Espera un tiempo de suspension (recibido y cargado del kernel), pasado el cual suspende el proceso y termina.
+void* temporizar_suspension(void* arg)
+{
+    t_pcb* proceso = (t_pcb*)arg;
+    log_warning(logger_kernel, "Temporizador iniciado para el proceso (%d).", proceso->pid);
+    usleep(tiempo_de_suspension*1000); // porque tiempo_de_suspension está en ms pero usleep() espera us.
+    if(proceso->estado == BLOCKED)
+    {
+        log_warning(logger_kernel, "Se cumplio el tiempo de suspension para el proceso (%d). Enviando a SUSP_BLOCKED.", proceso->pid);
+        desencolar_de_donde_este(proceso);
+        encolar_en_susp_blocked(proceso); // y queda ahi hasta que se desbloquee (por fin de IO, etc.).
+    }
+    return NULL;
+}
+
+// 1.3)
+
+// Hilo manejador de suspendidos, general para todos los procesos del sistema que entren a SUSP_READY.
+int iniciar_manejador_suspendidos()
+{
+    int res_pthread_create = pthread_create(&manejador_suspendidos, NULL, planificar_suspendidos, NULL);
 	if(res_pthread_create)
 	{
 		log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_pthread_create));
@@ -79,22 +164,17 @@ int crear_hilo_planificador_mediano_plazo(char* algoritmo)
     return 0;
 }
 
-// Precondicion: las variables globales necesarias (listas, semaforos, mutexes) fueron debidamente inicializadas.
-void* ejecutar_planificador_mediano_plazo(void* arg)
+// Cada vez que recibe un aviso de nuevo proceso en SUSP_READY, planifica (reordena la cola y manda a READY) según algoritmo.
+void* planificar_suspendidos(void* arg)
 {
-    char* algoritmo = (char*)arg; // se libera desde la funcion invocadora principal (el main() del kernel).
-    if(!algoritmo)
-    {
-        log_error(logger_kernel, "No se pudo ejecutar el planificador (el algoritmo recibido es NULL).");
-        return NULL;
-    }
-    log_debug(logger_kernel, "Ejecutando planificador de mediano plazo. Algoritmo: %s.", algoritmo);
+    log_debug(logger_kernel, "Esperando nuevos procesos en SUSP_READY. Algoritmo de planificacion: %s.", algoritmo_planificacion);
     while(true)
     {
         sem_wait(&nuevo_proceso_en_susp_ready);
-        log_debug(logger_kernel, "Hay un nuevo proceso en SUSP READY.");
+        log_debug(logger_kernel, "Hay un nuevo proceso en SUSP_READY. Replanificando (WIP).");
+        mostrar_existentes_en_sistema();
 
-        // TODO: planificar segun algoritmo.
+        // planificar_segun_algoritmo(algoritmo_planificacion);
     }
     return NULL;
 }
@@ -109,9 +189,14 @@ void planificar_segun_algoritmo(char* algoritmo)
 
 int finalizar_planificador_mediano_plazo()
 {
-	if(cerrar_hilo_planificador_mediano_plazo())
+	if(cerrar_manejador_suspendidos())
+    {
+        log_error(logger_kernel, "No se pudo cerrar el hilo manejador de suspendidos.");
+		return -1;
+    }
+    if(cerrar_manejador_bloqueados())
 	{
-		log_error(logger_kernel, "No se pudo cerrar el hilo principal.");
+		log_error(logger_kernel, "No se pudo cerrar el hilo manejador de bloqueados.");
 		return -1;
 	}
     if(destruir_variables_globales_mediano_plazo())
@@ -124,9 +209,9 @@ int finalizar_planificador_mediano_plazo()
 
 // 2.1)
 
-int cerrar_hilo_planificador_mediano_plazo()
+int cerrar_manejador_suspendidos()
 {
-    int res_pthread_join = pthread_join(planificador_mediano_plazo, NULL); // guardar valor de retorno?
+    int res_pthread_join = pthread_join(manejador_suspendidos, NULL);
 	if(res_pthread_join)
 	{
 		log_error(logger_kernel, "Error de pthread_join() (%s).", strerror(res_pthread_join));
@@ -137,51 +222,31 @@ int cerrar_hilo_planificador_mediano_plazo()
 
 // 2.2)
 
+int cerrar_manejador_bloqueados()
+{
+    int res_pthread_join = pthread_join(manejador_bloqueados, NULL);
+	if(res_pthread_join)
+	{
+		log_error(logger_kernel, "Error de pthread_join() (%s).", strerror(res_pthread_join));
+		return -1;
+	}
+    return 0;
+}
+
+// 2.3)
+
 int destruir_variables_globales_mediano_plazo()
 {
+    free(algoritmo_planificacion);
+    if(sem_destroy(&nuevo_proceso_en_blocked))
+    {
+        log_error(logger_kernel, "Error de sem_destroy() (%s).", strerror(errno));
+        return -1;
+    }
     if(sem_destroy(&nuevo_proceso_en_susp_ready))
     {
         log_error(logger_kernel, "Error de sem_destroy() (%s).", strerror(errno));
         return -1;
     }
-    if(sem_destroy(&hay_suspendido_que_finalizo_IO))
-    {
-        log_error(logger_kernel, "Error de sem_destroy() (%s).", strerror(errno));
-        return -1;
-    }
-    int res_pthread_mutex_destroy = pthread_mutex_destroy(&mutex_suspendidos_que_finalizaron_IO);
-    if(res_pthread_mutex_destroy)
-    {
-        log_error(logger_kernel, "Error de pthread_mutex_destroy() (%s).", strerror(res_pthread_mutex_destroy));
-        return -1;
-    }
-    list_destroy(suspendidos_que_finalizaron_IO); // destruyo la lista pero no los procesos. TODO: LIBERARLOS AL ELIMINARLOS DEL SISTEMA.
     return 0;
-}
-
-// Auxiliares
-
-void cargar_suspendido_que_finalizo_IO(t_pcb* proceso)
-{
-	if(!proceso)
-	{
-		log_error(logger_kernel, "No se pudo cargar el proceso en la lista de suspendidos que finalizaron IO (el proceso no existe).");
-		return;
-	}
-	pthread_mutex_lock(&mutex_suspendidos_que_finalizaron_IO);
-	list_add(suspendidos_que_finalizaron_IO, proceso);
-	pthread_mutex_unlock(&mutex_suspendidos_que_finalizaron_IO);
-}
-
-t_pcb* traer_suspendido_que_finalizo_IO()
-{
-    if(list_is_empty(suspendidos_que_finalizaron_IO))
-	{
-		log_error(logger_kernel, "No se pudo traer el proceso de la lista de suspendidos que finalizaron IO (la lista esta vacia).");
-		return NULL;
-	}
-	pthread_mutex_lock(&mutex_suspendidos_que_finalizaron_IO);
-	t_pcb* proceso = list_remove(suspendidos_que_finalizaron_IO, list_size(suspendidos_que_finalizaron_IO)-1);
-	pthread_mutex_unlock(&mutex_suspendidos_que_finalizaron_IO);
-    return proceso;
 }

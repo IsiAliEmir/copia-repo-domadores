@@ -253,6 +253,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
             log_debug(logger_kernel, "El dispositivo solicitado existe y esta LIBRE. Cargando peticion.");
             cargar_peticion_IO(peticion);
             encolar_en_blocked(proceso, logger_kernel, M_IO);
+            sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
             imprimir_proceso(proceso); // debug.
             poner_a_ejecutar_IO(disp, proceso->pid);
             imprimir_dispositivo(disp); // debug.
@@ -263,6 +264,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
             log_debug(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO. Cargando peticion pendiente.");
             cargar_peticion_pendiente(peticion);
             encolar_en_blocked(proceso, logger_kernel, M_IO);
+            sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
             imprimir_proceso(proceso); // debug.
             poner_en_cola_de_espera(disp, proceso->pid);
             imprimir_dispositivo(disp); // debug.

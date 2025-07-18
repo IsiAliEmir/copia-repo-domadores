@@ -201,29 +201,34 @@ void encolar_en_susp_ready(t_pcb* proceso)
 }
 // Nota: dejo el sem_post(&nuevo_proceso_en_susp_ready) desacoplado para mayor flexibilidad.
 
-void encolar_en_susp_ready_test(t_pcb* proceso){
-    proceso->estado = SUSP_READY;
-    //proceso->temporal = temporal_create(); //Validar si es NULL
-    pthread_mutex_lock(&mutex_susp_ready);
-    list_add(cola_susp_ready, proceso);
-    pthread_mutex_unlock(&mutex_susp_ready);
-    //log_info(logger_kernel, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
-    //solo mantengo este log de abajo x ahora para los tests
-    log_info(logger_kernel, "## (%d) Se crea el proceso - Estado: SUSP_READY", proceso->pid);
-    sem_post(&sem_nuevo_proceso_o_finalizado);
-}
+// DEPRECADO
+// void encolar_en_susp_ready_test(t_pcb* proceso){
+//     proceso->estado = SUSP_READY;
+//     //proceso->temporal = temporal_create(); //Validar si es NULL
+//     pthread_mutex_lock(&mutex_susp_ready);
+//     list_add(cola_susp_ready, proceso);
+//     pthread_mutex_unlock(&mutex_susp_ready);
+//     //log_info(logger_kernel, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
+//     //solo mantengo este log de abajo x ahora para los tests
+//     log_info(logger_kernel, "## (%d) Se crea el proceso - Estado: SUSP_READY", proceso->pid);
+//     sem_post(&sem_nuevo_proceso_o_finalizado);
+// }
 
-void encolar_en_blocked(t_pcb* proceso, t_log* logger, t_motivo_desalojo motivo_bloqueo){
-    log_info(logger,"## (%d) Pasa del estado %s al estado BLOCKED", proceso->pid, obtener_estado_proceso(proceso->estado)); //BLOCKED
+void encolar_en_blocked(t_pcb* proceso, t_log* logger, t_motivo_desalojo motivo_bloqueo)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "No se pudo encolar en BLOCKED (el proceso no existe).");
+        return;
+    }
+    log_info(logger,"## (%d) Pasa del estado %s al estado BLOCKED", proceso->pid, obtener_estado_proceso(proceso->estado));
     proceso->estado = BLOCKED;
     proceso->motivo_bloqueo = motivo_bloqueo;
-    //proceso->temporal = temporal_create();
     pthread_mutex_lock(&mutex_blocked);
     list_add(cola_blocked, proceso);
     pthread_mutex_unlock(&mutex_blocked);
-    sem_post(&sem_nuevo_proceso_bloqueado); //?
 }
-// TODO: que arranque el timer ni bien pasan a BLOCKED, para pasar automaticamente a SUSP_BLOCKED.
+// Nota: dejo el sem_post(&nuevo_proceso_en_blocked) desacoplado para mayor flexibilidad.
 
 void encolar_en_susp_blocked(t_pcb* proceso)
 {
@@ -297,23 +302,24 @@ void quitar_de_existentes_en_sistema(t_pcb* proceso)
     bool removido = list_remove_element(procesos_existentes_en_sistema, proceso);
     if(!removido) log_error(logger_kernel, "El proceso no estaba en la lista de existentes en sistema."); // para debug.
 }
+// TODO: liberar los PCBs al eliminarlos del sistema?
 
-//Solo para testear
-t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
-    t_pcb* pcb = malloc(sizeof(t_pcb));
-    pcb->pid = pid_counter;
-    pcb->pc = 0;
-    pcb->archivo = string_duplicate(archivo);
-    pcb->tamanio = tamanio;
-    pcb->estado = SUSP_READY;
-    //pcb->temporal = NULL;
-    pcb->motivo_bloqueo = NONE;
+// Solo para testear
+// t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
+//     t_pcb* pcb = malloc(sizeof(t_pcb));
+//     pcb->pid = pid_counter;
+//     pcb->pc = 0;
+//     pcb->archivo = string_duplicate(archivo);
+//     pcb->tamanio = tamanio;
+//     pcb->estado = SUSP_READY;
+//     //pcb->temporal = NULL;
+//     pcb->motivo_bloqueo = NONE;
 
-    pid_counter++;
-    encolar_en_susp_ready_test(pcb);
-    list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
-    return pcb;
-}
+//     pid_counter++;
+//     encolar_en_susp_ready_test(pcb);
+//     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
+//     return pcb;
+// }
 
 void mostrar_cola_ready()
 {

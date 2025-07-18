@@ -16,7 +16,6 @@ pthread_t thr_server_kernel_interrupt;
 pthread_t thr_interrupciones;
 
 pthread_t thr_largo_plazo;
-//pthread_t thr_mediano_plazo;
 pthread_t thr_corto_plazo;
 
 void* comenzar_servidor_kernel_dispatch();
@@ -52,7 +51,6 @@ int main(int argc, char* argv[])
 
 	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
 	sem_init(&sem_nuevo_proceso_en_ready, 0, 0);
-	sem_init(&sem_nuevo_proceso_bloqueado, 0, 0);
 	sem_init(&sem_cpu_disponible, 0, 0);
 	if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_init(&sem_check_srt, 0, 0); }
 
@@ -69,8 +67,6 @@ int main(int argc, char* argv[])
 	struct_parametros_planificador_largo_plazo* p_largo_parametros = malloc(sizeof(struct_parametros_planificador_largo_plazo));
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
 	p_largo_parametros->logger = logger_kernel;
-
-	char* algoritmo_mediano_plazo = strdup(algoritmo_ingreso_a_ready); // por ahora, creo que es lo unico que necesita.
 
 	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));
 	p_corto_parametros->algoritmo = strdup(algoritmo_corto_plazo);
@@ -90,7 +86,7 @@ int main(int argc, char* argv[])
 		pthread_create(&thr_largo_plazo, 0, ejecutar_planificador_largo_plazo, (void*)p_largo_parametros);
 
 		log_trace(logger_kernel, "Iniciando planificador de mediano plazo.");
-		if(iniciar_planificador_mediano_plazo(algoritmo_mediano_plazo))
+		if(iniciar_planificador_mediano_plazo(tiempo_suspension, algoritmo_ingreso_a_ready))
 		{
 			log_error(logger_kernel, "No se pudo iniciar el planificador de mediano plazo.");
 			exit(EXIT_FAILURE);
@@ -111,7 +107,6 @@ int main(int argc, char* argv[])
 
 		free(p_corto_parametros->algoritmo);
 		free(p_corto_parametros);
-		free(algoritmo_mediano_plazo);
 		free(p_largo_parametros->algoritmo);
 		free(p_largo_parametros);
 		//tab

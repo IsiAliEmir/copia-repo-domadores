@@ -41,7 +41,7 @@ int fd_escucha_IO = -1;
 
 		1.5.1) lanzar_receptor_mensajes_IO() --> escuchar_mensajes_IO() --> esperar_codigo_mensaje_IO()
 
-	1.6) lanzar_manejador_mensajes_IO() --> atender_mensajes_IO() --> PLANIFICAR / FINALIZAR / ETC.
+	1.6) lanzar_manejador_mensajes_IO() --> atender_mensajes_IO() --> avisar a los planis, finalizar, etc.
 
 	1.7) lanzar_manejador_peticiones_IO() --> atender_peticiones_IO() --> enviar_peticion()
 

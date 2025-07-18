@@ -6,24 +6,29 @@
 #include <utils/utils.h>
 #include "procesos.h"
 
-extern t_list* suspendidos_que_finalizaron_IO;
-extern pthread_mutex_t mutex_suspendidos_que_finalizaron_IO;
-extern sem_t hay_suspendido_que_finalizo_IO;
+extern pthread_t manejador_bloqueados;
+extern sem_t nuevo_proceso_en_blocked;
+extern int tiempo_de_suspension;
+
+extern pthread_t manejador_suspendidos;
 extern sem_t nuevo_proceso_en_susp_ready;
-extern pthread_t planificador_mediano_plazo;
+extern char* algoritmo_planificacion;
 
-int iniciar_planificador_mediano_plazo(char*);
-int inicializar_variables_globales_mediano_plazo(void);
-int crear_hilo_planificador_mediano_plazo(char*);
+int iniciar_planificador_mediano_plazo(int, char*);
+int inicializar_variables_globales_mediano_plazo(int, char*);
 
-void* ejecutar_planificador_mediano_plazo(void*);
-void planificar_segun_algoritmo(char*); // TODO.
+int iniciar_manejador_bloqueados();
+void* planificar_bloqueados(void*);
+int lanzar_temporizador(t_pcb*);
+void* temporizar_suspension(void*);
+
+int iniciar_manejador_suspendidos();
+void* planificar_suspendidos(void*);
+void planificar_segun_algoritmo(char*);
 
 int finalizar_planificador_mediano_plazo(void);
+int cerrar_manejador_suspendidos(void);
+int cerrar_manejador_bloqueados(void);
 int destruir_variables_globales_mediano_plazo(void);
-int cerrar_hilo_planificador_mediano_plazo(void);
-
-void cargar_suspendido_que_finalizo_IO(t_pcb*);
-t_pcb* traer_suspendido_que_finalizo_IO(void);
 
 #endif
