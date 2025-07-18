@@ -12,7 +12,7 @@ char* algoritmo_planificacion = NULL;
 /*
 1) iniciar_planificador_mediano_plazo()
 
-	1.1) inicializar_variables_globales_mediano_plazo()
+	1.1) inicializar_variables_mediano_plazo()
 
 	1.2) iniciar_manejador_bloqueados() --> planificar_bloqueados()
 
@@ -34,7 +34,7 @@ char* algoritmo_planificacion = NULL;
 // Precondicion: recibe el algoritmo de planificacion y tiempo de suspension como parámetros del Kernel.
 int iniciar_planificador_mediano_plazo(int tiempo_susp, char* algo_plani)
 {
-    if(inicializar_variables_globales_mediano_plazo(tiempo_susp, algo_plani))
+    if(inicializar_variables_mediano_plazo(tiempo_susp, algo_plani))
     {
         log_error(logger_kernel, "No se pudieron inicializar las variables globales.");
         return -1;
@@ -55,7 +55,7 @@ int iniciar_planificador_mediano_plazo(int tiempo_susp, char* algo_plani)
 
 // 1.1)
 
-int inicializar_variables_globales_mediano_plazo(int tiempo_susp, char* algo_plani)
+int inicializar_variables_mediano_plazo(int tiempo_susp, char* algo_plani)
 {
     if(sem_init(&nuevo_proceso_en_blocked, 0, 0))
     {
@@ -146,6 +146,9 @@ void* temporizar_suspension(void* arg)
         log_warning(logger_kernel, "Se cumplio el tiempo de suspension para el proceso (%d). Enviando a SUSP_BLOCKED.", proceso->pid);
         desencolar_de_donde_este(proceso);
         encolar_en_susp_blocked(proceso); // y queda ahi hasta que se desbloquee (por fin de IO, etc.).
+        
+        // AVISAR A MEMORIA PARA SWAP, Y REPLANIFICAR (ver si hay gente en NEW o SUSP_READY esperando entrar a memoria).
+        // ESA REPLANIFICACION PODRIA IMPLICAR DE-SUSPENDER los procesos que pasen de SUSP_READY a READY (lo informaria el plani de largo).
     }
     return NULL;
 }
@@ -174,16 +177,11 @@ void* planificar_suspendidos(void* arg)
         log_debug(logger_kernel, "Hay un nuevo proceso en SUSP_READY. Replanificando (WIP).");
         mostrar_existentes_en_sistema();
 
-        // planificar_segun_algoritmo(algoritmo_planificacion);
+        sem_post(&sem_nuevo_proceso_o_finalizado); // le avisa al plani de largo plazo (él es el que planifica NEW vs SUSP_READY).
     }
     return NULL;
 }
-
-void planificar_segun_algoritmo(char* algoritmo)
-{
-    // TODO
-    return;
-}
+// NOTA: EN REALIDAD ESTE HILO ESTA DE MÁS. DESPUÉS LO SACO Y DEJO SOLO EL SEM_POST de nuevo proceso o finalizado donde corresponda.
 
 // 2)
 

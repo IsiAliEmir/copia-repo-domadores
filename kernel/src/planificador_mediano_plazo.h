@@ -15,7 +15,7 @@ extern sem_t nuevo_proceso_en_susp_ready;
 extern char* algoritmo_planificacion;
 
 int iniciar_planificador_mediano_plazo(int, char*);
-int inicializar_variables_globales_mediano_plazo(int, char*);
+int inicializar_variables_mediano_plazo(int, char*);
 
 int iniciar_manejador_bloqueados();
 void* planificar_bloqueados(void*);
@@ -24,7 +24,6 @@ void* temporizar_suspension(void*);
 
 int iniciar_manejador_suspendidos();
 void* planificar_suspendidos(void*);
-void planificar_segun_algoritmo(char*);
 
 int finalizar_planificador_mediano_plazo(void);
 int cerrar_manejador_suspendidos(void);
