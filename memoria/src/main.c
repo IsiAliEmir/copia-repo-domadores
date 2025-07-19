@@ -34,6 +34,11 @@ op_code verificar_espacio_para_el_proceso(int, t_log*);
 t_proceso* buscar_proceso_en_memoria(uint32_t);
 void peticion_para_finalizar_proceso(t_package*, int);
 void peticion_para_dumpear_proceso(t_package*, int);
+void iniciar_swap();
+void peticion_para_swapear_proceso(t_package*, int);
+t_entrada_swap* buscar_entrada_en_swap(int);
+void compactar_swap(int);
+void peticion_para_des_swapear_proceso(t_package*, int);
 
 void enviar_info_esquema_memoria(int);
 void procesar_peticion_cpu(int);
@@ -58,7 +63,7 @@ int main(){
 
 /*-- New: Paginacion Jerarquica Multi-nivel --*/
     memoria_fisica = calloc(tam_memoria, 1);
-    contador_frame_global = -1; //Sirve para que cuando se inicialize un proceso, la tabla final que apunte a memoria fisica pueda apuntar a frames numerados numerados
+    //contador_frame_global = -1; //Sirve para que cuando se inicialize un proceso, la tabla final que apunte a memoria fisica pueda apuntar a frames numerados numerados
 
     cantidad_frames = tam_memoria / tam_pagina;
 
@@ -69,6 +74,9 @@ int main(){
     bitmap = bitarray_create_with_mode(buffer_bitmap, cantidad_bytes_bitarray, LSB_FIRST);
     //bitmap = bitarray_create(buffer_bitmap, cantidad_bytes_bitarray); //deprecated en commons
 /*-- New: Paginacion Jerarquica Multi-nivel --*/
+
+    iniciar_swap();
+    iniciar_tabla_paginas_invertida();
 
     pthread_create(&thr_server, 0, comenzar_servidor_escucha, NULL);
 
@@ -192,6 +200,12 @@ void procesar_peticion_kernel(int socket){
             break;
         case DUMPEAR_PROCESO:
             peticion_para_dumpear_proceso(paquete, socket);
+            break;
+        case SWAPEAR_PROCESO:
+            peticion_para_swapear_proceso(paquete, socket);
+            break;
+        case DES_SWAPEAR_PROCESO:
+            peticion_para_des_swapear_proceso(paquete, socket);
             break;
         default:
             break;
@@ -341,10 +355,19 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
 
     t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
 
-    int numero_de_frame_inicial = obtener_frame_inicial(proceso->tabla_de_paginas_raiz, cantidad_niveles);
-    log_info(logger_memoria,"NUMERO DE FRAME INICIAL: %d", numero_de_frame_inicial);
-    void* espacio_dump = malloc(proceso->tamanio);
-    memcpy(espacio_dump, memoria_fisica + (numero_de_frame_inicial * tam_pagina), proceso->tamanio);
+    //int numero_de_frame_inicial = obtener_frame_inicial(proceso->tabla_de_paginas_raiz, cantidad_niveles);
+    //log_info(logger_memoria,"NUMERO DE FRAME INICIAL: %d", numero_de_frame_inicial);
+    void* espacio_dump = calloc(proceso->tamanio, 1);
+    int offset = 0;
+
+    for (int i = 0; i < cantidad_frames; i++){
+        t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, i);
+
+        if(entrada_tabla_invertida->pid_proceso == proceso->pid && entrada_tabla_invertida->bit_presencia == 1){
+            memcpy(espacio_dump + offset , memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), tam_pagina);
+            offset += tam_pagina;
+        } 
+    }
 
     //crear archivo con el tamanio reservado por el proceso
     char* pid_string = string_itoa(pid);
@@ -357,7 +380,6 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
     string_append(&ruta_archivo, ".dmp");
 
     //escribir en dicho archivo el contenido actual en memoria del mismo
-
     FILE* archivo_dump = fopen(ruta_archivo, "wb");
     fwrite(espacio_dump, 1, proceso->tamanio, archivo_dump);
 
@@ -369,6 +391,149 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
     eliminar_paquete(paquete_respuesta);
 
     ///free(ruta_archivo);
+}
+
+void iniciar_swap(){
+    lista_tabla_swap = list_create();
+
+    //char* ruta_archivo = string_new();
+    //string_append(&ruta_archivo, path_swapfile);
+    //string_append(&ruta_archivo, "swapfile.bin");
+    archivo_swap = fopen(path_swapfile, "wb"); //w+b wb+
+    file_descriptor_archivo_swap = fileno(archivo_swap);
+    ftruncate(file_descriptor_archivo_swap, 0);
+    //fclose(archivo_swap);
+}
+
+//proceso suspendido
+void peticion_para_swapear_proceso(t_package* paquete, int socket){
+
+    t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
+    int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
+
+    t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
+    //list_remove_element(lista_de_pids, proceso); //genera mucho lio al querer des-swapear el proceso
+
+    t_entrada_swap* entrada = malloc(sizeof(t_entrada_swap));
+    entrada->pid = pid;
+    entrada->inicio = puntero_espacio_swap;
+    entrada->tamanio = proceso->tamanio;
+    //entrada->numero_frame_inicial_memoria_fisica = obtener_frame_inicial(proceso->tabla_de_paginas_raiz, cantidad_niveles);
+    //esto serviria si las paginas en memoria fisica estuvieran siempre contiguas, pero no
+    list_add(lista_tabla_swap, entrada);
+
+    ftruncate(file_descriptor_archivo_swap, entrada->tamanio);
+    fseek(archivo_swap, entrada->inicio, SEEK_SET);
+    
+    //Si bien no elimino el t_proceso de lista_de_pids porque perderia todas las metricas,
+    //al haber liberado espacio de la memoria fisica, debo liberar los frames que el proceso swapeado ocupaba
+    //sino seria inconsistente el tamanio libre disponible con el numero de frame asignado
+    //marco bitmap de frames libres
+
+    for (int i = 0; i < cantidad_frames; i++){
+        t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, i);
+        if(entrada_tabla_invertida->pid_proceso == entrada->pid && entrada_tabla_invertida->bit_presencia == 1){
+
+            void* contenido_frame_proceso = malloc(tam_pagina);
+            memcpy(contenido_frame_proceso, memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), tam_pagina);
+
+            fwrite(contenido_frame_proceso, 1, tam_pagina, archivo_swap);
+            puntero_espacio_swap = tam_pagina + 1; // + 1?
+
+            memset(memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), 0, tam_pagina);
+            entrada_tabla_invertida->bit_presencia = 0;
+            bitarray_clean_bit(bitmap, i);
+            free(contenido_frame_proceso);
+        } 
+    }
+}
+
+t_entrada_swap* buscar_entrada_en_swap(int pid_buscado){
+    for (int i = 0; i < list_size(lista_tabla_swap); i++){
+        t_entrada_swap* entrada = list_get(lista_tabla_swap, i);
+        if (entrada->pid == pid_buscado){
+            return entrada;
+        }
+    }
+    return NULL;
+}
+
+void compactar_swap(int pid_proceso_a_eliminar){
+    t_entrada_swap* entrada_a_eliminar = buscar_entrada_en_swap(pid_proceso_a_eliminar);
+    int inicio_liberado = entrada_a_eliminar->inicio;
+    int tamanio_liberado = entrada_a_eliminar->tamanio;
+
+    //eliminar la entrada de la lista
+    //list_remove_by_condition(lista_tabla_swap, (void*)condicion_pid(pid_proceso_a_eliminar));
+    list_remove_element(lista_tabla_swap, entrada_a_eliminar);
+
+    //mover procesos posteriores hacia arriba
+    for (int i = 0; i < list_size(lista_tabla_swap); i++) {
+        t_entrada_swap* entrada = list_get(lista_tabla_swap, i);
+        if (entrada->inicio > inicio_liberado){
+            //leer contenido
+            void* buffer = malloc(entrada->tamanio);
+            fseek(archivo_swap, entrada->inicio, SEEK_SET);
+            fread(buffer, 1, entrada->tamanio, archivo_swap);
+
+            //escribir en nueva posicion
+            entrada->inicio -= tamanio_liberado;
+            fseek(archivo_swap, entrada->inicio, SEEK_SET);
+            fwrite(buffer, 1, entrada->tamanio, archivo_swap);
+
+            free(buffer);
+        }
+    }
+
+    //truncar el archivo al nuevo tamanio total. De esta manera corto y elimino lo que quedo debajo
+    t_entrada_swap* ultima_entrada = list_get(lista_tabla_swap, list_size(lista_tabla_swap) - 1);
+    int nuevo_tamanio = ultima_entrada->inicio + ultima_entrada->tamanio;
+    ftruncate(file_descriptor_archivo_swap, nuevo_tamanio);
+    puntero_espacio_swap = nuevo_tamanio + 1; // + 1 ?
+}
+
+//proceso des-suspendido
+void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
+
+    t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
+    int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
+
+    t_entrada_swap* entrada = buscar_entrada_en_swap(pid);
+    //list_remove_element(lista_tabla_swap, entrada);
+
+    op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(entrada->tamanio, logger_memoria);
+    if(respuesta_del_espacio == SUCCESS){
+        //tam_memoria = tam_memoria - proceso->tamanio; esta dentro de verificar_espacio_para_el_proceso()
+
+        int cant_paginas_a_leer = entrada->tamanio / tam_pagina;
+        int offset_swap = entrada->inicio;
+
+        for(int i = 0; i < cant_paginas_a_leer; i++){
+            int numero_frame_libre = obtener_index_frame_libre_memoria_fisica();
+            bitarray_clean_bit(bitmap, numero_frame_libre);
+            t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, numero_frame_libre);
+            entrada_tabla_invertida->bit_presencia = 1;
+            entrada_tabla_invertida->pid_proceso = pid;
+
+            void* espacio_frame_memoria = memoria_fisica + (numero_frame_libre * tam_pagina);
+            fseek(archivo_swap, offset_swap, SEEK_SET);
+            fread(espacio_frame_memoria, 1, tam_pagina, archivo_swap);
+
+            offset_swap += tam_pagina;
+        }
+
+        //liberar espacio de swap
+        //compactar_swap(entrada->pid);
+
+        t_package* paquete_respuesta = crear_paquete(SUCCESS, buffer_vacio());
+        enviar_paquete(paquete_respuesta, socket);
+        eliminar_paquete(paquete_respuesta);
+
+    } else{
+        t_package* paquete_respuesta = crear_paquete(SIZE_ERROR, buffer_vacio());
+        enviar_paquete(paquete_respuesta, socket);
+        eliminar_paquete(paquete_respuesta);
+    }
 }
 
 /*---- Operaciones Memoria con CPU ----*/
@@ -391,6 +556,7 @@ void procesar_peticion_cpu(int socket_cliente){
         t_package* paquete = recibir_paquete(socket_cliente);
         log_info(logger_memoria, "Paquete con codigo de operacion recibido de CPU");
         usleep(retardo_memoria);
+        //usleep(retardo_memoria * 1000); //TODO: da error cuando lo multiplicas por 1000. va aca? race condition?
         switch(paquete->codigo_operacion){
             case OBTENER_INSTRUCCION:
                 obtener_instruccion(logger_memoria, paquete, socket_cliente, lista_de_pids);

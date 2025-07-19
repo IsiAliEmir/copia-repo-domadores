@@ -663,6 +663,7 @@ void noop(){}
 void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     //log_info(logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->salida_mmu->direccion_fisica->numero_frame, cpu->salida_mmu->direccion_fisica->desplazamiento, cpu->instruccion_parametros[1]);
     //Mover log dentro de cada if
+    //TODO: Log pide solamente de memoria, osea seria unificar al principio en write y read el log como esta arriba
 
     if(cpu->estado_cache == CACHE_ACTIVADA){
         void* direccion_en_cache = cpu->salida_mmu->entrada_cache->contenido + cpu->salida_mmu->entrada_cache->desplazamiento;

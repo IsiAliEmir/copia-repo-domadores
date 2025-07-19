@@ -69,8 +69,9 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
         } else if(list_size(cola_susp_ready) == 1){
                     t_pcb* pcb = list_get(cola_susp_ready, 0);
 
-                    if (pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
-                        //La respuesta de memoria fue que hay espacio. Inicializo proceso
+                    //La respuesta de memoria fue que hay espacio. Deswapeo e encolo proceso de susp.ready a ready
+                    if (pedir_des_swapear_proceso_en_memoria(pcb) == SUCCESS){
+
                         pthread_mutex_lock(&mutex_susp_ready);
                         t_pcb* pcb_a_mandar_a_ready = list_remove(cola_susp_ready, 0);
                         pthread_mutex_unlock(&mutex_susp_ready);
@@ -86,7 +87,9 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                         if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
                         //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
-                    } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
+                    //} else if(pedir_des_swapear_proceso_en_memoria(pcb) == SIZE_ERROR){
+                    } else {
+                        log_info(parametros->logger, "Por algun motivo entre a SIZE ERROR");
                         continue;
                     }
 
@@ -114,28 +117,51 @@ op_code planificar_largo_plazo_segun_algoritmo(char* algoritmo, t_log* logger, t
 op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mutex_t mutex){
 
     t_pcb* pcb = list_get(cola, 0);
+    
+    if(pcb->estado == NEW){
 
-    if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
-        
-        pthread_mutex_lock(&mutex);
-        t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
-        pthread_mutex_unlock(&mutex);
+        if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
+            
+            pthread_mutex_lock(&mutex);
+            t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
+            pthread_mutex_unlock(&mutex);
 
-        log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
-        pcb_a_mandar_a_ready->estado = READY;
+            log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
+            pcb_a_mandar_a_ready->estado = READY;
 
-        pthread_mutex_lock(&mutex_ready);
-        list_add(cola_ready, pcb_a_mandar_a_ready);
-        pthread_mutex_unlock(&mutex_ready);
+            pthread_mutex_lock(&mutex_ready);
+            list_add(cola_ready, pcb_a_mandar_a_ready);
+            pthread_mutex_unlock(&mutex_ready);
 
-        sem_post(&sem_nuevo_proceso_en_ready);
-        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
+            sem_post(&sem_nuevo_proceso_en_ready);
+            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
-    } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
-        return SIZE_ERROR;
+        } else { return SIZE_ERROR; }
+
+        return SUCCESS;
+    
+    } else if(pcb->estado == SUSP_READY){
+
+        if(pedir_des_swapear_proceso_en_memoria(pcb) == SUCCESS){
+            
+            pthread_mutex_lock(&mutex);
+            t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
+            pthread_mutex_unlock(&mutex);
+
+            log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
+            pcb_a_mandar_a_ready->estado = READY;
+
+            pthread_mutex_lock(&mutex_ready);
+            list_add(cola_ready, pcb_a_mandar_a_ready);
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_nuevo_proceso_en_ready);
+            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
+
+        } else { return SIZE_ERROR; }
+
+        return SUCCESS;
     }
-
-    return SUCCESS;
 }
 
 op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mutex_t mutex){
@@ -147,28 +173,70 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
     pthread_mutex_unlock(&mutex);
 
     //Tomo el primer pcb e intento inicializar
-    t_pcb* pcb = list_get(cola, 0); 
+    t_pcb* pcb = list_get(cola, 0);
 
-    if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
+    if(pcb->estado == NEW){
 
-        pthread_mutex_lock(&mutex);
-        t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
-        pthread_mutex_unlock(&mutex);
+        if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
 
-        log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
-        pcb_a_mandar_a_ready->estado = READY;
+            pthread_mutex_lock(&mutex);
+            t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
+            pthread_mutex_unlock(&mutex);
 
-        pthread_mutex_lock(&mutex_ready);
-        list_add(cola_ready, pcb_a_mandar_a_ready);
-        pthread_mutex_unlock(&mutex_ready);
+            log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
+            pcb_a_mandar_a_ready->estado = READY;
 
-        sem_post(&sem_nuevo_proceso_en_ready);
-        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
-    
-    } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
-        return SIZE_ERROR;
+            pthread_mutex_lock(&mutex_ready);
+            list_add(cola_ready, pcb_a_mandar_a_ready);
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_nuevo_proceso_en_ready);
+            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
+        
+        } else { return SIZE_ERROR; }
+
+        return SUCCESS;
+
+    } else if(pcb->estado == SUSP_READY){
+
+        if(pedir_des_swapear_proceso_en_memoria(pcb) == SUCCESS){
+
+            pthread_mutex_lock(&mutex);
+            t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
+            pthread_mutex_unlock(&mutex);
+
+            log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
+            pcb_a_mandar_a_ready->estado = READY;
+
+            pthread_mutex_lock(&mutex_ready);
+            list_add(cola_ready, pcb_a_mandar_a_ready);
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_nuevo_proceso_en_ready);
+            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
+        
+        } else { return SIZE_ERROR; }
     }
-
-    return SUCCESS;
 }
 
+
+op_code pedir_des_swapear_proceso_en_memoria(t_pcb* pcb){
+
+    log_trace(logger_kernel, "Inicio de comunicacion con Memoria."); //logger_kernel
+	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
+    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
+
+    //Envio solicitud de deswapear
+    t_package* paquete_peticion = crear_paquete(DES_SWAPEAR_PROCESO, buffer_vacio());
+    agregar_a_paquete(paquete_peticion, &pcb->pid, sizeof(uint32_t));
+    enviar_paquete(paquete_peticion, fd_conexion_memoria);
+    eliminar_paquete(paquete_peticion);
+
+    //Memoria de acuerdo a si hubo espacio disponible o no, me responde SUCESS o SIZE_ERROR
+    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
+    op_code respuesta = paquete_respuesta->codigo_operacion;
+    eliminar_paquete(paquete_respuesta);
+    cerrar_socket(fd_conexion_memoria, logger_kernel); //logger_kernel
+
+    return respuesta;
+}

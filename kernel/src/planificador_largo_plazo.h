@@ -19,5 +19,7 @@ op_code planificar_largo_plazo_segun_algoritmo(char*, t_log*, t_list*, pthread_m
 op_code planificar_largo_plazo_con_fifo(t_log*, t_list*, pthread_mutex_t);
 op_code planificar_largo_plazo_con_pmcp(t_log*, t_list*, pthread_mutex_t);
 
+op_code pedir_des_swapear_proceso_en_memoria(t_pcb*);
+
 //void planificar_largo_plazo_segun_algoritmo(char*);
 #endif /* PLANIFICADOR_LARGO_PLAZO_H_ */

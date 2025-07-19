@@ -26,6 +26,12 @@ extern int cantidad_frames;
 extern int cantidad_bytes_bitarray;
 extern char* buffer_bitmap;
 extern t_bitarray* bitmap;
-extern int contador_frame_global;
+extern t_list* lista_entradas_tabla_paginas_invertida;
+//extern int contador_frame_global;
+
+extern t_list* lista_tabla_swap;
+extern FILE* archivo_swap;
+extern int file_descriptor_archivo_swap;
+extern int puntero_espacio_swap;
 
 #endif /* UTILS_MEMORIA_H_ */

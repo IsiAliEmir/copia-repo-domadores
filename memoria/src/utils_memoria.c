@@ -22,4 +22,10 @@ int cantidad_frames;
 int cantidad_bytes_bitarray;
 char* buffer_bitmap = NULL;
 t_bitarray* bitmap = NULL;
-int contador_frame_global;
+t_list* lista_entradas_tabla_paginas_invertida = NULL;
+//int contador_frame_global;
+
+t_list* lista_tabla_swap = NULL;
+FILE* archivo_swap;
+int file_descriptor_archivo_swap;
+int puntero_espacio_swap;

@@ -40,6 +40,28 @@ t_proceso* buscar_pid_en_memoria(int pid_buscado, t_list* lista_de_pids){
 }
 
 /*------------Esquema Paginacion Jerarquica Multi-nivel------------*/
+int obtener_index_frame_libre_memoria_fisica(){
+    for (int i = 0; i < cantidad_frames; i++){
+        if (!bitarray_test_bit(bitmap, i)){
+            return i;} //Entrada libre encontrada
+    }
+
+    return -1; //No hay entradas libres
+}
+
+void iniciar_tabla_paginas_invertida(){ //Tabla de memoria fisica
+    lista_entradas_tabla_paginas_invertida = list_create();
+    
+    for(int i = 0; i < cantidad_frames; i++){
+        t_entrada_tabla_paginas_invertida* entrada = malloc(sizeof(t_entrada_tabla_paginas_invertida));
+        entrada->index_frame = i;
+        entrada->nro_pagina = -1;
+        entrada->bit_presencia = 0;
+        entrada->pid_proceso = -1;
+        list_add(lista_entradas_tabla_paginas_invertida, entrada);
+    }
+}
+
 
 t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){
     t_tabla_de_paginas* tabla_paginas_raiz = malloc(sizeof(t_tabla_de_paginas));
@@ -49,14 +71,23 @@ t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){
 
     for(int i = 0; i < entradas_por_tabla; i++){
         t_entrada_de_tabla* entrada = malloc(sizeof(t_entrada_de_tabla));
-        entrada->numero_entrada = i;
+        entrada->numero_entrada = i; //numero de pagina
 
         if(proceso->cantidad_niveles_utilidad_tabla == 1){
             if(proceso->contador_cant_frames < proceso->tamanio_cant_frames){
                 proceso->contador_cant_frames++;
-                contador_frame_global++;
-                entrada->numero_frame = contador_frame_global;
+                //contador_frame_global++;
+                //entrada->numero_frame = contador_frame_global;
+
+                entrada->numero_frame = obtener_index_frame_libre_memoria_fisica();
                 log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+                bitarray_set_bit(bitmap, entrada->numero_frame);
+                t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, entrada->numero_frame);
+                //entrada_tabla_invertida->index_frame = entrada->numero_frame;
+                entrada_tabla_invertida->nro_pagina = entrada->numero_entrada;
+                entrada_tabla_invertida->bit_presencia = 1;
+                entrada_tabla_invertida->pid_proceso = proceso->pid;
+
             } else{
                 entrada->numero_frame = -1; //A las entradas restantes de la tabla de paginas que sobran porque tamanio del proceso no ocupa  todos las paginas, les asigno -1
             }
@@ -84,9 +115,17 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
         if(niveles_restantes == 1){
             if(proceso->contador_cant_frames < proceso->tamanio_cant_frames){
                 proceso->contador_cant_frames++;
-                contador_frame_global++;
-                entrada->numero_frame = contador_frame_global;
+                //contador_frame_global++;
+                //entrada->numero_frame = contador_frame_global;
+
+                entrada->numero_frame = obtener_index_frame_libre_memoria_fisica();
                 log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+                bitarray_set_bit(bitmap, entrada->numero_frame);
+                t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, entrada->numero_frame);
+                //entrada_tabla_invertida->index_frame = entrada->numero_frame;
+                entrada_tabla_invertida->nro_pagina = entrada->numero_entrada;
+                entrada_tabla_invertida->bit_presencia = 1;
+                entrada_tabla_invertida->pid_proceso = proceso->pid;
             } else{
                 entrada->numero_frame = -1; //A las entradas restantes de la tabla de paginas que sobran porque tamanio del proceso no ocupa  todos las paginas, les asigno -1
             }

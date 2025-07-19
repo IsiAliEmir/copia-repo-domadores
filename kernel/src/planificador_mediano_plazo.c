@@ -149,6 +149,17 @@ void* temporizar_suspension(void* arg)
         
         // AVISAR A MEMORIA PARA SWAP, Y REPLANIFICAR (ver si hay gente en NEW o SUSP_READY esperando entrar a memoria).
         // ESA REPLANIFICACION PODRIA IMPLICAR DE-SUSPENDER los procesos que pasen de SUSP_READY a READY (lo informaria el plani de largo).
+        log_trace(logger_kernel, "Iniciando comunicacion con Memoria."); //logger_kernel
+	    int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel); //logger_kernel
+        hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel); //logger_kernel
+
+        t_package* paquete_peticion = crear_paquete(SWAPEAR_PROCESO, buffer_vacio());
+        agregar_a_paquete(paquete_peticion, &proceso->pid, sizeof(uint32_t));
+        enviar_paquete(paquete_peticion, fd_conexion_memoria);
+        eliminar_paquete(paquete_peticion);
+        cerrar_socket(fd_conexion_memoria, logger_kernel); //logger_kernel
+        //Replanificar lo hago con sem_post del largo plazo para que evalue si entra?
+        sem_post(&sem_nuevo_proceso_o_finalizado);
     }
     return NULL;
 }
@@ -248,3 +259,8 @@ int destruir_variables_globales_mediano_plazo()
     }
     return 0;
 }
+
+
+//Solicitud SWAPEAR PROCESO
+
+//Solicitud DES SWAPEAR PROCESO

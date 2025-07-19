@@ -45,3 +45,11 @@ KERNEL:
 2-Implementar Syscall Dump
 3-Implementar Planificador mediano plazo
 4-Implementar algoritmos SJF y SRT del planificador de corto plazo
+
+19-07-2025
+//WIP: comente compactar el archivo swapfile
+
+//Warnings de Kernel se deben a que modifique el
+//los Else del plani de largo plazo
+//Lo arreglo prox commit
+
