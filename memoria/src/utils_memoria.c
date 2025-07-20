@@ -19,6 +19,7 @@ t_list* lista_de_pids = NULL;
 
 void* memoria_fisica = NULL;
 int cantidad_frames;
+int cantidad_frames_libres;
 int cantidad_bytes_bitarray;
 char* buffer_bitmap = NULL;
 t_bitarray* bitmap = NULL;

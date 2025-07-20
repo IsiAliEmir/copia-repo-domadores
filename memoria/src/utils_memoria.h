@@ -23,6 +23,7 @@ extern t_list* lista_de_pids;
 
 extern void* memoria_fisica;
 extern int cantidad_frames;
+extern int cantidad_frames_libres;
 extern int cantidad_bytes_bitarray;
 extern char* buffer_bitmap;
 extern t_bitarray* bitmap;

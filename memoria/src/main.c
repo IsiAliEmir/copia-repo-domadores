@@ -65,7 +65,9 @@ int main(){
     memoria_fisica = calloc(tam_memoria, 1);
     //contador_frame_global = -1; //Sirve para que cuando se inicialize un proceso, la tabla final que apunte a memoria fisica pueda apuntar a frames numerados numerados
 
-    cantidad_frames = tam_memoria / tam_pagina;
+    cantidad_frames = (tam_memoria + tam_pagina - 1) / tam_pagina; //variable fija global
+    cantidad_frames_libres = cantidad_frames; //variable que se ira modificando a medida que se carguen y quiten procesos en memoria
+    log_info(logger_memoria, "Cantidad de frames libres (inicial): %d", cantidad_frames_libres);
 
     //Para declarar el bitarray, necesito el espacio en bytes. Cada bit representa un frame
     cantidad_bytes_bitarray = ceil(cantidad_frames / 8.0);
@@ -300,6 +302,20 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
 }
 
 op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger){
+
+    int cant_frames_necesarios_proceso = (tamanio_del_proceso + tam_pagina - 1) / tam_pagina;
+
+    if(cantidad_frames_libres >= cant_frames_necesarios_proceso){
+        cantidad_frames_libres = cantidad_frames_libres - cant_frames_necesarios_proceso;
+        log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
+        return SUCCESS;
+    } else {
+        return SIZE_ERROR;
+    }
+}
+
+//old
+/*op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger){
     if(tam_memoria >= tamanio_del_proceso){
          tam_memoria = tam_memoria - tamanio_del_proceso;
          log_info(logger_memoria, "Nuevo tamanio de memoria: %d", tam_memoria);
@@ -311,7 +327,7 @@ op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger
         //log_info(logger_memoria, "Tamanio del proceso a ser inicializado: %d", tamanio_del_proceso);
         return SIZE_ERROR;
     }
-}
+}*/
 
 t_proceso* buscar_proceso_en_memoria(uint32_t pid){
     t_proceso* proceso_buscado = NULL;
@@ -446,6 +462,9 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
             free(contenido_frame_proceso);
         } 
     }
+
+    cantidad_frames_libres = cantidad_frames_libres + proceso->tamanio_cant_frames;
+    log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
 }
 
 t_entrada_swap* buscar_entrada_en_swap(int pid_buscado){
