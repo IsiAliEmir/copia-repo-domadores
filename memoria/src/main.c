@@ -498,6 +498,7 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
     t_list* lista_de_elementos_del_paquete = deserealizar_paquete(paquete);
     int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
 
+    t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
     t_entrada_swap* entrada = buscar_entrada_en_swap(pid);
     //list_remove_element(lista_tabla_swap, entrada);
 
@@ -506,12 +507,14 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
         //tam_memoria = tam_memoria - proceso->tamanio; esta dentro de verificar_espacio_para_el_proceso()
 
         int cant_paginas_a_leer = entrada->tamanio / tam_pagina;
+        //o proceso->tamanio_cant_frames
         int offset_swap = entrada->inicio;
 
         for(int i = 0; i < cant_paginas_a_leer; i++){
             int numero_frame_libre = obtener_index_frame_libre_memoria_fisica();
-            bitarray_clean_bit(bitmap, numero_frame_libre);
+            bitarray_set_bit(bitmap, numero_frame_libre);
             t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, numero_frame_libre);
+            entrada_tabla_invertida->index_frame = numero_frame_libre;
             entrada_tabla_invertida->bit_presencia = 1;
             entrada_tabla_invertida->pid_proceso = pid;
 
@@ -520,6 +523,29 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
             fread(espacio_frame_memoria, 1, tam_pagina, archivo_swap);
 
             offset_swap += tam_pagina;
+
+            //Logica para asignar nuevos frames a cada pagina del proceso
+            int numero_pagina = i;
+            int entradas[cantidad_niveles];
+
+            for(int i = 1; i <= cantidad_niveles; i++){
+                entradas[i - 1] = ((int)floor(numero_pagina / pow(entradas_por_tabla, cantidad_niveles - i))) % entradas_por_tabla;
+            }
+            
+            t_tabla_de_paginas* tabla_actual = proceso->tabla_de_paginas_raiz;
+
+            for(int i = 0; i < cantidad_niveles - 1; i++){
+                t_entrada_de_tabla* entrada = list_get(tabla_actual->entradas_de_tabla, entradas[i]);
+                if(!entrada){
+                    //log_error(logger, "Entrada %d inexistente en tabla de páginas", entradas[i]);
+                    return;
+                }
+                tabla_actual = entrada->siguiente_nivel;
+            }
+
+            t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);
+            entrada_final->numero_frame = numero_frame_libre;
+            //
         }
 
         //liberar espacio de swap
