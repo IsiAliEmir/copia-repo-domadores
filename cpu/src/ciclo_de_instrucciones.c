@@ -251,6 +251,7 @@ char* recibir_contenido_frame(int socket_memoria){
 void recibir_contenido_frame(int socket_memoria, t_entrada_cache* entrada){
     t_package* paquete_request = crear_paquete(SOLICITAR_CONTENIDO_FRAME, buffer_vacio());
     agregar_a_paquete(paquete_request, &entrada->frame_en_memoria, sizeof(int));
+    agregar_a_paquete(paquete_request, &entrada->pid, sizeof(int));
     enviar_paquete(paquete_request, socket_memoria);
     eliminar_paquete(paquete_request);
 
@@ -268,6 +269,7 @@ void recibir_contenido_frame(int socket_memoria, t_entrada_cache* entrada){
 void actualizar_frame_en_memoria(t_log* logger, int socket_memoria, t_entrada_cache* entrada_a_reemplazar){
     t_package* request = crear_paquete(ACTUALIZAR_FRAME_COMPLETO, buffer_vacio());
     agregar_a_paquete(request, &entrada_a_reemplazar->frame_en_memoria, sizeof(int));
+    agregar_a_paquete(request, &entrada_a_reemplazar->pid,  sizeof(int));
     agregar_a_paquete(request, entrada_a_reemplazar->contenido, tam_pagina + 1);
     enviar_paquete(request, socket_memoria);
     eliminar_paquete(request);

@@ -19,6 +19,13 @@ t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo, t_log* 
     proceso->cantidad_niveles_utilidad_tabla = cantidad_niveles;
     proceso->tabla_de_paginas_raiz = crear_tabla_paginas(proceso, logger);
 
+    proceso->metrica_acceso_a_tabla_de_pagina = 0;
+    proceso->metrica_instrucciones_solicitadas = 0;
+    proceso->metrica_bajadas_a_swap = 0;
+    proceso->metrica_subidas_memoria_fisica = 0;
+    proceso->metrica_lecturas = 0;
+    proceso->metrica_escrituras = 0;
+
     log_info(logger, "WASAAAAAA PROCESO CREADO PID: %d", proceso->pid);
     return proceso;
 }
@@ -140,6 +147,7 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
     return tabla_paginas;
 }
 
+//Ya no se usa. Era util si el proceso tenia todas las paginas contiguas en memoria fisica
 int obtener_frame_inicial(t_tabla_de_paginas* tabla, int niveles_restantes){
     t_entrada_de_tabla* entrada = list_get(tabla->entradas_de_tabla, 0);
 
@@ -151,6 +159,7 @@ int obtener_frame_inicial(t_tabla_de_paginas* tabla, int niveles_restantes){
         return obtener_frame_inicial(entrada->siguiente_nivel, niveles_restantes - 1);
     }
 }
+//Ya no se usa
 
 int asignar_frame_memoria_fisica(){
     for(int i = 0; i < cantidad_frames; i++){
@@ -222,6 +231,7 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
             return;
         }
         tabla_actual = entrada->siguiente_nivel;
+        proceso->metrica_acceso_a_tabla_de_pagina++;
     }
     
     t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);

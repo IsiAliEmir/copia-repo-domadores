@@ -36,6 +36,13 @@ typedef struct{
     t_tabla_de_paginas* tabla_de_paginas_raiz;
     int tamanio_cant_frames;
     int contador_cant_frames;
+
+    int metrica_acceso_a_tabla_de_pagina;
+    int metrica_instrucciones_solicitadas;
+    int metrica_bajadas_a_swap;
+    int metrica_subidas_memoria_fisica; //cantidad de desuspensiones que tuvo el proceso
+    int metrica_lecturas;
+    int metrica_escrituras;
 } t_proceso;
 
 //Ahora esta en cpu

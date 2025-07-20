@@ -347,6 +347,7 @@ void peticion_para_finalizar_proceso(t_package* paquete, int socket){
 
     t_proceso* proceso_a_finalizar = buscar_proceso_en_memoria(pid);
 
+    log_info(logger_memoria, "## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d", proceso_a_finalizar->pid, proceso_a_finalizar->metrica_acceso_a_tabla_de_pagina, proceso_a_finalizar->metrica_instrucciones_solicitadas, proceso_a_finalizar->metrica_bajadas_a_swap, proceso_a_finalizar->metrica_subidas_memoria_fisica, proceso_a_finalizar->metrica_lecturas, proceso_a_finalizar->metrica_escrituras);
     //remuevo elemento de lista_pids
     pthread_mutex_lock(&mutex_lista_pids_memoria);
     list_remove_element(lista_de_pids, proceso_a_finalizar);
@@ -370,6 +371,7 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
     int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
 
     t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
+    log_info(logger_memoria, "## PID: %d - Memory Dump solicitado", proceso->pid);
 
     //int numero_de_frame_inicial = obtener_frame_inicial(proceso->tabla_de_paginas_raiz, cantidad_niveles);
     //log_info(logger_memoria,"NUMERO DE FRAME INICIAL: %d", numero_de_frame_inicial);
@@ -465,6 +467,7 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
 
     cantidad_frames_libres = cantidad_frames_libres + proceso->tamanio_cant_frames;
     log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
+    proceso->metrica_bajadas_a_swap++;
 }
 
 t_entrada_swap* buscar_entrada_en_swap(int pid_buscado){
@@ -560,6 +563,8 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
                     return;
                 }
                 tabla_actual = entrada->siguiente_nivel;
+                //Duda: no se si incrementar aca la metrica, se accede a tabla de paginas para asignar a la pagina correspondiente el nuevo frame asignado
+                proceso->metrica_acceso_a_tabla_de_pagina++;
             }
 
             t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);
@@ -573,6 +578,8 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
         t_package* paquete_respuesta = crear_paquete(SUCCESS, buffer_vacio());
         enviar_paquete(paquete_respuesta, socket);
         eliminar_paquete(paquete_respuesta);
+
+        proceso->metrica_subidas_memoria_fisica++;
 
     } else{
         t_package* paquete_respuesta = crear_paquete(SIZE_ERROR, buffer_vacio());
@@ -674,6 +681,8 @@ void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, 
     eliminar_paquete(paquete_respuesta);
     list_destroy_and_destroy_elements(lista, free);
     free(instruccion);
+
+    proceso->metrica_instrucciones_solicitadas++;
 }
 
 void read_mem(t_package* paquete, int socket_cliente){
@@ -688,6 +697,8 @@ void read_mem(t_package* paquete, int socket_cliente){
     memcpy(valor_leido, direccion_fisica, tamanio_valor_leido); 
     //void* valor_leido
     log_info(logger_memoria, "Se leyo %d bytes (valor: %s) del frame %d desplazamiento %d para PID %d", tamanio_valor_leido, valor_leido, numero_frame, desplazamiento, pid);
+    int direccion_fisica_entero = (numero_frame * tam_pagina) + desplazamiento;
+    log_info(logger_memoria, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, direccion_fisica_entero, tamanio_valor_leido);
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
     agregar_a_paquete(paquete_respuesta, valor_leido, tamanio_valor_leido);
@@ -695,7 +706,8 @@ void read_mem(t_package* paquete, int socket_cliente){
     eliminar_paquete(paquete_respuesta);
     //free de valor leido
 
-
+    t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
+    proceso->metrica_lecturas++;
 } //el tamanio recibido cuantos bytes puede ser? max bytes de una pagina es tam_pagina
 
 void write_mem(t_package* paquete, int socket_cliente){
@@ -710,6 +722,8 @@ void write_mem(t_package* paquete, int socket_cliente){
     memcpy(direccion_fisica, valor, string_length(valor) + 1);
     //memcpy(direccion_fisica, &valor, string_length(valor) + 1);
     log_info(logger_memoria, "Se escribió '%s' en frame %d, desplazamiento %d", valor, numero_frame, desplazamiento);
+    int direccion_fisica_entero = (numero_frame * tam_pagina) + desplazamiento;
+    log_info(logger_memoria, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, direccion_fisica_entero, string_length(valor));
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
     enviar_paquete(paquete_respuesta, socket_cliente);
@@ -717,6 +731,8 @@ void write_mem(t_package* paquete, int socket_cliente){
 
     //list_destroy_and_destroy_elements(datos_paquete_escritura, free); //distintos elementos, cant free de una
     //eliminar_paquete(paquete);
+    t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
+    proceso->metrica_escrituras++;
 }
 
 //Cuando CACHE esta activada y se desea utilizar una pagina que no se encuentra cargada en ella
@@ -724,6 +740,7 @@ void write_mem(t_package* paquete, int socket_cliente){
 void enviar_contenido_frame(t_package* paquete, int socket_cliente){
     t_list* datos_frame = deserealizar_paquete(paquete);
     int numero_frame = *((int *)list_get(datos_frame, 0)); //Validar que el frame es del pid?
+    int pid = *((int *)list_get(datos_frame, 1));
 
     void* direccion_fisica = memoria_fisica + (numero_frame * tam_pagina) + 0;
     char* contenido_pagina = calloc(1, tam_pagina + 1);
@@ -732,6 +749,11 @@ void enviar_contenido_frame(t_package* paquete, int socket_cliente){
     //list destroy
     //eliminar_paquete(paquete);
     //free malloc
+
+    t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
+    int direccion_fisica_entero = (numero_frame * tam_pagina) + 0;
+    log_info(logger_memoria, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", proceso->pid, direccion_fisica_entero, tam_pagina);
+    proceso->metrica_lecturas++;
 
     t_package* paquete_respuesta = crear_paquete(ENVIAR_CONTENIDO_FRAME, buffer_vacio());
     agregar_a_paquete(paquete_respuesta, contenido_pagina, tam_pagina + 1);
@@ -743,11 +765,21 @@ void enviar_contenido_frame(t_package* paquete, int socket_cliente){
 void actualizar_contenido_frame(t_package* paquete, int socket_cliente){
     t_list* datos_paquete_actualizacion = deserealizar_paquete(paquete);
     int numero_frame = *((int *)list_get(datos_paquete_actualizacion, 0));
-    char* contenido_frame_deserealizado = (char*)list_get(datos_paquete_actualizacion, 1);
+    int pid = *((int *)list_get(datos_paquete_actualizacion, 1));
+    char* contenido_frame_deserealizado = (char*)list_get(datos_paquete_actualizacion, 2);
+
     void* direccion_fisica =  memoria_fisica + (numero_frame * tam_pagina) + 0;
     memcpy(direccion_fisica, contenido_frame_deserealizado , tam_pagina + 1); //tam_pagina + 1? es un char*
     //list destroy
     //eliminar_paquete(paquete_respuesta)
+
+    //TODO:
+    //Si la cpu tiene cache habilitada, las escrituras se realizan directamente en sus entradas. Si una se reemplaza y fue modificada/escrita,
+    //recien se actualiza memoria fisica con esta funcion. No se si cuenta como escritura para el log final
+    t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
+    int direccion_fisica_entero = (numero_frame * tam_pagina) + 0;
+    log_info(logger_memoria, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", proceso->pid, direccion_fisica_entero, tam_pagina);
+    proceso->metrica_escrituras++;
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
     enviar_paquete(paquete_respuesta, socket_cliente);
