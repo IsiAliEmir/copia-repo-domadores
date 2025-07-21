@@ -22,6 +22,7 @@ void* planificar_bloqueados(void*);
 int lanzar_temporizador(t_pcb*);
 void* temporizar_suspension(void*);
 void encolar_en_susp_blocked_con_metricas(t_pcb*);
+bool existe_y_sigue_bloqueado(t_pcb*, int);
 
 int iniciar_manejador_suspendidos();
 void* planificar_suspendidos(void*);

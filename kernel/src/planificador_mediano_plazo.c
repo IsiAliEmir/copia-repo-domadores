@@ -138,27 +138,52 @@ int lanzar_temporizador(t_pcb* proceso)
 void* temporizar_suspension(void* arg)
 {
     t_pcb* proceso = (t_pcb*)arg;
-    log_debug(logger_kernel, "Temporizador iniciado para el proceso (%d): contando %d ms hasta suspension.", proceso->pid, tiempo_de_suspension);
-    usleep(tiempo_de_suspension*1000); // porque tiempo_de_suspension está en ms pero usleep() espera us.
-    if(proceso->estado == BLOCKED)
+    int veces_en_blocked_al_iniciar = proceso->metrica_veces_en_blocked;
+    if(tiempo_de_suspension >= 10000)
     {
-        log_warning(logger_kernel, "Se cumplio el tiempo de suspension para el proceso (%d). Enviando a SUSP_BLOCKED.", proceso->pid);
-        encolar_en_susp_blocked_con_metricas(proceso); // y queda ahi hasta que se desbloquee (por fin de IO, etc.).
-        
-        // AVISAR A MEMORIA PARA SWAP, Y REPLANIFICAR (ver si hay gente en NEW o SUSP_READY esperando entrar a memoria).
-        // ESA REPLANIFICACION PODRIA IMPLICAR DE-SUSPENDER los procesos que pasen de SUSP_READY a READY (lo informaria el plani de largo).
-        log_trace(logger_kernel, "Iniciando comunicacion con Memoria."); //logger_kernel
-	    int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel); //logger_kernel
-        hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel); //logger_kernel
-
-        t_package* paquete_peticion = crear_paquete(SWAPEAR_PROCESO, buffer_vacio());
-        agregar_a_paquete(paquete_peticion, &proceso->pid, sizeof(uint32_t));
-        enviar_paquete(paquete_peticion, fd_conexion_memoria);
-        eliminar_paquete(paquete_peticion);
-        cerrar_socket(fd_conexion_memoria, logger_kernel); //logger_kernel
-        //Replanificar lo hago con sem_post del largo plazo para que evalue si entra?
-        sem_post(&sem_nuevo_proceso_o_finalizado);
+        int segundos = tiempo_de_suspension * 0.001;
+        log_debug(logger_kernel, "Temporizador iniciado para el proceso (%d): haciendo sleep de %d segundos hasta suspension.", proceso->pid, segundos);
+        sleep(10);
+        if(!existe_y_sigue_bloqueado(proceso, veces_en_blocked_al_iniciar))
+        {
+            log_warning(logger_kernel, "El proceso finalizo o fue desbloqueado en algun momento. Finalizando temporizador sin suspender.");
+            return NULL;
+        }
+        sleep(segundos-10); // termina de esperar lo que queda.
     }
+    else if(tiempo_de_suspension >= 1000)
+    {
+        int segundos = tiempo_de_suspension * 0.001;
+        log_debug(logger_kernel, "Temporizador iniciado para el proceso (%d): haciendo sleep de %d segundos hasta suspension.", proceso->pid, segundos);
+        sleep(segundos);
+    }
+    else
+    {
+        int microsegundos = tiempo_de_suspension * 1000;
+        log_debug(logger_kernel, "Temporizador iniciado para el proceso (%d): haciendo usleep de %d microsegundos.", proceso->pid, microsegundos);
+        usleep(microsegundos);
+    }
+    if(!existe_y_sigue_bloqueado(proceso, veces_en_blocked_al_iniciar))
+    {
+        log_debug(logger_kernel, "El proceso finalizo o fue desbloqueado en algun momento. Finalizando temporizador sin suspender.");
+        return NULL;
+    }
+    log_warning(logger_kernel, "Se cumplio el tiempo de suspension para el proceso (%d). Enviando a SUSP_BLOCKED.", proceso->pid);
+    encolar_en_susp_blocked_con_metricas(proceso); // y queda ahi hasta que se desbloquee (por fin de IO, etc.).
+    
+    // AVISAR A MEMORIA PARA SWAP, Y REPLANIFICAR (ver si hay gente en NEW o SUSP_READY esperando entrar a memoria).
+    // ESA REPLANIFICACION PODRIA IMPLICAR DE-SUSPENDER los procesos que pasen de SUSP_READY a READY (lo informaria el plani de largo).
+    log_trace(logger_kernel, "Iniciando comunicacion con Memoria."); //logger_kernel
+    int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel); //logger_kernel
+    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel); //logger_kernel
+
+    t_package* paquete_peticion = crear_paquete(SWAPEAR_PROCESO, buffer_vacio());
+    agregar_a_paquete(paquete_peticion, &proceso->pid, sizeof(uint32_t));
+    enviar_paquete(paquete_peticion, fd_conexion_memoria);
+    eliminar_paquete(paquete_peticion);
+    cerrar_socket(fd_conexion_memoria, logger_kernel); //logger_kernel
+    //Replanificar lo hago con sem_post del largo plazo para que evalue si entra?
+    sem_post(&sem_nuevo_proceso_o_finalizado);
     return NULL;
 }
 
@@ -256,6 +281,8 @@ int destruir_variables_globales_mediano_plazo()
     return 0;
 }
 
+// Auxiliares
+
 void encolar_en_susp_blocked_con_metricas(t_pcb* proceso)
 {
     if(!proceso)
@@ -271,6 +298,13 @@ void encolar_en_susp_blocked_con_metricas(t_pcb* proceso)
     encolar_en_susp_blocked(proceso);
     proceso->temporizador_susp_blocked = temporal_create();
     proceso->metrica_veces_en_susp_blocked++;
+}
+
+bool existe_y_sigue_bloqueado(t_pcb* proceso, int veces_en_blocked_al_iniciar)
+{
+    if(proceso && proceso->estado == BLOCKED && proceso->metrica_veces_en_blocked == veces_en_blocked_al_iniciar)
+        return true;
+    return false;
 }
 
 //Solicitud SWAPEAR PROCESO
