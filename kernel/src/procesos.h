@@ -32,6 +32,34 @@ typedef struct{
     t_estado estado;
     t_motivo_desalojo motivo_bloqueo;
 
+    t_temporal* temporizador_new; //Unico caso donde el proceso esta una unica vez
+    double metrica_tiempo_en_new;
+    int metrica_veces_en_new; //siempre 1
+
+    //Estos demas casos el proceso puede estar varias veces y necesito poder crear y destruir el cronometro acumulando en una variable
+    t_temporal* temporizador_ready;
+    double metrica_tiempo_en_ready;
+    int metrica_veces_en_ready;
+
+    t_temporal* temporizador_exec; // sirve diferenciar del srt?
+    double metrica_tiempo_en_exec;
+    int metrica_veces_en_exec;
+
+    t_temporal* temporizador_blocked;
+    double metrica_tiempo_en_blocked;
+    int metrica_veces_en_blocked;
+
+    t_temporal* temporizador_susp_blocked;
+    double metrica_tiempo_en_susp_blocked;
+    int metrica_veces_en_susp_blocked;
+
+    t_temporal* temporizador_susp_ready;
+    double metrica_tiempo_en_susp_ready;
+    int metrica_veces_en_susp_ready;
+
+    //t_temporal* temporizador_exit; //No tiene utilidad segun lean en un issue
+    int metrica_veces_en_exit; //?
+
     t_temporal* temporizador_exec_sjf;
     double estimacion_actual;
 

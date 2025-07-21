@@ -37,12 +37,18 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
 
                 if (pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
                     //La respuesta de memoria fue que hay espacio. Inicializo proceso
+                    temporal_stop(pcb->temporizador_new);
+                    pcb->metrica_tiempo_en_new = temporal_gettime(pcb->temporizador_new);
+                    temporal_destroy(pcb->temporizador_new);
+
                     pthread_mutex_lock(&mutex_new);
                     t_pcb* pcb_a_mandar_a_ready = list_remove(cola_new, 0);
                     pthread_mutex_unlock(&mutex_new);
 
                     log_info(parametros->logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
                     pcb_a_mandar_a_ready->estado = READY;
+                    pcb_a_mandar_a_ready->temporizador_ready = temporal_create();
+                    pcb_a_mandar_a_ready->metrica_veces_en_ready++;
 
                     pthread_mutex_lock(&mutex_ready);
                     list_add(cola_ready, pcb_a_mandar_a_ready);
@@ -71,6 +77,10 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
 
                     //La respuesta de memoria fue que hay espacio. Deswapeo e encolo proceso de susp.ready a ready
                     if (pedir_des_swapear_proceso_en_memoria(pcb) == SUCCESS){
+                        
+                        temporal_stop(pcb->temporizador_susp_ready);
+                        pcb->metrica_tiempo_en_susp_ready += temporal_gettime(pcb->temporizador_susp_ready);
+                        temporal_destroy(pcb->temporizador_susp_ready);
 
                         pthread_mutex_lock(&mutex_susp_ready);
                         t_pcb* pcb_a_mandar_a_ready = list_remove(cola_susp_ready, 0);
@@ -78,6 +88,8 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
 
                         log_info(parametros->logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
                         pcb_a_mandar_a_ready->estado = READY;
+                        pcb_a_mandar_a_ready->temporizador_ready = temporal_create();
+                        pcb_a_mandar_a_ready->metrica_veces_en_ready++;
 
                         pthread_mutex_lock(&mutex_ready);
                         list_add(cola_ready, pcb_a_mandar_a_ready);
@@ -122,12 +134,18 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
 
         if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
             
+            temporal_stop(pcb->temporizador_new);
+            pcb->metrica_tiempo_en_new = temporal_gettime(pcb->temporizador_new);
+            temporal_destroy(pcb->temporizador_new);
+
             pthread_mutex_lock(&mutex);
             t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
             pthread_mutex_unlock(&mutex);
 
             log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
             pcb_a_mandar_a_ready->estado = READY;
+            pcb_a_mandar_a_ready->temporizador_ready = temporal_create();
+            pcb_a_mandar_a_ready->metrica_veces_en_ready++;
 
             pthread_mutex_lock(&mutex_ready);
             list_add(cola_ready, pcb_a_mandar_a_ready);
@@ -143,13 +161,19 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
     } else if(pcb->estado == SUSP_READY){
 
         if(pedir_des_swapear_proceso_en_memoria(pcb) == SUCCESS){
-            
+
+            temporal_stop(pcb->temporizador_susp_ready);
+            pcb->metrica_tiempo_en_susp_ready += temporal_gettime(pcb->temporizador_susp_ready);
+            temporal_destroy(pcb->temporizador_susp_ready);
+
             pthread_mutex_lock(&mutex);
             t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
             pthread_mutex_unlock(&mutex);
 
             log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
             pcb_a_mandar_a_ready->estado = READY;
+            pcb_a_mandar_a_ready->temporizador_ready = temporal_create();
+            pcb_a_mandar_a_ready->metrica_veces_en_ready++;
 
             pthread_mutex_lock(&mutex_ready);
             list_add(cola_ready, pcb_a_mandar_a_ready);
@@ -179,12 +203,18 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
 
         if(pedir_crear_proceso_en_memoria(pcb) == SUCCESS){
 
+            temporal_stop(pcb->temporizador_new);
+            pcb->metrica_tiempo_en_new = temporal_gettime(pcb->temporizador_new);
+            temporal_destroy(pcb->temporizador_new);
+
             pthread_mutex_lock(&mutex);
             t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
             pthread_mutex_unlock(&mutex);
 
             log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
             pcb_a_mandar_a_ready->estado = READY;
+            pcb_a_mandar_a_ready->temporizador_ready = temporal_create();
+            pcb_a_mandar_a_ready->metrica_veces_en_ready++;
 
             pthread_mutex_lock(&mutex_ready);
             list_add(cola_ready, pcb_a_mandar_a_ready);
@@ -201,12 +231,18 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
 
         if(pedir_des_swapear_proceso_en_memoria(pcb) == SUCCESS){
 
+            temporal_stop(pcb->temporizador_susp_ready);
+            pcb->metrica_tiempo_en_susp_ready += temporal_gettime(pcb->temporizador_susp_ready);
+            temporal_destroy(pcb->temporizador_susp_ready);
+
             pthread_mutex_lock(&mutex);
             t_pcb* pcb_a_mandar_a_ready = list_remove(cola, 0);
             pthread_mutex_unlock(&mutex);
 
             log_info(logger, "## (%d) Pasa del estado %s al estado READY", pcb_a_mandar_a_ready->pid, obtener_estado_proceso(pcb_a_mandar_a_ready->estado));
             pcb_a_mandar_a_ready->estado = READY;
+            pcb_a_mandar_a_ready->temporizador_ready = temporal_create();
+            pcb_a_mandar_a_ready->metrica_veces_en_ready++;
 
             pthread_mutex_lock(&mutex_ready);
             list_add(cola_ready, pcb_a_mandar_a_ready);

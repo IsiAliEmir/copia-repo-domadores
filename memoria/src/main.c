@@ -676,7 +676,8 @@ void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, 
     agregar_a_paquete(paquete_respuesta, instruccion, tamanio);
     enviar_paquete(paquete_respuesta, socket_cliente);
 
-    log_info(logger, "## Obtener instrucción PID: %d - Instrucción: %s", pid, instruccion);
+    //old //log_info(logger, "## Obtener instrucción PID: %d - Instrucción: %s", pid, instruccion);
+    log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", pid, pc, instruccion); //instrucion es un string que tiene <INSTRUCCIÓN> <...ARGS>
 
     eliminar_paquete(paquete_respuesta);
     list_destroy_and_destroy_elements(lista, free);

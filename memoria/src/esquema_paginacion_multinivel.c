@@ -26,7 +26,7 @@ t_proceso* crear_proceso_en_memoria(int pid, int tamanio, char* archivo, t_log* 
     proceso->metrica_lecturas = 0;
     proceso->metrica_escrituras = 0;
 
-    log_info(logger, "WASAAAAAA PROCESO CREADO PID: %d", proceso->pid);
+    log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", proceso->pid, proceso->tamanio);
     return proceso;
 }
 

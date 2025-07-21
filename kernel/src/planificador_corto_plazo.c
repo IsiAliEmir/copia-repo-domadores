@@ -19,7 +19,14 @@ void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
         pthread_mutex_unlock(&mutex_cpu_disponible);
 
         t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
+
+        temporal_stop(proceso->temporizador_ready);
+        proceso->metrica_tiempo_en_ready += temporal_gettime(proceso->temporizador_ready);
+        temporal_destroy(proceso->temporizador_ready);
+
+        proceso->temporizador_exec = temporal_create();
         encolar_en_exec(proceso, parametros->logger); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
+        proceso->metrica_veces_en_exec++;
         
         struct_parametros_ejecutar_proceso* parametros_ejecutar_proceso = malloc(sizeof(struct_parametros_ejecutar_proceso));
         parametros_ejecutar_proceso->cpu = cpu; //Checkear si no habria que hacer malloc tanto de cpu y proceso. Son punteros a structs
@@ -157,7 +164,19 @@ void* ejecutar_proceso(void* parametros_a_castear){
             //Supongo que Ali hace esto dentro de su funcion
             //desencolar de exec
             //encolar en ready o donde corresponda
+            
+            //IMPORTANTE: LOGICA PARA METRICAS
 
+            //Donde Ali desencola de exec
+            //temporal_stop(proceso->temporizador_exec);
+            //proceso->metrica_tiempo_en_exec += temporal_gettime(proceso->temporizador_exec);
+            //temporal_destroy(proceso->temporizador_exec);
+
+            //Donde Ali encole en blocked
+            //proceso->temporizador_blocked = temporal_create();
+            //proceso->metrica_veces_en_blocked++;
+
+            //Hacer para susp blocked y susp ready la msima logica
             break;
         case M_INIT_PROC:
             nombre_archivo = (char*)list_get(datos, 4);
@@ -192,24 +211,20 @@ void* ejecutar_proceso(void* parametros_a_castear){
             sem_post(&sem_cpu_disponible);
             break;
         case M_DUMP_MEMORY:
-            //desencolar proceso actual
+            //desencolar proceso actual (de exec)
             desencolar_de_donde_este(parametros->proceso);
+            temporal_stop(parametros->proceso->temporizador_exec);
+            parametros->proceso->metrica_tiempo_en_exec += temporal_gettime(parametros->proceso->temporizador_exec);
+            temporal_destroy(parametros->proceso->temporizador_exec);
+
             //encolar en blocked
             encolar_en_blocked(parametros->proceso, parametros->logger, M_DUMP_MEMORY);
+            parametros->proceso->temporizador_blocked = temporal_create();
+            parametros->proceso->metrica_veces_en_blocked++;
+
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
             dump_memory(parametros->logger, parametros->proceso->pid);
-
-            //cuando memoria finalice el bloqueo:
-            //- caso exitoso, se manda a ready
-            //- caso error, se manda a exit
-
-            //Para recibir la respuesta se creara una conexion efimera a memoria e inic
-            //pthread_t thread_dump;
-            //pthread_create(&thread_dump, NULL, esperar_rta_thread_dump, (void*)parametros_thread_dump);
-            //pthread_detach(thread_dump);
-
-            //Hasta haber implementado la parte de memoria y creacion de archivo de dump, no creo desalojo y devuelvo control a cpu
 
             //parametros->proceso->bandera_init_proc = true; //momentaneamente. quitar este y ejecutar_proceso dspues de implementar dump
             //ejecutar_proceso(parametros);
@@ -301,9 +316,30 @@ void finalizar_proceso_modificado(t_log* logger, int pid)
     {
         log_info(logger, "## (%d) Pasa del estado %s al estado EXIT", proceso->pid, obtener_estado_proceso(proceso->estado));
         desencolar_de_donde_este(proceso);
+        
+        if(proceso->estado == EXEC){
+            temporal_stop(proceso->temporizador_exec);
+            proceso->metrica_tiempo_en_exec += temporal_gettime(proceso->temporizador_exec);
+            temporal_destroy(proceso->temporizador_exec);
+        }
+
+        if(proceso->estado == BLOCKED){
+            temporal_stop(proceso->temporizador_blocked);
+            proceso->metrica_tiempo_en_blocked += temporal_gettime(proceso->temporizador_blocked);
+            temporal_destroy(proceso->temporizador_blocked);
+        }
+
+        if(proceso->estado == SUSP_BLOCKED){
+            temporal_stop(proceso->temporizador_susp_blocked);
+            proceso->metrica_tiempo_en_susp_blocked += temporal_gettime(proceso->temporizador_susp_blocked);
+            temporal_destroy(proceso->temporizador_susp_blocked);
+        }
+
         proceso->estado = EXIT; // por ahora es trivial.
+        proceso->metrica_veces_en_exit++;
         
         log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
+        log_info(logger, "## (%d) - Métricas de estado: NEW (%d) (%f), READY (%d) (%f), EXEC (%d) (%f), BLOCKED (%d) (%f), SUSP. BLOCKED (%d) (%f), SUSP. READY (%d) (%f), EXIT (%d) (0)", proceso->pid, proceso->metrica_veces_en_new, proceso->metrica_tiempo_en_new, proceso->metrica_veces_en_ready, proceso->metrica_tiempo_en_ready, proceso->metrica_veces_en_exec, proceso->metrica_tiempo_en_exec, proceso->metrica_veces_en_blocked, proceso->metrica_tiempo_en_blocked, proceso->metrica_veces_en_susp_blocked, proceso->metrica_tiempo_en_susp_blocked, proceso->metrica_veces_en_susp_ready, proceso->metrica_tiempo_en_susp_ready, proceso->metrica_veces_en_exit);
         destruir_peticion_pendiente(proceso->pid);
         quitar_de_existentes_en_sistema(proceso);
         mostrar_existentes_en_sistema(); // para debug.
@@ -422,10 +458,16 @@ void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
 
 void interrupcion(t_log* logger, int pid){
     t_pcb* proceso = buscar_proceso_por_pid(pid);
-    desencolar_de_donde_este(proceso);
+    desencolar_de_donde_este(proceso); //Igual a desencolar de exec
+
+    temporal_stop(proceso->temporizador_exec);
+    proceso->metrica_tiempo_en_exec += temporal_gettime(proceso->temporizador_exec);
+    temporal_destroy(proceso->temporizador_exec);
 
     log_info(logger, "## (%d) Pasa del estado %s al estado READY", proceso->pid, obtener_estado_proceso(proceso->estado));
     proceso->estado = READY;
+    proceso->temporizador_ready = temporal_create();
+    proceso->metrica_veces_en_ready++;
 
     pthread_mutex_lock(&mutex_ready);
     list_add(cola_ready, proceso);

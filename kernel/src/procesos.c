@@ -38,13 +38,39 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->estado = NEW;
     pcb->motivo_bloqueo = NONE;
 
+    pcb->temporizador_new = temporal_create();
+    pcb->metrica_veces_en_new = 1;
+    pcb->metrica_tiempo_en_new = 0;
+    encolar_en_new(pcb, logger);
+    list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
+
+    pcb->temporizador_ready = NULL;
+    pcb->metrica_tiempo_en_ready = 0;
+    pcb->metrica_veces_en_ready = 0;
+
+    pcb->temporizador_exec = NULL; // sirve diferenciar del srt?
+    pcb->metrica_tiempo_en_exec = 0;
+    pcb->metrica_veces_en_exec = 0;
+
+    pcb->temporizador_blocked = NULL;
+    pcb->metrica_tiempo_en_blocked = 0;
+    pcb->metrica_veces_en_blocked = 0;
+
+    pcb->temporizador_susp_blocked = NULL;
+    pcb->metrica_tiempo_en_susp_blocked = 0;
+    pcb->metrica_veces_en_susp_blocked = 0;
+
+    pcb->temporizador_susp_ready = NULL;
+    pcb->metrica_tiempo_en_susp_ready = 0;
+    pcb->metrica_veces_en_susp_ready = 0;
+
+    pcb->metrica_veces_en_exit = 0;
+
     pcb->temporizador_exec_sjf = NULL;
     pcb->estimacion_actual = alfa * 0 + (1 - alfa) * estimacion_inicial;
     pcb->bandera_init_proc = false;
 
     pid_counter++;
-    encolar_en_new(pcb, logger);
-    list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
     mostrar_existentes_en_sistema(); // lo agrego para debug.
     return pcb;
 }
