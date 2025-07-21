@@ -9,8 +9,9 @@ t_list* lista_cpus_interrupt = NULL;
 
 void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
     struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
-    while(1){
-
+    log_debug(logger_kernel, "Esperando nuevos procesos en READY. Algoritmo de planificacion: %s.", parametros->algoritmo);
+    while(1)
+    {
         sem_wait(&sem_nuevo_proceso_en_ready);
         sem_wait(&sem_cpu_disponible);
 
@@ -33,7 +34,7 @@ void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
         parametros_ejecutar_proceso->proceso = proceso;
         parametros_ejecutar_proceso->logger = parametros->logger;
 
-        //Para que las cpus puedan recibir procesos sin esperar a que la otra finalize ejecutar_proceso, utilizo hilos para la ejecucion del proceso en cada una de ellas. Detach con Iterate en Main
+        //Para que las cpus puedan recibir procesos sin esperar a que la otra finalice ejecutar_proceso, utilizo hilos para la ejecucion del proceso en cada una de ellas. Detach con Iterate en Main
         pthread_create(&thr_ejecucion_por_cpu, 0, ejecutar_proceso, (void*)parametros_ejecutar_proceso);
         list_add(lista_hilos_ejecucion, (void*)thr_ejecucion_por_cpu); //cuidado, nota
 
@@ -41,8 +42,7 @@ void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
         //pthread_t no es necesariamente un tipo que entre correctamente en un void*.
         //Puede que pthread_t es un entero y void* tiene el mismo tamaño, pero es comportamiento indefinido en general, y no portable
         //Solucion usar malloc t_pthread y recien aniadir a lista
-        }
-
+    }
     return NULL;
 }
 
@@ -76,17 +76,34 @@ t_pcb* comparar_estimacion(t_pcb* a, t_pcb* b){
 //- Dentro de comparar estimacion: caso de que hayan dos procesos ingresados al mismo tiempo con igual rafaga, se utiliza fifo, esto esta dado por la naturaleza de insertar en lista
 //- Caso borde: Que sucede en el caso de que solo haya un proceso en la lista y no dos?
 
-t_pcb* planificar_corto_plazo_con_sjf(){
+t_pcb* planificar_corto_plazo_con_sjf()
+{
+    if(list_is_empty(cola_ready))
+    {
+        log_error(logger_kernel, "No hay procesos en cola de READY.");
+        return NULL;
+    }
+    if(list_size(cola_ready) == 1)
+    {
+        pthread_mutex_lock(&mutex_ready);
+        t_pcb* proceso = list_remove(cola_ready, 0);
+        pthread_mutex_unlock(&mutex_ready);
+
+        log_debug(logger_kernel, "Hay un unico proceso en cola de READY (%d). Enviando a EXEC.", proceso->pid);
+        return proceso;
+    }
+    log_debug(logger_kernel, "Hay mas de un proceso en cola de READY. Planificando con SJF...");
+    mostrar_cola_ready();
+
     pthread_mutex_lock(&mutex_ready);
     t_pcb* proceso = list_get_minimum(cola_ready, comparar_estimacion);
-
-    if (proceso != NULL) {
-        list_remove_element(cola_ready, proceso);
-    }
+    list_remove_element(cola_ready, proceso);
     pthread_mutex_unlock(&mutex_ready);
 
+    log_debug(logger_kernel, "Se selecciono el proceso (%d). Enviando a EXEC.", proceso->pid);
     return proceso;
 }
+// Nota Ali 20-07: verificado que elige al de menor estimado, que si tienen mismo estimado elige por FIFO, y que si hay uno solo devuelve ese (no da error).
 
 //SRT (Shortest Remaining Time) - Tiempo restante más corto.
 //(Es IGUAL a SJF con desalojo, diferencia: hay un hilo que evaluara por cada proceso nuevo en ready si corresponde interrumpir o no la cpu
@@ -108,7 +125,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
     struct_parametros_ejecutar_proceso* parametros = (struct_parametros_ejecutar_proceso*)parametros_a_castear;
 
-    log_debug(parametros->logger, "Ejecutando proceso %d.", parametros->proceso->pid);
+    log_debug(parametros->logger, "Ejecutando proceso (%d).", parametros->proceso->pid);
     enviar_proceso_a_cpu(parametros->cpu, parametros->proceso);
 
     //if(motivo_desalojo != M_INIT_PROC){ //Este es el que va. Por ahora comentado hasta haber implementado dump memory y quitar su recursividad
@@ -154,16 +171,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
             atender_syscall_IO(nombre_io, tiempo_uso, parametros->proceso->pid);
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
-            //
-            temporal_stop(parametros->proceso->temporizador_exec_sjf);
-            double rafaga_real = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
-            //Calculo para la siguiente estimacion
-            parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
-
-            //TODO: Verificar esto de abajo en cada case
-            //Supongo que Ali hace esto dentro de su funcion
-            //desencolar de exec
-            //encolar en ready o donde corresponda
+            // Nota Ali: lo de actualizar la estimacion para SJF lo hago dentro de atender syscall, si corresponde.
             
             //IMPORTANTE: LOGICA PARA METRICAS
 
@@ -250,8 +258,8 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
 void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
 {
-    log_debug(logger_kernel, "- ID disp: %s", ID_dispositivo);
-	log_debug(logger_kernel, "- tiempo de uso: %d ms", tiempo_de_uso);
+    log_trace(logger_kernel, "- ID disp: %s", ID_dispositivo);
+	log_trace(logger_kernel, "- tiempo de uso: %d ms", tiempo_de_uso);
 
     t_pcb* proceso = buscar_proceso_por_pid(pid);
     t_dispositivo_IO* disp = buscar_dispositivo_por_ID(ID_dispositivo);
@@ -261,13 +269,14 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
         finalizar_proceso_modificado(logger_kernel, proceso->pid);
         return;
     }
+    detener_timer_y_actualizar_estimacion(proceso);
     t_peticion_IO* peticion = crear_peticion_IO(ID_dispositivo, tiempo_de_uso, pid);
     switch(disp->estado)
     {
         case LIBRE:
             log_debug(logger_kernel, "El dispositivo solicitado existe y esta LIBRE. Cargando peticion.");
             cargar_peticion_IO(peticion);
-            encolar_en_blocked(proceso, logger_kernel, M_IO);
+            bloquear_por_IO(proceso);
             sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
             imprimir_proceso(proceso); // debug.
             poner_a_ejecutar_IO(disp, proceso->pid);
@@ -278,7 +287,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
         case OCUPADO:
             log_debug(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO. Cargando peticion pendiente.");
             cargar_peticion_pendiente(peticion);
-            encolar_en_blocked(proceso, logger_kernel, M_IO);
+            bloquear_por_IO(proceso);
             sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
             imprimir_proceso(proceso); // debug.
             poner_en_cola_de_espera(disp, proceso->pid);
@@ -415,45 +424,7 @@ void* atender_syscall_dump(void* parametros_a_castear){
         log_info(parametros->logger, "Error al realizar el dump de memoria del proceso con PID: %d", parametros->proceso->pid);
         finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
     }
-
     return NULL;
-    
-}
-
-
-void finalizar_proceso(t_log* logger, int pid, int socket_cpu){
-
-    log_trace(logger, "Iniciando comunicacion con Memoria.");
-	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
-    hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger);
-
-    t_package* paquete_peticion = crear_paquete(FINALIZAR_PROCESO, buffer_vacio());
-    agregar_a_paquete(paquete_peticion, &pid, sizeof(uint32_t));
-    enviar_paquete(paquete_peticion, fd_conexion_memoria);
-
-    eliminar_paquete(paquete_peticion);
-
-    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
-    op_code code_respuesta = paquete_respuesta->codigo_operacion;
-
-    if(code_respuesta == OK_MEMORIA){
-        t_pcb* proceso_a_finalizar = buscar_proceso_por_pid(pid);
-        //Loguear cambio de estado
-        //proceso_a_finalizar->estado = EXIT; Si bien esto es medio redundante porque a continuacion lo libero, seria lo correcto
-        //aniadir proceso a cola_exit ?Necesario?
-
-        log_info(logger, "## (%d) - Finaliza el proceso", proceso_a_finalizar->pid);
-
-        //Desencolar proceso de todas las colas
-        desencolar_de_donde_este(proceso_a_finalizar);
-        //liberar pcb
-        free(proceso_a_finalizar->archivo);
-        free(proceso_a_finalizar);
-
-        sem_post(&sem_nuevo_proceso_o_finalizado);
-    }
-    eliminar_paquete(paquete_respuesta);
-    close(fd_conexion_memoria);
 }
 
 void interrupcion(t_log* logger, int pid){
@@ -477,3 +448,59 @@ void interrupcion(t_log* logger, int pid){
     if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 }
 
+void detener_timer_y_actualizar_estimacion(t_pcb* proceso)
+{
+    temporal_stop(proceso->temporizador_exec_sjf);
+    double rafaga_real = temporal_gettime(proceso->temporizador_exec_sjf);
+    log_warning(logger_kernel, "Se interrumpio el proceso (%d).", proceso->pid);
+    log_trace(logger_kernel, "- tiempo estimado de ultima rafaga: %f ms.", proceso->estimacion_actual);
+    log_trace(logger_kernel, "- tiempo real de ultima rafaga: %f ms.", rafaga_real);
+    proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * proceso->estimacion_actual;
+}
+
+void bloquear_por_IO(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "El proceso no existe o es NULL.");
+        return;
+    }
+    desencolar_de_donde_este(proceso);
+    temporal_stop(proceso->temporizador_exec);
+    proceso->metrica_tiempo_en_exec += temporal_gettime(proceso->temporizador_exec);
+    temporal_destroy(proceso->temporizador_exec);
+    encolar_en_blocked(proceso, logger_kernel, M_IO);
+    proceso->temporizador_blocked = temporal_create();
+    proceso->metrica_veces_en_blocked++;
+}
+
+void desbloquear_por_fin_de_IO(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "El proceso no existe o es NULL.");
+        return;
+    }
+    if(proceso->estado == SUSP_BLOCKED)
+    {
+        desencolar_de_donde_este(proceso);
+        temporal_stop(proceso->temporizador_susp_blocked);
+        proceso->metrica_tiempo_en_susp_blocked += temporal_gettime(proceso->temporizador_susp_blocked);
+        temporal_destroy(proceso->temporizador_susp_blocked);
+        encolar_en_susp_ready(proceso);
+        proceso->temporizador_susp_ready = temporal_create();
+        proceso->metrica_veces_en_susp_ready++;
+    }
+    else if(proceso->estado == BLOCKED)
+    {
+        desencolar_de_donde_este(proceso);
+        temporal_stop(proceso->temporizador_blocked);
+        proceso->metrica_tiempo_en_blocked += temporal_gettime(proceso->temporizador_blocked);
+        temporal_destroy(proceso->temporizador_blocked);
+        encolar_en_ready(proceso);
+        proceso->temporizador_ready = temporal_create();
+        proceso->metrica_veces_en_ready++;
+    }
+    else
+        log_error(logger_kernel, "El proceso no estaba ni en SUSP_BLOCKED ni en BLOCKED.");
+}

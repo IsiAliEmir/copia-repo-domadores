@@ -186,6 +186,11 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
 
         return SUCCESS;
     }
+    else
+    {
+        log_error(logger, "El proceso no estaba ni en NEW ni en SUSP_READY.");
+        return SIZE_ERROR; // a falta de un codigo de ERROR.
+    }
 }
 
 op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mutex_t mutex){
@@ -252,9 +257,15 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
             if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
         
         } else { return SIZE_ERROR; }
+
+        // return SUCCESS; // aca iria esto? porque este else if() no tiene return.
+    }
+    else
+    {
+        log_error(logger, "El proceso no estaba ni en NEW ni en SUSP_READY.");
+        return SIZE_ERROR; // a falta de un codigo de ERROR.
     }
 }
-
 
 op_code pedir_des_swapear_proceso_en_memoria(t_pcb* pcb){
 

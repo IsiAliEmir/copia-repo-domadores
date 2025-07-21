@@ -36,7 +36,6 @@ t_pcb* planificar_corto_plazo_con_sjf();
 t_pcb* planificar_corto_plazo_con_srt();
 
 void* ejecutar_proceso(void*);
-void finalizar_proceso(t_log*, int, int);
 void finalizar_proceso_modificado(t_log*, int);
 void cargar_cpu_disponible(t_cpu_conexion*);
 
@@ -46,5 +45,8 @@ void dump_memory(t_log*, int);
 void* atender_syscall_dump(void*);
 
 void interrupcion(t_log*, int);
+void detener_timer_y_actualizar_estimacion(t_pcb*);
+void bloquear_por_IO(t_pcb*);
+void desbloquear_por_fin_de_IO(t_pcb*);
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

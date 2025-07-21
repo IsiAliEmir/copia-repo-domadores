@@ -111,11 +111,10 @@ void quitar_de_existentes_en_sistema(t_pcb*);
 
 bool iniciar_peticion_memoria(t_pcb*, int);
 
-t_pcb* crear_pcb_desde_susp_ready(char*, int, t_log*);
-
 void mostrar_cola_blocked(void);
 void mostrar_cola_ready(void);
 void mostrar_existentes_en_sistema(void);
 void imprimir_proceso(void*);
+void imprimir_proceso_READY(void*);
 
 #endif /* PROCESOS_H_ */

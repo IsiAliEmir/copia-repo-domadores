@@ -67,7 +67,8 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->metrica_veces_en_exit = 0;
 
     pcb->temporizador_exec_sjf = NULL;
-    pcb->estimacion_actual = alfa * 0 + (1 - alfa) * estimacion_inicial;
+    //pcb->estimacion_actual = alfa * 0 + (1 - alfa) * estimacion_inicial;
+    pcb->estimacion_actual = estimacion_inicial;
     pcb->bandera_init_proc = false;
 
     pid_counter++;
@@ -227,19 +228,6 @@ void encolar_en_susp_ready(t_pcb* proceso)
 }
 // Nota: dejo el sem_post(&nuevo_proceso_en_susp_ready) desacoplado para mayor flexibilidad.
 
-// DEPRECADO
-// void encolar_en_susp_ready_test(t_pcb* proceso){
-//     proceso->estado = SUSP_READY;
-//     //proceso->temporal = temporal_create(); //Validar si es NULL
-//     pthread_mutex_lock(&mutex_susp_ready);
-//     list_add(cola_susp_ready, proceso);
-//     pthread_mutex_unlock(&mutex_susp_ready);
-//     //log_info(logger_kernel, "Proceso de PID: %d - Estado: %s", proceso->pid, obtener_estado_proceso(proceso->estado));
-//     //solo mantengo este log de abajo x ahora para los tests
-//     log_info(logger_kernel, "## (%d) Se crea el proceso - Estado: SUSP_READY", proceso->pid);
-//     sem_post(&sem_nuevo_proceso_o_finalizado);
-// }
-
 void encolar_en_blocked(t_pcb* proceso, t_log* logger, t_motivo_desalojo motivo_bloqueo)
 {
     if(!proceso)
@@ -330,32 +318,15 @@ void quitar_de_existentes_en_sistema(t_pcb* proceso)
 }
 // TODO: liberar los PCBs al eliminarlos del sistema?
 
-// Solo para testear
-// t_pcb* crear_pcb_desde_susp_ready(char* archivo, int tamanio, t_log* logger){
-//     t_pcb* pcb = malloc(sizeof(t_pcb));
-//     pcb->pid = pid_counter;
-//     pcb->pc = 0;
-//     pcb->archivo = string_duplicate(archivo);
-//     pcb->tamanio = tamanio;
-//     pcb->estado = SUSP_READY;
-//     //pcb->temporal = NULL;
-//     pcb->motivo_bloqueo = NONE;
-
-//     pid_counter++;
-//     encolar_en_susp_ready_test(pcb);
-//     list_add(procesos_existentes_en_sistema, pcb); //Lista auxiliar de todos los procesos en sistema
-//     return pcb;
-// }
-
 void mostrar_cola_ready()
 {
 	if(list_is_empty(cola_ready))
 	{
-		log_debug(logger_kernel, "No hay procesos en READY.");
+		log_trace(logger_kernel, "No hay procesos en READY.");
 		return;
 	}
-	log_debug(logger_kernel, "Procesos en READY:");
-	list_iterate(cola_ready, imprimir_proceso);
+	log_trace(logger_kernel, "Procesos en READY:");
+	list_iterate(cola_ready, imprimir_proceso_READY);
 }
 
 void mostrar_cola_blocked()
@@ -365,7 +336,7 @@ void mostrar_cola_blocked()
 		log_debug(logger_kernel, "No hay procesos en BLOCKED.");
 		return;
 	}
-	log_debug(logger_kernel, "Procesos en BLOCKED:");
+	log_trace(logger_kernel, "Procesos en BLOCKED:");
 	list_iterate(cola_blocked, imprimir_proceso);
 }
 
@@ -373,10 +344,10 @@ void mostrar_existentes_en_sistema()
 {
 	if(list_is_empty(procesos_existentes_en_sistema))
 	{
-		log_debug(logger_kernel, "No hay procesos en el sistema.");
+		log_trace(logger_kernel, "No hay procesos en el sistema.");
 		return;
 	}
-	log_debug(logger_kernel, "Procesos en el sistema:");
+	log_trace(logger_kernel, "Procesos en el sistema:");
 	list_iterate(procesos_existentes_en_sistema, imprimir_proceso);
 }
 
@@ -388,8 +359,20 @@ void imprimir_proceso(void* ptr)
         log_error(logger_kernel, "El proceso no existe.");
         return;
     }
-	//log_debug(logger_kernel, "- proceso: %p", proceso);
-	log_debug(logger_kernel, "- PID: %d", proceso->pid);
-    log_debug(logger_kernel, "- estado: %s", obtener_estado_proceso(proceso->estado));
-	log_debug(logger_kernel, "----------------------------");
+	log_trace(logger_kernel, "- PID: %d", proceso->pid);
+    log_trace(logger_kernel, "- estado: %s", obtener_estado_proceso(proceso->estado));
+	log_trace(logger_kernel, "----------------------------");
+}
+
+void imprimir_proceso_READY(void* ptr)
+{
+	t_pcb* proceso = (t_pcb*)ptr;
+    if(!proceso)
+    {
+        log_error(logger_kernel, "El proceso no existe.");
+        return;
+    }
+	log_trace(logger_kernel, "- PID: %d", proceso->pid);
+    log_trace(logger_kernel, "- tiempo estimado de proxima rafaga: %f ms.", proceso->estimacion_actual);
+	log_trace(logger_kernel, "--------------------------------------------");
 }

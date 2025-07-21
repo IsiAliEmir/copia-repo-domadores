@@ -326,18 +326,16 @@ void* atender_mensajes_IO(void* arg)
                 {
                     log_debug(logger_kernel, "El proceso estaba en SUSP_BLOCKED.");
 					log_info(logger_kernel, "## (%d) finalizó IO y pasa a SUSP_READY.", proceso->pid);
-					desencolar_de_donde_este(proceso);
-					encolar_en_susp_ready(proceso);
+					desbloquear_por_fin_de_IO(proceso);
 					imprimir_proceso(proceso); // debug.
-					sem_post(&nuevo_proceso_en_susp_ready); // AVISA AL PLANI DE MEDIANO PLAZO PARA QUE PLANIFIQUE.
+					sem_post(&nuevo_proceso_en_susp_ready); // avisa al plani de mediano plazo para que planifique (en realidad es el de largo).
                 }
                 else
                 {
                     log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", proceso->pid);
-                    desencolar_de_donde_este(proceso);
-                    encolar_en_ready(proceso);
+					desbloquear_por_fin_de_IO(proceso);
                     imprimir_proceso(proceso); // debug.
-                    sem_post(&sem_nuevo_proceso_en_ready); // AVISA AL PLANI DE CORTO PLAZO PARA QUE PLANIFIQUE.
+                    sem_post(&sem_nuevo_proceso_en_ready); // avisa al plani de corto plazo para que planifique.
                 }
                 if(list_is_empty(disp->PIDs_esperando))
                 {

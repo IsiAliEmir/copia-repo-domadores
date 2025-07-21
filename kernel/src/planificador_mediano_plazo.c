@@ -108,7 +108,6 @@ void* planificar_bloqueados(void* arg)
         t_pcb* proceso = (t_pcb*)list_get(cola_blocked, list_size(cola_blocked)-1); // toma el último en entrar a BLOCKED.
         pthread_mutex_unlock(&mutex_blocked);
 
-        log_debug(logger_kernel, "Hay un nuevo proceso en BLOCKED (%d). Iniciando temporizador.", proceso->pid);
         lanzar_temporizador(proceso);
 	}
 	return NULL;
@@ -139,7 +138,7 @@ int lanzar_temporizador(t_pcb* proceso)
 void* temporizar_suspension(void* arg)
 {
     t_pcb* proceso = (t_pcb*)arg;
-    log_warning(logger_kernel, "Temporizador iniciado para el proceso (%d).", proceso->pid);
+    log_debug(logger_kernel, "Temporizador iniciado para el proceso (%d): contando %d ms hasta suspension.", proceso->pid, tiempo_de_suspension);
     usleep(tiempo_de_suspension*1000); // porque tiempo_de_suspension está en ms pero usleep() espera us.
     if(proceso->estado == BLOCKED)
     {
@@ -185,9 +184,7 @@ void* planificar_suspendidos(void* arg)
     while(true)
     {
         sem_wait(&nuevo_proceso_en_susp_ready);
-        log_debug(logger_kernel, "Hay un nuevo proceso en SUSP_READY. Replanificando (WIP).");
-        mostrar_existentes_en_sistema();
-
+        log_debug(logger_kernel, "Hay un nuevo proceso en SUSP_READY. Avisando al plani de largo plazo.");
         sem_post(&sem_nuevo_proceso_o_finalizado); // le avisa al plani de largo plazo (él es el que planifica NEW vs SUSP_READY).
     }
     return NULL;
