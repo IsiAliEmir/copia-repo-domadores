@@ -258,7 +258,7 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
         
         } else { return SIZE_ERROR; }
 
-        // return SUCCESS; // aca iria esto? porque este else if() no tiene return.
+        return SUCCESS; // Ali: faltaba agregar esto no? Porque este else if() no tiene return si no.
     }
     else
     {

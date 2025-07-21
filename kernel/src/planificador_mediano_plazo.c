@@ -143,8 +143,7 @@ void* temporizar_suspension(void* arg)
     if(proceso->estado == BLOCKED)
     {
         log_warning(logger_kernel, "Se cumplio el tiempo de suspension para el proceso (%d). Enviando a SUSP_BLOCKED.", proceso->pid);
-        desencolar_de_donde_este(proceso);
-        encolar_en_susp_blocked(proceso); // y queda ahi hasta que se desbloquee (por fin de IO, etc.).
+        encolar_en_susp_blocked_con_metricas(proceso); // y queda ahi hasta que se desbloquee (por fin de IO, etc.).
         
         // AVISAR A MEMORIA PARA SWAP, Y REPLANIFICAR (ver si hay gente en NEW o SUSP_READY esperando entrar a memoria).
         // ESA REPLANIFICACION PODRIA IMPLICAR DE-SUSPENDER los procesos que pasen de SUSP_READY a READY (lo informaria el plani de largo).
@@ -257,6 +256,22 @@ int destruir_variables_globales_mediano_plazo()
     return 0;
 }
 
+void encolar_en_susp_blocked_con_metricas(t_pcb* proceso)
+{
+    if(!proceso)
+    {
+        log_error(logger_kernel, "El proceso no existe o es NULL.");
+        return;
+    }
+    desencolar_de_donde_este(proceso);
+    temporal_stop(proceso->temporizador_blocked);
+    proceso->metrica_tiempo_en_blocked += temporal_gettime(proceso->temporizador_blocked);
+    temporal_destroy(proceso->temporizador_blocked);
+    
+    encolar_en_susp_blocked(proceso);
+    proceso->temporizador_susp_blocked = temporal_create();
+    proceso->metrica_veces_en_susp_blocked++;
+}
 
 //Solicitud SWAPEAR PROCESO
 
