@@ -168,32 +168,14 @@ void* ejecutar_proceso(void* parametros_a_castear){
             nombre_io = (char*)list_get(datos, 4);
             tiempo_uso = atoi((char*)list_get(datos, 5)); // en milisegundos.
             atender_syscall_IO(nombre_io, tiempo_uso, parametros->proceso->pid);
-            cargar_cpu_disponible(parametros->cpu);
-            sem_post(&sem_cpu_disponible);
-            // Nota Ali: lo de actualizar la estimacion para SJF lo hago dentro de atender syscall, si corresponde.
-            
-
-
-            //IMPORTANTE: LOGICA PARA METRICAS
-
-            //Donde Ali desencola de exec
-            //temporal_stop(proceso->temporizador_exec);
-            //proceso->metrica_tiempo_en_exec += temporal_gettime(proceso->temporizador_exec);
-            //temporal_destroy(proceso->temporizador_exec);
-
-            //Donde Ali encole en blocked
-            //proceso->temporizador_blocked = temporal_create();
-            //proceso->metrica_veces_en_blocked++;
-
-            //Hacer para susp blocked y susp ready la msima logica
-
-
-
-            //NUEVO->LOGICA: ACTUALIZAR ESTIMADOR SRT. Hacelo donde corresponda
+            //NUEVO->LOGICA: ACTUALIZAR ESTIMADOR SRT. (Ya hecho)
             //temporal_stop(parametros->proceso->temporizador_exec_sjf);
             //double tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
             //parametros->proceso->estimacion_actual = alfa * tiempo_ejecutado + (1 - alfa) * parametros->proceso->estimacion_actual;
             //temporal_destroy(parametros->proceso->temporizador_exec_sjf);
+
+            cargar_cpu_disponible(parametros->cpu);
+            sem_post(&sem_cpu_disponible);
             break;
         case M_INIT_PROC:
             nombre_archivo = (char*)list_get(datos, 4);
@@ -209,9 +191,8 @@ void* ejecutar_proceso(void* parametros_a_castear){
                 //Calcular proxima estimacion a usar
                 temporal_stop(parametros->proceso->temporizador_exec_sjf);
                 tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
+                //Asigno tiempo restante de ejecucion
                 parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
-                //o
-                //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
                 temporal_destroy(parametros->proceso->temporizador_exec_sjf);
                 parametros->proceso->temporizador_exec_sjf = NULL;
 
@@ -224,10 +205,9 @@ void* ejecutar_proceso(void* parametros_a_castear){
             //Calcular proxima estimacion a usar
             temporal_stop(parametros->proceso->temporizador_exec_sjf);
             tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
-            //estara bien solamente asignarle el tiempo restante?
+            //Asigno tiempo restante de ejecucion
             parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
-            //o
-            //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
+
             temporal_destroy(parametros->proceso->temporizador_exec_sjf);
             parametros->proceso->temporizador_exec_sjf = NULL;
 
@@ -239,9 +219,6 @@ void* ejecutar_proceso(void* parametros_a_castear){
             //Calcular proxima estimacion a usar
             temporal_stop(parametros->proceso->temporizador_exec_sjf);
             tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
-            //estara bien solamente asignarle el tiempo restante?
-            //parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
-            //o
             parametros->proceso->estimacion_actual = alfa * tiempo_ejecutado + (1 - alfa) * parametros->proceso->estimacion_actual;
             temporal_destroy(parametros->proceso->temporizador_exec_sjf);
             parametros->proceso->temporizador_exec_sjf = NULL;
