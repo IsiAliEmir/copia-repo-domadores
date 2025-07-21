@@ -12,7 +12,7 @@ int entradas_tlb;
 char* reemplazo_tlb = NULL;
 int entradas_cache;
 char* reemplazo_cache = NULL;
-char* retardo_cache = NULL;
+int retardo_cache;
 char* log_level = NULL;
 
 int fd_conexion_kernel_dispatch;

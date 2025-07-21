@@ -230,6 +230,7 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
             log_error(logger, "Entrada %d inexistente en tabla de páginas", entradas[i]);
             return;
         }
+        usleep(retardo_memoria * 1000);
         tabla_actual = entrada->siguiente_nivel;
         proceso->metrica_acceso_a_tabla_de_pagina++;
     }

@@ -14,7 +14,7 @@ extern int entradas_por_tabla;
 extern int cantidad_niveles;
 extern int retardo_memoria;
 extern char* path_swapfile;
-extern char* retard_swap;
+extern int retardo_swap;
 extern char* log_level;
 extern char* dump_path;
 extern char* path_instrucciones;

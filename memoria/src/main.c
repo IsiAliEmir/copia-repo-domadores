@@ -121,7 +121,7 @@ void extraer_parametros_memoria(){
     cantidad_niveles = config_get_int_value(config_memoria, "CANTIDAD_NIVELES");
     retardo_memoria = config_get_int_value(config_memoria, "RETARDO_MEMORIA");
     path_swapfile = config_get_string_value(config_memoria, "PATH_SWAPFILE");
-    retard_swap = config_get_string_value(config_memoria, "RETARDO_SWAP");
+    retardo_swap = config_get_int_value(config_memoria, "RETARDO_SWAP");
     log_level = config_get_string_value(config_memoria, "LOG_LEVEL");
     dump_path = config_get_string_value(config_memoria, "DUMP_PATH");
     path_instrucciones = config_get_string_value(config_memoria, "PATH_INSTRUCCIONES");
@@ -204,9 +204,11 @@ void procesar_peticion_kernel(int socket){
             peticion_para_dumpear_proceso(paquete, socket);
             break;
         case SWAPEAR_PROCESO:
+            usleep(retardo_swap * 1000);
             peticion_para_swapear_proceso(paquete, socket);
             break;
         case DES_SWAPEAR_PROCESO:
+            usleep(retardo_swap * 1000);
             peticion_para_des_swapear_proceso(paquete, socket);
             break;
         default:
@@ -613,7 +615,8 @@ void procesar_peticion_cpu(int socket_cliente){
             case OBTENER_INSTRUCCION:
                 obtener_instruccion(logger_memoria, paquete, socket_cliente, lista_de_pids);
                 break;
-            case OBTENER_DIRECCION_FISICA:
+            case OBTENER_DIRECCION_FISICA: //numero de frame en realidad
+                //usleep(retardo_memoria * 1000); x cada nivel de tabla. Esta dentro de obtener_numero_frame
                 obtener_numero_frame(logger_memoria, paquete, socket_cliente);
                 break;
             case READ_MEM:

@@ -200,7 +200,7 @@ void extraer_parametros_cpu(){
     reemplazo_tlb = config_get_string_value(config_cpu, "REEMPLAZO_TLB");
     entradas_cache = config_get_int_value(config_cpu, "ENTRADAS_CACHE");
     reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
-    retardo_cache = config_get_string_value(config_cpu, "RETARDO_CACHE");
+    retardo_cache = config_get_int_value(config_cpu, "RETARDO_CACHE");
     log_level = config_get_string_value(config_cpu, "LOG_LEVEL");
 }
 

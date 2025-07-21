@@ -69,7 +69,6 @@ t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
     pcb->temporizador_exec_sjf = NULL;
     //pcb->estimacion_actual = alfa * 0 + (1 - alfa) * estimacion_inicial;
     pcb->estimacion_actual = estimacion_inicial;
-    pcb->bandera_init_proc = false;
 
     pid_counter++;
     mostrar_existentes_en_sistema(); // lo agrego para debug.

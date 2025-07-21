@@ -169,8 +169,9 @@ t_salida_mmu* mmu(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     t_salida_mmu* salida = malloc(sizeof(t_salida_mmu));
 
     if(cpu->estado_cache == CACHE_ACTIVADA){
-         salida->entrada_cache = buscar_pagina_en_cache(logger, nro_pagina, socket_memoria, cpu);
-         salida->entrada_cache->desplazamiento = desplazamiento; //util para moverme dentro del frame para hacer WRITE en cache
+        usleep(retardo_cache * 1000);
+        salida->entrada_cache = buscar_pagina_en_cache(logger, nro_pagina, socket_memoria, cpu);
+        salida->entrada_cache->desplazamiento = desplazamiento; //util para moverme dentro del frame para hacer WRITE en cache
     } else{
         if(cpu->estado_tlb == TLB_ACTIVADA){
             t_entrada_tlb* entrada_tlb = buscar_pagina_en_tlb(logger, nro_pagina, socket_memoria, cpu);

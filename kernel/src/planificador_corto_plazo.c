@@ -125,14 +125,13 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
     struct_parametros_ejecutar_proceso* parametros = (struct_parametros_ejecutar_proceso*)parametros_a_castear;
 
-    log_debug(parametros->logger, "Ejecutando proceso (%d).", parametros->proceso->pid);
-    enviar_proceso_a_cpu(parametros->cpu, parametros->proceso);
-
-    //if(motivo_desalojo != M_INIT_PROC){ //Este es el que va. Por ahora comentado hasta haber implementado dump memory y quitar su recursividad
-    //if(motivo_desalojo != M_INIT_PROC && motivo_desalojo == M_DUMP_MEMORY){
-    if(parametros->proceso->bandera_init_proc == false){ //estaba este
+    if(parametros->proceso->temporizador_exec_sjf == NULL){
         parametros->proceso->temporizador_exec_sjf = temporal_create();
     }
+    double tiempo_ejecutado = 0;
+
+    log_debug(parametros->logger, "Ejecutando proceso (%d).", parametros->proceso->pid);
+    enviar_proceso_a_cpu(parametros->cpu, parametros->proceso);
 
     t_package* paquete = recibir_paquete(parametros->cpu->socket);
     if (paquete->codigo_operacion != MOTIVO_DESALOJO){
@@ -173,6 +172,8 @@ void* ejecutar_proceso(void* parametros_a_castear){
             sem_post(&sem_cpu_disponible);
             // Nota Ali: lo de actualizar la estimacion para SJF lo hago dentro de atender syscall, si corresponde.
             
+
+
             //IMPORTANTE: LOGICA PARA METRICAS
 
             //Donde Ali desencola de exec
@@ -185,6 +186,14 @@ void* ejecutar_proceso(void* parametros_a_castear){
             //proceso->metrica_veces_en_blocked++;
 
             //Hacer para susp blocked y susp ready la msima logica
+
+
+
+            //NUEVO->LOGICA: ACTUALIZAR ESTIMADOR SRT. Hacelo donde corresponda
+            //temporal_stop(parametros->proceso->temporizador_exec_sjf);
+            //double tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
+            //parametros->proceso->estimacion_actual = alfa * tiempo_ejecutado + (1 - alfa) * parametros->proceso->estimacion_actual;
+            //temporal_destroy(parametros->proceso->temporizador_exec_sjf);
             break;
         case M_INIT_PROC:
             nombre_archivo = (char*)list_get(datos, 4);
@@ -197,28 +206,46 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
             //Si bien INIT_PROC no desaloja, en este caso hubo una interrupcion
             if(hubo_interrupcion_srt == 1){
+                //Calcular proxima estimacion a usar
                 temporal_stop(parametros->proceso->temporizador_exec_sjf);
-                double tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
+                tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
                 parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
                 //o
                 //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
+                temporal_destroy(parametros->proceso->temporizador_exec_sjf);
+                parametros->proceso->temporizador_exec_sjf = NULL;
+
                 interrupcion(parametros->logger, parametros->proceso->pid);
                 cargar_cpu_disponible(parametros->cpu);
                 sem_post(&sem_cpu_disponible);
             }
             break;
         case M_INTERRUPT:
+            //Calcular proxima estimacion a usar
             temporal_stop(parametros->proceso->temporizador_exec_sjf);
-            double tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf);
+            tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
             //estara bien solamente asignarle el tiempo restante?
             parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
             //o
             //parametros->proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * parametros->proceso->estimacion_actual;
+            temporal_destroy(parametros->proceso->temporizador_exec_sjf);
+            parametros->proceso->temporizador_exec_sjf = NULL;
+
             interrupcion(parametros->logger, parametros->proceso->pid);
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
             break;
         case M_DUMP_MEMORY:
+            //Calcular proxima estimacion a usar
+            temporal_stop(parametros->proceso->temporizador_exec_sjf);
+            tiempo_ejecutado = temporal_gettime(parametros->proceso->temporizador_exec_sjf); //rafaga real = lo que realmente ejecuto la rafaga anterior
+            //estara bien solamente asignarle el tiempo restante?
+            //parametros->proceso->estimacion_actual = parametros->proceso->estimacion_actual - tiempo_ejecutado;
+            //o
+            parametros->proceso->estimacion_actual = alfa * tiempo_ejecutado + (1 - alfa) * parametros->proceso->estimacion_actual;
+            temporal_destroy(parametros->proceso->temporizador_exec_sjf);
+            parametros->proceso->temporizador_exec_sjf = NULL;
+
             //desencolar proceso actual (de exec)
             desencolar_de_donde_este(parametros->proceso);
             temporal_stop(parametros->proceso->temporizador_exec);
@@ -233,11 +260,10 @@ void* ejecutar_proceso(void* parametros_a_castear){
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
             dump_memory(parametros->logger, parametros->proceso->pid);
-
-            //parametros->proceso->bandera_init_proc = true; //momentaneamente. quitar este y ejecutar_proceso dspues de implementar dump
-            //ejecutar_proceso(parametros);
             break;
         case M_EXIT:
+            if(parametros->proceso->temporizador_exec_sjf != NULL){ temporal_destroy(parametros->proceso->temporizador_exec_sjf); } //creo que no hace falta el if
+
             finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
@@ -247,7 +273,6 @@ void* ejecutar_proceso(void* parametros_a_castear){
             finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
             break;
     }
-    parametros->proceso->bandera_init_proc = false;
 
     list_destroy_and_destroy_elements(datos, free);
     eliminar_paquete(paquete);
@@ -456,6 +481,8 @@ void detener_timer_y_actualizar_estimacion(t_pcb* proceso)
     log_trace(logger_kernel, "- tiempo estimado de ultima rafaga: %f ms.", proceso->estimacion_actual);
     log_trace(logger_kernel, "- tiempo real de ultima rafaga: %f ms.", rafaga_real);
     proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * proceso->estimacion_actual;
+    temporal_destroy(proceso->temporizador_exec_sjf);
+    proceso->temporizador_exec_sjf = NULL;
 }
 
 void bloquear_por_IO(t_pcb* proceso)

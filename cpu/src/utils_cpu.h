@@ -16,7 +16,7 @@ extern int entradas_tlb;
 extern char* reemplazo_tlb;
 extern int entradas_cache;
 extern char* reemplazo_cache;
-extern char* retardo_cache;
+extern int retardo_cache;
 extern char* log_level;
 
 extern int fd_conexion_kernel_dispatch;

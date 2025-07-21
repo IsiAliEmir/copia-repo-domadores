@@ -10,7 +10,7 @@ int entradas_por_tabla;
 int cantidad_niveles;
 int retardo_memoria;
 char* path_swapfile = NULL;
-char* retard_swap = NULL;
+int retardo_swap;
 char* log_level = NULL;
 char* dump_path = NULL;
 char* path_instrucciones = NULL;
