@@ -264,7 +264,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
 	log_trace(logger_kernel, "- tiempo de uso: %d ms", tiempo_de_uso);
 
     t_pcb* proceso = buscar_proceso_por_pid(pid);
-    t_dispositivo_IO* disp = buscar_dispositivo_por_ID(ID_dispositivo);
+    t_dispositivo_IO* disp = buscar_disp_optimo(ID_dispositivo);
     if(!disp)
     {
         log_debug(logger_kernel, "El dispositivo solicitado no existe. Finalizando proceso.");
@@ -272,7 +272,9 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
         return;
     }
     detener_timer_y_actualizar_estimacion(proceso);
-    t_peticion_IO* peticion = crear_peticion_IO(ID_dispositivo, tiempo_de_uso, pid);
+    log_debug(logger_kernel, "Al proceso (%d) que solicitó IO se le asigno el disp de socket %d.", pid, disp->fd_conexion); // para debug.
+    t_peticion_IO* peticion = crear_peticion_IO(disp->ID, disp->fd_conexion, tiempo_de_uso, pid);
+    imprimir_peticion(peticion); // para debug.
     switch(disp->estado)
     {
         case LIBRE:
@@ -280,7 +282,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
             cargar_peticion_IO(peticion);
             bloquear_por_IO(proceso);
             sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
-            imprimir_proceso(proceso); // debug.
+            //imprimir_proceso(proceso); // debug.
             poner_a_ejecutar_IO(disp, proceso->pid);
             imprimir_dispositivo(disp); // debug.
             sem_post(&hay_peticion_IO);
@@ -291,7 +293,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
             cargar_peticion_pendiente(peticion);
             bloquear_por_IO(proceso);
             sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
-            imprimir_proceso(proceso); // debug.
+            //imprimir_proceso(proceso); // debug.
             poner_en_cola_de_espera(disp, proceso->pid);
             imprimir_dispositivo(disp); // debug.
             break;
@@ -302,9 +304,9 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
     }
 }
 // Poscondicion: segun disponibilidad del disp solicitado, el proceso pasa a EXIT o BLOCKED y se carga una nueva peticion (actual o en pendientes).
-// NOTA: como con atender_peticiones_IO(), aqui no interesa distinguir entre dispositivos con el mismo ID. Basta con que alguno reciba la peticion.
+// Refactor 22-07: ahora se elige el mejor disp entre varios con el mismo ID (el libre o de menor cola de espera), y se asocia siempre por socket.
 
-// Ali: agrego esta version temporalmente para no quitar la otra.
+
 void finalizar_proceso_modificado(t_log* logger, int pid)
 {
     t_pcb* proceso = buscar_proceso_por_pid(pid);
@@ -352,7 +354,7 @@ void finalizar_proceso_modificado(t_log* logger, int pid)
         log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
         log_info(logger, "## (%d) - Métricas de estado: NEW (%d) (%f), READY (%d) (%f), EXEC (%d) (%f), BLOCKED (%d) (%f), SUSP. BLOCKED (%d) (%f), SUSP. READY (%d) (%f), EXIT (%d) (0)", proceso->pid, proceso->metrica_veces_en_new, proceso->metrica_tiempo_en_new, proceso->metrica_veces_en_ready, proceso->metrica_tiempo_en_ready, proceso->metrica_veces_en_exec, proceso->metrica_tiempo_en_exec, proceso->metrica_veces_en_blocked, proceso->metrica_tiempo_en_blocked, proceso->metrica_veces_en_susp_blocked, proceso->metrica_tiempo_en_susp_blocked, proceso->metrica_veces_en_susp_ready, proceso->metrica_tiempo_en_susp_ready, proceso->metrica_veces_en_exit);
         destruir_peticion_pendiente(proceso->pid);
-        quitar_de_existentes_en_sistema(proceso);
+        quitar_de_existentes_en_sistema(proceso); // NOTA: revisar si liberamos el PCB y cuándo lo hacemos.
         mostrar_existentes_en_sistema(); // para debug.
         free(proceso->archivo);
         free(proceso);
@@ -455,8 +457,11 @@ void detener_timer_y_actualizar_estimacion(t_pcb* proceso)
     temporal_stop(proceso->temporizador_exec_sjf);
     double rafaga_real = temporal_gettime(proceso->temporizador_exec_sjf);
     log_warning(logger_kernel, "Se interrumpio el proceso (%d).", proceso->pid);
-    log_trace(logger_kernel, "- tiempo estimado de ultima rafaga: %f ms.", proceso->estimacion_actual);
-    log_trace(logger_kernel, "- tiempo real de ultima rafaga: %f ms.", rafaga_real);
+    if(strcmp(algoritmo_corto_plazo, "SJF") == 0 || strcmp(algoritmo_corto_plazo, "SRT") == 0)
+    {
+        log_trace(logger_kernel, "- tiempo estimado de ultima rafaga: %f ms.", proceso->estimacion_actual);
+        log_trace(logger_kernel, "- tiempo real de ultima rafaga: %f ms.", rafaga_real);
+    }
     proceso->estimacion_actual = alfa * rafaga_real + (1 - alfa) * proceso->estimacion_actual;
     temporal_destroy(proceso->temporizador_exec_sjf);
     proceso->temporizador_exec_sjf = NULL;

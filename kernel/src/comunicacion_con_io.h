@@ -24,6 +24,7 @@ typedef struct{
 
 typedef struct{
     char* ID_dispositivo;
+    int fd_conexion;
     int tiempo_de_uso;
     int PID;
 } t_peticion_IO;
@@ -83,7 +84,7 @@ void* atender_peticiones_IO(void*);
 int enviar_peticion_IO(t_peticion_IO*, int);
 
 // auxiliares de peticiones
-t_peticion_IO* crear_peticion_IO(char*, int, int);
+t_peticion_IO* crear_peticion_IO(char*, int, int, int);
 void imprimir_peticion(t_peticion_IO*);
 void cargar_peticion_IO(t_peticion_IO*);
 void destruir_peticion_IO(void*);
@@ -93,6 +94,7 @@ void destruir_peticion_pendiente(int);
 void imprimir_peticion_pendiente(void*);
 void mostrar_peticiones_pendientes(void);
 t_peticion_IO* buscar_peticion_pendiente(int);
+void actualizar_peticion_pendiente(int, int);
 
 // auxiliares de mensajes
 t_mensaje_IO* crear_mensaje_IO(char*, int, t_codigo_mensaje_IO);
@@ -108,8 +110,9 @@ void imprimir_dispositivo(void*);
 char* mostrar_estado_disp(t_estado_IO);
 void mostrar_PIDs_esperando(t_dispositivo_IO*);
 void imprimir_PIDs_esperando(void*);
-t_dispositivo_IO* buscar_dispositivo_por_ID(char*);
-t_dispositivo_IO* buscar_dispositivo_por_fd_conexion(int);
+t_dispositivo_IO* buscar_disp_optimo(char*);
+t_dispositivo_IO* buscar_disp_por_ID(char*);
+t_dispositivo_IO* buscar_disp_por_socket(int);
 t_dispositivo_IO* buscar_otra_instancia(t_dispositivo_IO*);
 void destruir_dispositivo(void*);
 

@@ -146,7 +146,7 @@ void* temporizar_suspension(void* arg)
         sleep(10);
         if(!existe_y_sigue_bloqueado(proceso, veces_en_blocked_al_iniciar))
         {
-            log_warning(logger_kernel, "El proceso finalizo o fue desbloqueado en algun momento. Finalizando temporizador sin suspender.");
+            //log_debug(logger_kernel, "El proceso finalizo o fue desbloqueado en algun momento. Finalizando temporizador sin suspender.");
             return NULL;
         }
         sleep(segundos-10); // termina de esperar lo que queda.
@@ -165,7 +165,7 @@ void* temporizar_suspension(void* arg)
     }
     if(!existe_y_sigue_bloqueado(proceso, veces_en_blocked_al_iniciar))
     {
-        log_debug(logger_kernel, "El proceso finalizo o fue desbloqueado en algun momento. Finalizando temporizador sin suspender.");
+        //log_debug(logger_kernel, "El proceso finalizo o fue desbloqueado en algun momento. Finalizando temporizador sin suspender.");
         return NULL;
     }
     log_warning(logger_kernel, "Se cumplio el tiempo de suspension para el proceso (%d). Enviando a SUSP_BLOCKED.", proceso->pid);

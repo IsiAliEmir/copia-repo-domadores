@@ -158,7 +158,7 @@ void* atender_solicitudes_IO(void* arg)
 			continue; // vuelvo a escuchar conexiones.
 		}
 		t_dispositivo_IO* disp = crear_dispositivo(ID_dispositivo, fd_conexion);
-		free(ID_dispositivo); // libero el espacio alocado por esperar_ID().
+		free(ID_dispositivo); // libero el espacio reservado por esperar_ID().
 		cargar_dispositivo(disp);
 		log_warning(logger_kernel, "Se registro una NUEVA CONEXION de dispositivo de IO: '%s' (socket %d).", disp->ID, disp->fd_conexion);
 		cargar_mensaje_IO(crear_mensaje_IO(disp->ID, disp->fd_conexion, NUEVA_CONEXION));
@@ -187,7 +187,7 @@ char* esperar_ID(int fd_conexion)
         log_error(logger_kernel, "Error de recv() (El remitente cerro la conexion).");
         return NULL;
     }
-	// log_debug(logger_kernel, "Se recibieron %d bytes.", bytes_recibidos);
+	// log_trace(logger_kernel, "Se recibieron %d bytes.", bytes_recibidos);
 
 	char* ID_dispositivo = strdup(buffer_ID); // se libera luego de crear el dispositivo.
 	if(!ID_dispositivo)
@@ -311,7 +311,7 @@ void* atender_mensajes_IO(void* arg)
 		t_mensaje_IO* mensaje = list_remove(mensajes_IO, list_size(mensajes_IO)-1);
 		pthread_mutex_unlock(&mutex_mensajes_IO);
 
-        t_dispositivo_IO* disp = buscar_dispositivo_por_fd_conexion(mensaje->fd_conexion);
+        t_dispositivo_IO* disp = buscar_disp_por_socket(mensaje->fd_conexion);
         
         switch(mensaje->codigo_mensaje)
         {
@@ -327,14 +327,14 @@ void* atender_mensajes_IO(void* arg)
                     log_debug(logger_kernel, "El proceso estaba en SUSP_BLOCKED.");
 					log_info(logger_kernel, "## (%d) finalizó IO y pasa a SUSP_READY.", proceso->pid);
 					desbloquear_por_fin_de_IO(proceso);
-					imprimir_proceso(proceso); // debug.
+					//imprimir_proceso(proceso); // debug.
 					sem_post(&nuevo_proceso_en_susp_ready); // avisa al plani de mediano plazo para que planifique (en realidad es el de largo).
                 }
                 else
                 {
                     log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", proceso->pid);
 					desbloquear_por_fin_de_IO(proceso);
-                    imprimir_proceso(proceso); // debug.
+                    //imprimir_proceso(proceso); // debug.
                     sem_post(&sem_nuevo_proceso_en_ready); // avisa al plani de corto plazo para que planifique.
                 }
                 if(list_is_empty(disp->PIDs_esperando))
@@ -362,6 +362,7 @@ void* atender_mensajes_IO(void* arg)
 
                     int primero_en_cola = *(int*)(list_remove(instancia_anterior->PIDs_esperando, 0));
 	                poner_a_ejecutar_IO(disp, primero_en_cola);
+					actualizar_peticion_pendiente(disp->PID_ejecutando, disp->fd_conexion); // IMPORTANTE!
                     atender_peticion_pendiente(disp->PID_ejecutando);
                 }
                 mostrar_dispositivos(); // debug.
@@ -450,15 +451,15 @@ void* atender_peticiones_IO (void* arg)
 		t_peticion_IO* peticion = list_remove(peticiones_IO, list_size(peticiones_IO)-1); // creo una copia local a la ultima peticion y la quito de la lista.
 		pthread_mutex_unlock(&mutex_peticiones_IO);
 
-		t_dispositivo_IO* disp = buscar_dispositivo_por_ID(peticion->ID_dispositivo); // creo una copia local al dispositivo asociado a dicha peticion.
-		if((enviar_peticion_IO(peticion, disp->fd_conexion)) == -1)
+		if((enviar_peticion_IO(peticion, peticion->fd_conexion)) == -1)
 			log_error(logger_kernel, "No se pudo enviar la peticion de IO a '%s'.", peticion->ID_dispositivo);
 
 		destruir_peticion_IO(peticion);
 	}
 	return NULL;
 }
-// NOTA IMPORTANTE: para las peticiones no hace falta distinguir entre dispositivos con el mismo ID. Basta con encontrar uno que tenga el ID buscado.
+// Refactor 22-07: las peticiones asocian de forma UNIVOCA el PID con el SOCKET del disp asignado por el planificador en atender_syscall_IO().
+// Ya no se vuelve a buscar y copiar el dispositivo, y mucho menos por ID.
 
 // Precondicion: el dispositivo solicitado existe (está conectado y cargado en el sistema) y está LIBRE (esperando peticiones).
 int enviar_peticion_IO(t_peticion_IO* peticion, int fd_conexion)
@@ -479,11 +480,10 @@ int enviar_peticion_IO(t_peticion_IO* peticion, int fd_conexion)
         log_error(logger_kernel, "Error de send() (%s).", strerror(errno));
         return -1;
     }
-	log_debug(logger_kernel, "Se envio una peticion de IO.");
+	log_debug(logger_kernel, "Se envio una peticion de IO del proceso (%d) al disp de socket %d.", PID, fd_conexion);
 	return 0;
 }
 // Poscondicion: el PID (un int) y tiempo de uso (en milisegundos) son enviados al dispositivo correspondiente.
-
 
 // Auxiliares para el manejo de dispositivos
 
@@ -557,7 +557,6 @@ void imprimir_dispositivo(void* ptr)
 		log_error(logger_kernel, "No se pudo imprimir el dispositivo (no existe o su ID es invalido).");
 		return;
 	}
-	log_trace(logger_kernel, "- disp: %p", disp);
 	log_trace(logger_kernel, "- ID: %s", disp->ID);
 	log_trace(logger_kernel, "- estado: %s", mostrar_estado_disp(disp->estado));
 	log_trace(logger_kernel, "- fd socket: %d", disp->fd_conexion);
@@ -598,7 +597,33 @@ void imprimir_PIDs_esperando(void* ptr)
 	log_trace(logger_kernel, "- proceso en espera: %d", *PID_esperando);
 }
 
-t_dispositivo_IO* buscar_dispositivo_por_ID(char* ID_buscado)
+t_dispositivo_IO* buscar_disp_optimo(char* ID_buscado)
+{
+    t_dispositivo_IO* mejor_disp = NULL;
+    int menor_cola = 25; // caso base para buscar el mínimo.
+
+    for(int i=0; i < list_size(dispositivos_IO); i++)
+	{
+        t_dispositivo_IO* disp = (t_dispositivo_IO*)list_get(dispositivos_IO, i);
+
+        if(!disp || strcmp(disp->ID, ID_buscado) != 0)
+            continue; // incrementa y sigue iterando.
+
+        if(disp->estado == LIBRE)
+            return disp; // prioriza el que matchee ID y ademas esté libre.
+
+        int tam_cola = list_size(disp->PIDs_esperando);
+        if(tam_cola < menor_cola) 
+		{
+            menor_cola = tam_cola;
+            mejor_disp = disp; // va guardando el de menor cola para cuando termine de iterar.
+        }
+    }
+    return mejor_disp;
+}
+// Poscondicion: devuelve el primer disp LIBRE que encuentre, o el OCUPADO de menor cola de espera, o NULL si ninguno matchea por ID.
+
+t_dispositivo_IO* buscar_disp_por_ID(char* ID_buscado)
 {
     t_dispositivo_IO* disp;
     for(int i=(list_size(dispositivos_IO)-1); i >= 0; i--)
@@ -609,11 +634,11 @@ t_dispositivo_IO* buscar_dispositivo_por_ID(char* ID_buscado)
     }
     return NULL;
 }
-// Poscondicion: devuelve el ultimo dispositivo de la lista cuyo ID coincide con el buscado.
+// Poscondicion: devuelve el ultimo dispositivo de la lista cuyo ID coincide con el buscado (priorizando los que además estén libres).
 // Este orden de recorrido evita devolver instancias anteriores cuando se busca por ID un dispositivo recien conectado (porque está al final).
-// PERO OJO: NO ES SEGURA PARA OTROS USOS! Ej.: al asociar mensaje con dispositivo remitente (no es un criterio univoco --> usar fd_conexion).
+// PERO OJO: NO ES SEGURA PARA OTROS USOS! Ej.: al asociar mensaje con dispositivo remitente (no es un criterio univoco --> usar socket).
 
-t_dispositivo_IO* buscar_dispositivo_por_fd_conexion(int fd_socket)
+t_dispositivo_IO* buscar_disp_por_socket(int fd_socket)
 {
     t_dispositivo_IO* disp;
     for(int i=0; i < list_size(dispositivos_IO); i++)
@@ -678,11 +703,13 @@ void transferir_procesos_en_espera(t_dispositivo_IO* fuente, t_dispositivo_IO* d
         int* PID_a_transferir = malloc(sizeof(int)); // se libera al destruir el dispositivo (y con él, su cola de procesos en espera).
         *PID_a_transferir = *(int*)list_remove(fuente->PIDs_esperando, 0); // va sacando de adelante hacia atras (la cola se va acortando).
         list_add(destino->PIDs_esperando, PID_a_transferir); // los transfiere como copias independientes (solo copia el contenido). NO LIBERAR.
+		actualizar_peticion_pendiente(*PID_a_transferir, destino->fd_conexion); // y les actualiza su respectiva peticion al socket del nuevo disp.
     }
 	if(destino->estado == LIBRE)
 	{
 		int primero_en_cola = *(int*)(list_remove(destino->PIDs_esperando, 0)); // si pasó por el while anterior, entonces hay al menos uno en espera.
 	    poner_a_ejecutar_IO(destino, primero_en_cola);
+		actualizar_peticion_pendiente(primero_en_cola, destino->fd_conexion);
         atender_peticion_pendiente(destino->PID_ejecutando);
 	}
 }
@@ -703,7 +730,7 @@ void finalizar_procesos_en_espera(t_dispositivo_IO* disp)
 
 // Auxiliares para el manejo de peticiones
 
-t_peticion_IO* crear_peticion_IO(char* ID_disp, int tiempo, int pid)
+t_peticion_IO* crear_peticion_IO(char* ID_disp, int fd_socket, int tiempo, int pid)
 {
 	if(ID_disp == NULL)
 	{
@@ -712,6 +739,7 @@ t_peticion_IO* crear_peticion_IO(char* ID_disp, int tiempo, int pid)
 	}
 	t_peticion_IO* peticion = malloc(sizeof(t_peticion_IO)); // se libera al eliminar la peticion.
 	peticion->ID_dispositivo = strdup(ID_disp); // se libera al eliminar la peticion (es independiente del ID recibido por parametro).
+	peticion->fd_conexion = fd_socket; // permite identificar al dispositivo asociado de forma univoca.
 	peticion->tiempo_de_uso = tiempo;
 	peticion->PID = pid;
     return peticion;
@@ -736,9 +764,9 @@ void cargar_peticion_pendiente(t_peticion_IO* peticion_pend)
 		log_error(logger_kernel, "La peticion pendiente no existe.");
 		return;
 	}
-	pthread_mutex_lock(&mutex_peticiones_IO);
+	pthread_mutex_lock(&mutex_peticiones_pendientes);
 	list_add(peticiones_pendientes, peticion_pend);
-	pthread_mutex_unlock(&mutex_peticiones_IO);
+	pthread_mutex_unlock(&mutex_peticiones_pendientes);
 }
 
 void quitar_peticion_pendiente(t_peticion_IO* peticion_pend)
@@ -777,7 +805,7 @@ void mostrar_peticiones_pendientes()
 		log_debug(logger_kernel, "No hay peticiones pendientes.");
 		return;
 	}
-	log_debug(logger_kernel, "Peticiones pendientes:");
+	log_trace(logger_kernel, "Peticiones pendientes:");
 	list_iterate(peticiones_pendientes, imprimir_peticion_pendiente);
 }
 
@@ -789,18 +817,20 @@ void imprimir_peticion_pendiente(void* ptr)
 		log_error(logger_kernel, "Peticion o ID disp invalidos.");
 		return;
 	}
-	log_debug(logger_kernel, "- peticion: %p", peticion);
-	log_debug(logger_kernel, "- PID: %d", peticion->PID);
-	log_debug(logger_kernel, "- ID disp: %s", peticion->ID_dispositivo);
-	log_debug(logger_kernel, "- tiempo de uso: %d ms", peticion->tiempo_de_uso);
-	log_debug(logger_kernel, "----------------------------");
+	log_trace(logger_kernel, "- peticion: %p", peticion);
+	log_trace(logger_kernel, "- PID: %d", peticion->PID);
+	log_trace(logger_kernel, "- ID disp: %s", peticion->ID_dispositivo);
+	log_trace(logger_kernel, "- fd conexion: %d", peticion->fd_conexion);
+	log_trace(logger_kernel, "- tiempo de uso: %d ms", peticion->tiempo_de_uso);
+	log_trace(logger_kernel, "----------------------------");
 }
 
 void imprimir_peticion(t_peticion_IO* peticion)
 {
-	log_debug(logger_kernel, "- PID: %d", peticion->PID);
-	log_debug(logger_kernel, "- ID disp: %s", peticion->ID_dispositivo);
-	log_debug(logger_kernel, "- tiempo de uso: %d ms", peticion->tiempo_de_uso);
+	log_trace(logger_kernel, "- PID: %d", peticion->PID);
+	log_trace(logger_kernel, "- ID disp: %s", peticion->ID_dispositivo);
+	log_trace(logger_kernel, "- fd conexion: %d", peticion->fd_conexion);
+	log_trace(logger_kernel, "- tiempo de uso: %d ms", peticion->tiempo_de_uso);
 }
 
 t_peticion_IO* buscar_peticion_pendiente(int pid)
@@ -813,6 +843,20 @@ t_peticion_IO* buscar_peticion_pendiente(int pid)
             return peticion;
     }
     return NULL;
+}
+
+void actualizar_peticion_pendiente(int pid, int nuevo_socket)
+{
+	t_peticion_IO* peticion = buscar_peticion_pendiente(pid); // primero obtengo la peticion pendiente por PID.
+	if(!peticion)
+	{
+		log_error(logger_kernel, "No se encontro ninguna peticion pendiente asociada al proceso (%d).", pid);
+		return;
+	}
+	pthread_mutex_lock(&mutex_peticiones_pendientes);
+	peticion->fd_conexion = nuevo_socket; // luego le actualizo el socket.
+	pthread_mutex_unlock(&mutex_peticiones_pendientes);
+	log_debug(logger_kernel, "Peticion pendiente del proceso (%d) actualizada con exito.", pid); // para debug. Luego lo quito.
 }
 
 // Auxiliares para el manejo de mensajes
