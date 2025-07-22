@@ -46,7 +46,7 @@ void* atender_syscall_dump(void*);
 
 void interrupcion(t_log*, int);
 void detener_timer_y_actualizar_estimacion(t_pcb*);
-void bloquear_por_IO(t_pcb*);
+void bloquear_por_IO(t_pcb*, t_dispositivo_IO*);
 void desbloquear_por_fin_de_IO(t_pcb*);
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

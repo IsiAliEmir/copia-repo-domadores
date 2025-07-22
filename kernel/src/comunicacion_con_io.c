@@ -56,6 +56,8 @@ int fd_escucha_IO = -1;
 	2.4) destruir_listas()
 */
 
+// 1)
+
 int iniciar_comunicacion_IO()
 {
 	if(inicializar_listas(listas_IO, CANT_LISTAS_IO, logger_kernel))
@@ -96,30 +98,9 @@ int iniciar_comunicacion_IO()
 	return 0;
 }
 
-int finalizar_comunicacion_IO()
-{
-	cerrar_socket(fd_escucha_IO, logger_kernel);
-	if(destruir_semaforos(semaforos_IO, CANT_SEMAFOROS_IO, logger_kernel))
-	{
-		log_error(logger_kernel, "No se pudieron destruir los semaforos de IO.");
-		return -1;
-	}
-	if(destruir_mutexes(mutexes_IO, CANT_MUTEXES_IO, logger_kernel))
-	{
-		log_error(logger_kernel, "No se pudieron destruir los mutexes de IO.");
-		return -1;
-	}
-	list_destroy_and_destroy_elements(dispositivos_IO, destruir_dispositivo);
-	list_destroy_and_destroy_elements(mensajes_IO, destruir_mensaje_IO);
-	list_destroy_and_destroy_elements(peticiones_IO, destruir_peticion_IO);
-	list_destroy_and_destroy_elements(peticiones_pendientes, destruir_peticion_IO);
-	return 0;
-}
+// 1.5)
 
-/*
-Hilo manejador de solicitudes de conexion de dispositivos de IO (instancias del modulo IO).
-Espera conexiones con accept(), las maneja (crea y registra el disp) y hace sem_post() de NUEVA CONEXION.
-*/
+// Hilo manejador de solicitudes de conexion de dispositivos de IO (instancias del modulo IO).
 int lanzar_manejador_solicitudes_IO()
 {
 	pthread_t manejador_solicitudes_IO;
@@ -138,6 +119,7 @@ int lanzar_manejador_solicitudes_IO()
 	return 0;
 }
 
+// Espera conexiones con accept(), las maneja (crea y registra el disp) y hace sem_post() de NUEVA CONEXION.
 void* atender_solicitudes_IO(void* arg)
 {
 	log_debug(logger_kernel, "Escuchando solicitudes de conexion de dispositivos de IO.");
@@ -198,12 +180,9 @@ char* esperar_ID(int fd_conexion)
 	return ID_dispositivo;
 }
 
-/*
-Hilo receptor de mensajes, particular para cada dispositivo de IO.
-Espera mensajes de un dispositivo particular con recv() y los carga con sem_post(), 
-triggereando una accion del manejador principal segun el codigo del mensaje.
-*/
+// 1.5.1) 
 
+// Hilo receptor de mensajes, particular para cada dispositivo de IO.
 // Precondicion: el dispositivo recibido por parametro esta conectado y cargado en el sistema.
 int lanzar_receptor_mensajes_IO(t_dispositivo_IO* disp)
 {
@@ -223,6 +202,8 @@ int lanzar_receptor_mensajes_IO(t_dispositivo_IO* disp)
 	return 0;
 }
 
+// Espera mensajes de un dispositivo particular con recv() y los carga con sem_post(), 
+// triggereando una accion del manejador principal segun el codigo del mensaje.
 void* escuchar_mensajes_IO (void* arg)
 {
 	t_dispositivo_IO* disp = (t_dispositivo_IO*)arg;
@@ -263,25 +244,13 @@ t_codigo_mensaje_IO esperar_codigo_mensaje_IO(int fd_conexion)
     {
         return DESCONEXION;
     }
-	// log_debug(logger_kernel, "Se recibieron %d bytes.", bytes_recibidos);
+	// log_trace(logger_kernel, "Se recibieron %d bytes.", bytes_recibidos);
 	return buffer;
 }
 
-/*
-Hilo manejador de mensajes, general para mensajes provenientes de cualquier dispositivo de IO.
-Espera mensajes con sem_wait() y los maneja segun el tipo, realizando distintos sem_post():
+// 1.6) 
 
-- avisa al planificador de mediano plazo que hay un nuevo proceso en SUSP_READY.
-- avisa al planificador de corto plazo que hay un nuevo proceso en READY.
-- avisa al manejador de peticiones que hay una nueva peticion.
-
-Sin embargo tmb finaliza procesos cuando corresponde (tarea que sería del plani de largo plazo).
-
-Nota: solo necesita de los planificadores en el caso de FIN DE IO, y para que haya FIN DE IO tiene
-que haber procesos ejecutando (en cuyo caso los planificadores ya estaban andando). Luego, 
-este hilo puede arrancar antes o despues de los planificadores, da igual.
-*/
-
+// Hilo manejador de mensajes, general para mensajes provenientes de cualquier dispositivo de IO.
 int lanzar_manejador_mensajes_IO()
 {
     pthread_t manejador_mensajes_IO;
@@ -300,6 +269,18 @@ int lanzar_manejador_mensajes_IO()
 	return 0;
 }
 
+/* Espera mensajes con sem_wait() y los maneja segun el tipo, realizando distintos sem_post():
+
+- avisa al planificador de mediano plazo que hay un nuevo proceso en SUSP_READY.
+- avisa al planificador de corto plazo que hay un nuevo proceso en READY.
+- avisa al manejador de peticiones que hay una nueva peticion.
+
+Sin embargo tmb finaliza procesos cuando corresponde (tarea que sería del plani de largo plazo).
+
+Nota: solo necesita de los planificadores en el caso de FIN DE IO, y para que haya FIN DE IO tiene
+que haber procesos ejecutando (en cuyo caso los planificadores ya estaban andando). Luego, este hilo 
+puede arrancar antes o despues de los planificadores, da igual el orden de ejecución. 
+*/
 void* atender_mensajes_IO(void* arg)
 {
 	log_debug(logger_kernel, "Escuchando mensajes de dispositivos de IO.");
@@ -418,10 +399,9 @@ void atender_peticion_pendiente(int pid)
     sem_post(&hay_peticion_IO);
 }
 
-/* Hilo manejador de peticiones de IO, general para peticiones provenientes de cualquier proceso del sistema.
-Espera peticiones con sem_wait() y las redirige al dispositivo correspondiente, destruyendolas luego.
-*/
+// 1.7) 
 
+// Hilo manejador de peticiones de IO, general para peticiones provenientes de cualquier proceso del sistema.
 int lanzar_manejador_peticiones_IO()
 {
 	pthread_t manejador_peticiones_IO;
@@ -440,6 +420,7 @@ int lanzar_manejador_peticiones_IO()
 	return 0;
 }
 
+// Espera peticiones con sem_wait() y las redirige al dispositivo correspondiente, destruyendolas luego.
 void* atender_peticiones_IO (void* arg)
 {
 	log_debug(logger_kernel, "Escuchando peticiones de IO.");
@@ -484,6 +465,30 @@ int enviar_peticion_IO(t_peticion_IO* peticion, int fd_conexion)
 	return 0;
 }
 // Poscondicion: el PID (un int) y tiempo de uso (en milisegundos) son enviados al dispositivo correspondiente.
+
+// 2)
+
+int finalizar_comunicacion_IO()
+{
+	cerrar_socket(fd_escucha_IO, logger_kernel);
+	if(destruir_semaforos(semaforos_IO, CANT_SEMAFOROS_IO, logger_kernel))
+	{
+		log_error(logger_kernel, "No se pudieron destruir los semaforos de IO.");
+		return -1;
+	}
+	if(destruir_mutexes(mutexes_IO, CANT_MUTEXES_IO, logger_kernel))
+	{
+		log_error(logger_kernel, "No se pudieron destruir los mutexes de IO.");
+		return -1;
+	}
+	list_destroy_and_destroy_elements(dispositivos_IO, destruir_dispositivo);
+	list_destroy_and_destroy_elements(mensajes_IO, destruir_mensaje_IO);
+	list_destroy_and_destroy_elements(peticiones_IO, destruir_peticion_IO);
+	list_destroy_and_destroy_elements(peticiones_pendientes, destruir_peticion_IO);
+	return 0;
+}
+
+// =====================================================================================================================================
 
 // Auxiliares para el manejo de dispositivos
 
@@ -728,6 +733,8 @@ void finalizar_procesos_en_espera(t_dispositivo_IO* disp)
 	}
 }
 
+// =====================================================================================================================================
+
 // Auxiliares para el manejo de peticiones
 
 t_peticion_IO* crear_peticion_IO(char* ID_disp, int fd_socket, int tiempo, int pid)
@@ -858,6 +865,8 @@ void actualizar_peticion_pendiente(int pid, int nuevo_socket)
 	pthread_mutex_unlock(&mutex_peticiones_pendientes);
 	log_debug(logger_kernel, "Peticion pendiente del proceso (%d) actualizada con exito.", pid); // para debug. Luego lo quito.
 }
+
+// =====================================================================================================================================
 
 // Auxiliares para el manejo de mensajes
 

@@ -28,7 +28,7 @@ void detach_hilo_ejecucion(void*);
 
 int main(int argc, char* argv[])
 {
-	iniciar_programa();
+	iniciar_programa(argc);
 
 	char* nombre_pseudocodigo_inicial = argv[1]; //strdup
 	char* tamanio_pseudocodigo_inicial_string = argv[2];
@@ -38,7 +38,7 @@ int main(int argc, char* argv[])
 	if(iniciar_comunicacion_IO() != 0)
 	{
 		log_error(logger_kernel, "No se pudo iniciar la comunicacion con dispositivos de IO.");
-		exit(EXIT_FAILURE);
+		finalizar_programa(EXIT_FAILURE);
 	}
 
 	pthread_create(&thr_server_kernel_dispatch, 0, comenzar_servidor_kernel_dispatch, NULL);
@@ -89,7 +89,7 @@ int main(int argc, char* argv[])
 		if(iniciar_planificador_mediano_plazo(tiempo_suspension, algoritmo_ingreso_a_ready))
 		{
 			log_error(logger_kernel, "No se pudo iniciar el planificador de mediano plazo.");
-			exit(EXIT_FAILURE);
+			finalizar_programa(EXIT_FAILURE);
 		}
 		log_trace(logger_kernel, "Iniciando planificador de corto plazo.");
 		pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
@@ -99,7 +99,7 @@ int main(int argc, char* argv[])
 		if(finalizar_planificador_mediano_plazo())
 		{
 			log_error(logger_kernel, "No se pudo finalizar correctamente el planificador de mediano plazo.");
-			exit(EXIT_FAILURE);
+			finalizar_programa(EXIT_FAILURE);
 		}
 		list_iterate(lista_hilos_ejecucion, detach_hilo_ejecucion);
 		pthread_join(thr_corto_plazo, NULL);
@@ -112,7 +112,7 @@ int main(int argc, char* argv[])
 		//tab
 
 	finalizar_comunicacion_IO(); // manejar valor de retorno.
-	finalizar_programa();
+	finalizar_programa(EXIT_SUCCESS);
 }
 
 void* comenzar_servidor_kernel_dispatch(){

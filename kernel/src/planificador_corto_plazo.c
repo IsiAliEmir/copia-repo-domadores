@@ -280,7 +280,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
         case LIBRE:
             log_debug(logger_kernel, "El dispositivo solicitado existe y esta LIBRE. Cargando peticion.");
             cargar_peticion_IO(peticion);
-            bloquear_por_IO(proceso);
+            bloquear_por_IO(proceso, disp);
             sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
             //imprimir_proceso(proceso); // debug.
             poner_a_ejecutar_IO(disp, proceso->pid);
@@ -291,7 +291,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
         case OCUPADO:
             log_debug(logger_kernel, "El dispositivo solicitado existe pero esta OCUPADO. Cargando peticion pendiente.");
             cargar_peticion_pendiente(peticion);
-            bloquear_por_IO(proceso);
+            bloquear_por_IO(proceso, disp);
             sem_post(&nuevo_proceso_en_blocked); // avisa al plani de mediano plazo.
             //imprimir_proceso(proceso); // debug.
             poner_en_cola_de_espera(disp, proceso->pid);
@@ -352,7 +352,7 @@ void finalizar_proceso_modificado(t_log* logger, int pid)
         proceso->metrica_veces_en_exit++;
         
         log_info(logger, "## (%d) - Finaliza el proceso", proceso->pid);
-        log_info(logger, "## (%d) - Métricas de estado: NEW (%d) (%f), READY (%d) (%f), EXEC (%d) (%f), BLOCKED (%d) (%f), SUSP. BLOCKED (%d) (%f), SUSP. READY (%d) (%f), EXIT (%d) (0)", proceso->pid, proceso->metrica_veces_en_new, proceso->metrica_tiempo_en_new, proceso->metrica_veces_en_ready, proceso->metrica_tiempo_en_ready, proceso->metrica_veces_en_exec, proceso->metrica_tiempo_en_exec, proceso->metrica_veces_en_blocked, proceso->metrica_tiempo_en_blocked, proceso->metrica_veces_en_susp_blocked, proceso->metrica_tiempo_en_susp_blocked, proceso->metrica_veces_en_susp_ready, proceso->metrica_tiempo_en_susp_ready, proceso->metrica_veces_en_exit);
+        log_info(logger, "## (%d) - Métricas de estado: NEW (%d) (%ld), READY (%d) (%ld), EXEC (%d) (%ld), BLOCKED (%d) (%ld), SUSP. BLOCKED (%d) (%ld), SUSP. READY (%d) (%ld), EXIT (%d) (0)", proceso->pid, proceso->metrica_veces_en_new, proceso->metrica_tiempo_en_new, proceso->metrica_veces_en_ready, proceso->metrica_tiempo_en_ready, proceso->metrica_veces_en_exec, proceso->metrica_tiempo_en_exec, proceso->metrica_veces_en_blocked, proceso->metrica_tiempo_en_blocked, proceso->metrica_veces_en_susp_blocked, proceso->metrica_tiempo_en_susp_blocked, proceso->metrica_veces_en_susp_ready, proceso->metrica_tiempo_en_susp_ready, proceso->metrica_veces_en_exit);
         destruir_peticion_pendiente(proceso->pid);
         quitar_de_existentes_en_sistema(proceso); // NOTA: revisar si liberamos el PCB y cuándo lo hacemos.
         mostrar_existentes_en_sistema(); // para debug.
@@ -467,17 +467,18 @@ void detener_timer_y_actualizar_estimacion(t_pcb* proceso)
     proceso->temporizador_exec_sjf = NULL;
 }
 
-void bloquear_por_IO(t_pcb* proceso)
+void bloquear_por_IO(t_pcb* proceso, t_dispositivo_IO* disp)
 {
-    if(!proceso)
+    if(!proceso || !disp)
     {
-        log_error(logger_kernel, "El proceso no existe o es NULL.");
+        log_error(logger_kernel, "El proceso o el dispositivo de IO asociado no existen o son NULL.");
         return;
     }
     desencolar_de_donde_este(proceso);
     temporal_stop(proceso->temporizador_exec);
     proceso->metrica_tiempo_en_exec += temporal_gettime(proceso->temporizador_exec);
     temporal_destroy(proceso->temporizador_exec);
+    log_info(logger_kernel, "## (%d) - Bloqueado por IO: %s", proceso->pid, disp->ID);
     encolar_en_blocked(proceso, logger_kernel, M_IO);
     proceso->temporizador_blocked = temporal_create();
     proceso->metrica_veces_en_blocked++;

@@ -12,7 +12,7 @@ void iniciar_programa(int argc)
     crear_logger_IO();
     crear_config_IO();
     extraer_parametros_IO();
-    if (argc != 2)
+    if(argc != 2)
     {
         log_error(logger_IO, "Debe ingresarse un nombre de dispositivo de IO como parametro de entrada.");
         finalizar_programa(EXIT_FAILURE);

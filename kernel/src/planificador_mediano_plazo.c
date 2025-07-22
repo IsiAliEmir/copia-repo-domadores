@@ -9,7 +9,8 @@ pthread_t manejador_suspendidos;
 sem_t nuevo_proceso_en_susp_ready;
 char* algoritmo_planificacion = NULL;
 
-/*
+/* RESUMEN
+
 1) iniciar_planificador_mediano_plazo()
 
 	1.1) inicializar_variables_mediano_plazo()
@@ -280,6 +281,8 @@ int destruir_variables_globales_mediano_plazo()
     }
     return 0;
 }
+
+// =====================================================================================================================================
 
 // Auxiliares
 

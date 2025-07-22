@@ -16,11 +16,16 @@ double estimacion_inicial;
 int tiempo_suspension = -1;
 char* log_level = NULL;
 
-void iniciar_programa()
+void iniciar_programa(int argc)
 {
     crear_logger_kernel();
     crear_config_kernel();
     extraer_parametros_kernel();
+    if(argc != 3)
+    {
+        log_error(logger_kernel, "Debe ingresar nombre y tamaño del archivo de pseudocodigo inicial como parametros de entrada.");
+        finalizar_programa(EXIT_FAILURE);
+    }
 }
 
 void crear_logger_kernel()
@@ -57,10 +62,10 @@ void extraer_parametros_kernel()
     log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
 }
 
-void finalizar_programa()
+void finalizar_programa(int status)
 {
     log_info(logger_kernel, "Fin del programa.");
 	config_destroy(config_kernel);
 	log_destroy(logger_kernel);
-	exit(EXIT_SUCCESS);
+	exit(status);
 }
