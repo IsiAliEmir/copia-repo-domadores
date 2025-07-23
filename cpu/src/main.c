@@ -150,17 +150,18 @@ int main(int argc, char* argv[]){
         //flag fin programa es por fin del archivo de pseudocodigo
         //flag interrupt srt es por interrupcion recibida desde kernel
 
+        //cuidado con borrar el pid antes. LAST: Debido a los usleep que hay al escribir en memoria, si esto se coloca despues de desalojar el usleep da tiempo a eliminar el pid de memoria
+        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != M_INIT_PROC && cpu->flag_desalojo == 1){
+            if(cpu->estado_cache == CACHE_ACTIVADA){ eliminar_entradas_cache(logger_cpu, cpu, fd_conexion_memoria); }
+            if(cpu->estado_tlb == TLB_ACTIVADA){ eliminar_entradas_tlb(cpu); }
+        }
+
         //Si existe un motivo de desalojo, comunico a kernel para que tome el control
         if(cpu->motivo_desalojo != CONTINUE && cpu->flag_desalojo == 1){
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
             limpiar_contexto_cpu(cpu);
         }
 
-        //cuidado con borrar el pid antes
-        if(cpu->motivo_desalojo != CONTINUE && cpu->motivo_desalojo != M_INIT_PROC && cpu->flag_desalojo == 1){
-            if(cpu->estado_cache == CACHE_ACTIVADA){ eliminar_entradas_cache(logger_cpu, cpu, fd_conexion_memoria); }
-            if(cpu->estado_tlb == TLB_ACTIVADA){ eliminar_entradas_tlb(cpu); }
-        }
 
         flag_global_interrupt = 0;
         cpu->flag_interrupt_srt = 0;

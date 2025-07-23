@@ -204,11 +204,9 @@ void procesar_peticion_kernel(int socket){
             peticion_para_dumpear_proceso(paquete, socket);
             break;
         case SWAPEAR_PROCESO:
-            usleep(retardo_swap * 1000);
             peticion_para_swapear_proceso(paquete, socket);
             break;
         case DES_SWAPEAR_PROCESO:
-            usleep(retardo_swap * 1000);
             peticion_para_des_swapear_proceso(paquete, socket);
             break;
         default:
@@ -355,6 +353,19 @@ void peticion_para_finalizar_proceso(t_package* paquete, int socket){
     list_remove_element(lista_de_pids, proceso_a_finalizar);
     pthread_mutex_unlock(&mutex_lista_pids_memoria);
 
+    for (int i = 0; i < cantidad_frames; i++){
+        t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, i);
+        if(entrada_tabla_invertida->pid_proceso == proceso_a_finalizar->pid && entrada_tabla_invertida->bit_presencia == 1){
+            
+            //"Libero" espacio utilizado por ese frame
+            memset(memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), 0, tam_pagina);
+            //Marco entrada de tabla invertida como libre
+            entrada_tabla_invertida->bit_presencia = 0;
+            //Marco el frames como libre
+            bitarray_clean_bit(bitmap, i);
+        } 
+    }
+
     //libero todas las estructuras internas del struct de proceso_a_finalizar
     free(proceso_a_finalizar->archivo);
     list_destroy_and_destroy_elements(proceso_a_finalizar->instrucciones, free);
@@ -423,6 +434,7 @@ void iniciar_swap(){
     file_descriptor_archivo_swap = fileno(archivo_swap);
     ftruncate(file_descriptor_archivo_swap, 0);
     //fclose(archivo_swap);
+    puntero_espacio_swap = 0;
 }
 
 //proceso suspendido
@@ -460,12 +472,23 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
             fwrite(contenido_frame_proceso, 1, tam_pagina, archivo_swap);
             puntero_espacio_swap = tam_pagina + 1; // + 1?
 
+             //"Libero" espacio utilizado por ese frame
             memset(memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), 0, tam_pagina);
+            //Marco entrada de tabla invertida como libre
             entrada_tabla_invertida->bit_presencia = 0;
+            //Marco el frames como libre
             bitarray_clean_bit(bitmap, i);
+
             free(contenido_frame_proceso);
         } 
     }
+
+    usleep(retardo_swap * 1000);
+
+    //TODO: DUDA-> En kernel solicito swap, me quedo esperando mensaje de confirmacion? (Seria esperar el tiempo de swap xq aca envio la confirmacion despues de hacer el usleep)
+    t_package* paquete_respuesta = crear_paquete(SUCCESS, buffer_vacio());
+    enviar_paquete(paquete_respuesta, socket);
+    eliminar_paquete(paquete_respuesta);
 
     cantidad_frames_libres = cantidad_frames_libres + proceso->tamanio_cant_frames;
     log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
@@ -575,7 +598,9 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
         }
 
         //liberar espacio de swap
-        //compactar_swap(entrada->pid);
+        compactar_swap(entrada->pid);
+
+        usleep(retardo_swap * 1000);
 
         t_package* paquete_respuesta = crear_paquete(SUCCESS, buffer_vacio());
         enviar_paquete(paquete_respuesta, socket);
@@ -609,8 +634,7 @@ void procesar_peticion_cpu(int socket_cliente){
         log_debug(logger_memoria, "Esperando mensaje de CPU");
         t_package* paquete = recibir_paquete(socket_cliente);
         log_info(logger_memoria, "Paquete con codigo de operacion recibido de CPU");
-        usleep(retardo_memoria);
-        //usleep(retardo_memoria * 1000); //TODO: da error cuando lo multiplicas por 1000. va aca? race condition?
+  
         switch(paquete->codigo_operacion){
             case OBTENER_INSTRUCCION:
                 obtener_instruccion(logger_memoria, paquete, socket_cliente, lista_de_pids);
@@ -673,14 +697,15 @@ void obtener_instruccion(t_log* logger, t_package* paquete, int socket_cliente, 
     //Obtengo la instruccion de la lista de instrucciones del proceso de acuerdo al PC. 
     //char* instruccion = string_duplicate( (char*)list_get(proceso->instrucciones, pc) );
     char* instruccion = string_duplicate( strtok((char*)list_get(proceso->instrucciones, pc), "\n") );
+    //old //log_info(logger, "## Obtener instrucción PID: %d - Instrucción: %s", pid, instruccion);
+    
+    usleep(retardo_memoria * 1000);
+    log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", pid, pc, instruccion); //instrucion es un string que tiene <INSTRUCCIÓN> <...ARGS>
 
     t_package* paquete_respuesta = crear_paquete(INSTRUCCION, buffer_vacio());
     int32_t tamanio = string_length(instruccion) + 1;
     agregar_a_paquete(paquete_respuesta, instruccion, tamanio);
     enviar_paquete(paquete_respuesta, socket_cliente);
-
-    //old //log_info(logger, "## Obtener instrucción PID: %d - Instrucción: %s", pid, instruccion);
-    log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", pid, pc, instruccion); //instrucion es un string que tiene <INSTRUCCIÓN> <...ARGS>
 
     eliminar_paquete(paquete_respuesta);
     list_destroy_and_destroy_elements(lista, free);
@@ -700,8 +725,10 @@ void read_mem(t_package* paquete, int socket_cliente){
     char* valor_leido = malloc(tamanio_valor_leido);
     memcpy(valor_leido, direccion_fisica, tamanio_valor_leido); 
     //void* valor_leido
-    log_info(logger_memoria, "Se leyo %d bytes (valor: %s) del frame %d desplazamiento %d para PID %d", tamanio_valor_leido, valor_leido, numero_frame, desplazamiento, pid);
+    //log_info(logger_memoria, "Se leyo %d bytes (valor: %s) del frame %d desplazamiento %d para PID %d", tamanio_valor_leido, valor_leido, numero_frame, desplazamiento, pid);
     int direccion_fisica_entero = (numero_frame * tam_pagina) + desplazamiento;
+    
+    usleep(retardo_memoria * 1000);
     log_info(logger_memoria, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, direccion_fisica_entero, tamanio_valor_leido);
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
@@ -725,8 +752,10 @@ void write_mem(t_package* paquete, int socket_cliente){
     void* direccion_fisica = memoria_fisica + (numero_frame * tam_pagina) + desplazamiento;
     memcpy(direccion_fisica, valor, string_length(valor) + 1);
     //memcpy(direccion_fisica, &valor, string_length(valor) + 1);
-    log_info(logger_memoria, "Se escribió '%s' en frame %d, desplazamiento %d", valor, numero_frame, desplazamiento);
+    //log_info(logger_memoria, "Se escribió '%s' en frame %d, desplazamiento %d", valor, numero_frame, desplazamiento);
     int direccion_fisica_entero = (numero_frame * tam_pagina) + desplazamiento;
+    
+    usleep(retardo_memoria * 1000);
     log_info(logger_memoria, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, direccion_fisica_entero, string_length(valor));
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
@@ -754,10 +783,11 @@ void enviar_contenido_frame(t_package* paquete, int socket_cliente){
     //eliminar_paquete(paquete);
     //free malloc
 
+    usleep(retardo_memoria * 1000);
     t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
     int direccion_fisica_entero = (numero_frame * tam_pagina) + 0;
-    log_info(logger_memoria, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", proceso->pid, direccion_fisica_entero, tam_pagina);
     proceso->metrica_lecturas++;
+    log_info(logger_memoria, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", proceso->pid, direccion_fisica_entero, tam_pagina);
 
     t_package* paquete_respuesta = crear_paquete(ENVIAR_CONTENIDO_FRAME, buffer_vacio());
     agregar_a_paquete(paquete_respuesta, contenido_pagina, tam_pagina + 1);
@@ -780,10 +810,11 @@ void actualizar_contenido_frame(t_package* paquete, int socket_cliente){
     //TODO:
     //Si la cpu tiene cache habilitada, las escrituras se realizan directamente en sus entradas. Si una se reemplaza y fue modificada/escrita,
     //recien se actualiza memoria fisica con esta funcion. No se si cuenta como escritura para el log final
+    usleep(retardo_memoria  * 1000);
     t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
     int direccion_fisica_entero = (numero_frame * tam_pagina) + 0;
-    log_info(logger_memoria, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", proceso->pid, direccion_fisica_entero, tam_pagina);
     proceso->metrica_escrituras++;
+    log_info(logger_memoria, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", proceso->pid, direccion_fisica_entero, tam_pagina);
 
     t_package* paquete_respuesta = crear_paquete(OK_MEMORIA, buffer_vacio());
     enviar_paquete(paquete_respuesta, socket_cliente);

@@ -227,14 +227,19 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
     for(int i = 0; i < cantidad_niveles - 1; i++){
         t_entrada_de_tabla* entrada = list_get(tabla_actual->entradas_de_tabla, entradas[i]);
         if(!entrada){
-            log_error(logger, "Entrada %d inexistente en tabla de páginas", entradas[i]);
+            log_error(logger, "Entrada %d inexistente en tabla de paginas", entradas[i]);
             return;
         }
         usleep(retardo_memoria * 1000);
+        log_info(logger, "Accedido a tabla de paginas nro: %d Entrada %d", i, entradas[i]);
         tabla_actual = entrada->siguiente_nivel;
         proceso->metrica_acceso_a_tabla_de_pagina++;
     }
     
+    usleep(retardo_memoria * 1000);
+    int indice_tabla_final = cantidad_niveles - 1;
+    log_info(logger, "Accedido a tabla de paginas nro: %d Entrada %d", indice_tabla_final, entradas[indice_tabla_final]);
+
     t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);
     int numero_frame = entrada_final->numero_frame;
 

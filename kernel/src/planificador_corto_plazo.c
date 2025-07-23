@@ -181,7 +181,6 @@ void* ejecutar_proceso(void* parametros_a_castear){
             nombre_archivo = (char*)list_get(datos, 4);
             tamanio_archivo = atoi((char*)list_get(datos, 5));
             crear_pcb(nombre_archivo, tamanio_archivo, parametros->logger);
-            parametros->proceso->bandera_init_proc = true;
 
             //Para devolver el control a la CPU y seguir las instrucciones restantes
             if(hubo_interrupcion_srt == 0){ ejecutar_proceso(parametros); }

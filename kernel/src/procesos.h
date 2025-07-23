@@ -62,8 +62,6 @@ typedef struct{
 
     t_temporal* temporizador_exec_sjf;
     double estimacion_actual;
-
-    bool bandera_init_proc;
 } t_pcb;
 
 extern int pid_counter;

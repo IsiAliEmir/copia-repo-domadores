@@ -182,6 +182,10 @@ void* temporizar_suspension(void* arg)
     agregar_a_paquete(paquete_peticion, &proceso->pid, sizeof(uint32_t));
     enviar_paquete(paquete_peticion, fd_conexion_memoria);
     eliminar_paquete(paquete_peticion);
+
+    t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria); //opcode SUCCESS
+    eliminar_paquete(paquete_respuesta);
+
     cerrar_socket(fd_conexion_memoria, logger_kernel); //logger_kernel
     //Replanificar lo hago con sem_post del largo plazo para que evalue si entra?
     sem_post(&sem_nuevo_proceso_o_finalizado);
