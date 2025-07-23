@@ -87,7 +87,7 @@ t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){
                 //entrada->numero_frame = contador_frame_global;
 
                 entrada->numero_frame = obtener_index_frame_libre_memoria_fisica();
-                log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+                //log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
                 bitarray_set_bit(bitmap, entrada->numero_frame);
                 t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, entrada->numero_frame);
                 //entrada_tabla_invertida->index_frame = entrada->numero_frame;
@@ -126,7 +126,7 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
                 //entrada->numero_frame = contador_frame_global;
 
                 entrada->numero_frame = obtener_index_frame_libre_memoria_fisica();
-                log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
+                //log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
                 bitarray_set_bit(bitmap, entrada->numero_frame);
                 t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, entrada->numero_frame);
                 //entrada_tabla_invertida->index_frame = entrada->numero_frame;
@@ -219,7 +219,7 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
     int entradas[cantidad_niveles];
     for(int i = 0; i < cantidad_niveles; i++){
         entradas[i] = atoi(entradas_y_desplazamiento[i]);
-        log_info(logger,"Entrada es %d", entradas[i]);
+        //log_info(logger,"Entrada es %d", entradas[i]);
     }
 
     t_tabla_de_paginas* tabla_actual = proceso->tabla_de_paginas_raiz;

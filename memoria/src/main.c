@@ -284,7 +284,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
         proceso->instrucciones = lista_de_instrucciones;
 
         //A modo de verificacion, printeo en consola las instrucciones de este proceso
-        list_iterate(lista_de_instrucciones, mostrar_instruccion);
+        //list_iterate(lista_de_instrucciones, mostrar_instruccion);
 
         //DEBERIA TENER UNA LISTA DE PROCESOS EN MEMORIA? Cada nodo es un proceso con su pid y sus instrucciones
         pthread_mutex_lock(&mutex_lista_pids_memoria);
@@ -363,8 +363,12 @@ void peticion_para_finalizar_proceso(t_package* paquete, int socket){
             entrada_tabla_invertida->bit_presencia = 0;
             //Marco el frames como libre
             bitarray_clean_bit(bitmap, i);
+            //Reestablezco la cant de frames libres
+            cantidad_frames_libres++;
+
         } 
     }
+    log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
 
     //libero todas las estructuras internas del struct de proceso_a_finalizar
     free(proceso_a_finalizar->archivo);
@@ -478,6 +482,8 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
             entrada_tabla_invertida->bit_presencia = 0;
             //Marco el frames como libre
             bitarray_clean_bit(bitmap, i);
+            //Reestablezco la cant de frames libres
+            cantidad_frames_libres++;
 
             free(contenido_frame_proceso);
         } 
@@ -513,6 +519,7 @@ void compactar_swap(int pid_proceso_a_eliminar){
     //eliminar la entrada de la lista
     //list_remove_by_condition(lista_tabla_swap, (void*)condicion_pid(pid_proceso_a_eliminar));
     list_remove_element(lista_tabla_swap, entrada_a_eliminar);
+    free(entrada_a_eliminar);
 
     //mover procesos posteriores hacia arriba
     for (int i = 0; i < list_size(lista_tabla_swap); i++) {
