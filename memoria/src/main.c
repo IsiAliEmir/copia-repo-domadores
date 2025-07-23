@@ -166,13 +166,14 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
 
     switch(conn->HS_module){
         case HSKERNEL:
-            log_info(logger_memoria, "Se conecto el Kernel. FD del socket: %d", conn->socket);
+            //log_info(logger_memoria, "Se conecto el Kernel. FD del socket: %d", conn->socket);
+            log_info(logger_memoria, "## Kernel Conectado - FD del socket: %d", conn->socket);
             procesar_peticion_kernel(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo Kernel");
             //Cerrar socket aca?
             break;
         case HSCPU:
-            log_info(logger_memoria, "Se conecto una CPU. FD del socket: %d", conn->socket);
+            log_info(logger_memoria, "## CPU Conectada - FD del socket: %d", conn->socket);
             procesar_peticion_cpu(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo CPU");
             break;
@@ -304,13 +305,15 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
 op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger){
 
     int cant_frames_necesarios_proceso = (tamanio_del_proceso + tam_pagina - 1) / tam_pagina;
+    //log_info(logger_memoria, "Verificando espacio: proceso requiere %d frames. Libres antes de descontar: %d", cant_frames_necesarios_proceso, cantidad_frames_libres);
 
     if(cantidad_frames_libres >= cant_frames_necesarios_proceso){
         cantidad_frames_libres = cantidad_frames_libres - cant_frames_necesarios_proceso;
-        log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
+        log_info(logger_memoria, "Nueva cantidad de frames libres por haber cargado a memoria: %d", cantidad_frames_libres);
         return SUCCESS;
     } else {
         return SIZE_ERROR;
+        log_info(logger,"VERIFICAR ESPACIO: ENTRE POR SIZE ERROR");
     }
 }
 
@@ -368,7 +371,8 @@ void peticion_para_finalizar_proceso(t_package* paquete, int socket){
 
         } 
     }
-    log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
+    //cantidad_frames_libres = cantidad_frames_libres + proceso_a_finalizar->tamanio_cant_frames;
+    log_info(logger_memoria, "Nueva cantidad de frames libres por finalizar proceso: %d", cantidad_frames_libres);
 
     //libero todas las estructuras internas del struct de proceso_a_finalizar
     free(proceso_a_finalizar->archivo);
@@ -474,7 +478,8 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
             memcpy(contenido_frame_proceso, memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), tam_pagina);
 
             fwrite(contenido_frame_proceso, 1, tam_pagina, archivo_swap);
-            puntero_espacio_swap = tam_pagina + 1; // + 1?
+            //puntero_espacio_swap = tam_pagina + 1; // + 1?
+            puntero_espacio_swap += tam_pagina;
 
              //"Libero" espacio utilizado por ese frame
             memset(memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), 0, tam_pagina);
@@ -482,13 +487,13 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
             entrada_tabla_invertida->bit_presencia = 0;
             //Marco el frames como libre
             bitarray_clean_bit(bitmap, i);
-            //Reestablezco la cant de frames libres
-            cantidad_frames_libres++;
 
             free(contenido_frame_proceso);
         } 
     }
 
+    cantidad_frames_libres = cantidad_frames_libres + proceso->tamanio_cant_frames;
+    log_info(logger_memoria, "Nueva cantidad de frames libres por haber swapeado proceso: %d", cantidad_frames_libres);
     usleep(retardo_swap * 1000);
 
     //TODO: DUDA-> En kernel solicito swap, me quedo esperando mensaje de confirmacion? (Seria esperar el tiempo de swap xq aca envio la confirmacion despues de hacer el usleep)
@@ -496,8 +501,6 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
     enviar_paquete(paquete_respuesta, socket);
     eliminar_paquete(paquete_respuesta);
 
-    cantidad_frames_libres = cantidad_frames_libres + proceso->tamanio_cant_frames;
-    log_info(logger_memoria, "Nueva cantidad de frames libres: %d", cantidad_frames_libres);
     proceso->metrica_bajadas_a_swap++;
 }
 
@@ -512,6 +515,7 @@ t_entrada_swap* buscar_entrada_en_swap(int pid_buscado){
 }
 
 void compactar_swap(int pid_proceso_a_eliminar){
+
     t_entrada_swap* entrada_a_eliminar = buscar_entrada_en_swap(pid_proceso_a_eliminar);
     int inicio_liberado = entrada_a_eliminar->inicio;
     int tamanio_liberado = entrada_a_eliminar->tamanio;
@@ -539,11 +543,18 @@ void compactar_swap(int pid_proceso_a_eliminar){
         }
     }
 
+    if(list_is_empty(lista_tabla_swap)){
+        log_info(logger_memoria, "Tabla swap quedó vacía tras la compactación");
+        ftruncate(file_descriptor_archivo_swap, 0);
+        puntero_espacio_swap = 0;
+        return;
+    }
+    
     //truncar el archivo al nuevo tamanio total. De esta manera corto y elimino lo que quedo debajo
     t_entrada_swap* ultima_entrada = list_get(lista_tabla_swap, list_size(lista_tabla_swap) - 1);
     int nuevo_tamanio = ultima_entrada->inicio + ultima_entrada->tamanio;
     ftruncate(file_descriptor_archivo_swap, nuevo_tamanio);
-    puntero_espacio_swap = nuevo_tamanio + 1; // + 1 ?
+    puntero_espacio_swap = nuevo_tamanio; // + 1 ?
 }
 
 //proceso des-suspendido
@@ -560,7 +571,7 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
     if(respuesta_del_espacio == SUCCESS){
         //tam_memoria = tam_memoria - proceso->tamanio; esta dentro de verificar_espacio_para_el_proceso()
 
-        int cant_paginas_a_leer = entrada->tamanio / tam_pagina;
+        int cant_paginas_a_leer = (entrada->tamanio + tam_pagina - 1) / tam_pagina;
         //o proceso->tamanio_cant_frames
         int offset_swap = entrada->inicio;
 

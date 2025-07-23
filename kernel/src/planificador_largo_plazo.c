@@ -58,7 +58,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                     if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
                     //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
-                } else if(pedir_crear_proceso_en_memoria(pcb) == SIZE_ERROR){
+                } else {
                     continue;
                 }
 
