@@ -226,6 +226,8 @@ void escuchar_interrupciones_de_kernel(){
             default:
                 error = true;
                 break;
+        
+        eliminar_paquete(paquete_interrupcion);
         }
     }
 }

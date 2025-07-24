@@ -80,7 +80,7 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     t_list* datos = deserealizar_paquete(response);
 
     char* instruccion = (char*)list_get(datos, 0);
-    cpu->instruccion = string_duplicate(instruccion); //deberia preguntar si es null, liberar antes de asignar, pierdo memoria en el siguiente ciclo?
+    cpu->instruccion = string_duplicate(instruccion);
     eliminar_paquete(response);
     log_debug(logger, "Se obtuvo la instruccion %s del programa %d", instruccion, cpu->pid);
     //free(instruccion); //creo que el free lo hace el list_destroy_and_destroy_elements(datos, free);
