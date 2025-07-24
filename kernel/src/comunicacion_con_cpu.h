@@ -19,7 +19,7 @@ typedef struct{
 typedef struct{
     char* id;
     int socket_interrupt; //asigno a la cpu el socket para recibir interrupciones por algortimos srt
-    //int pid_proceso_ejecutando;
+    int pid_proceso_ejecutando;
 } t_cpu_conexion_interrupt;
 
 /*
@@ -27,6 +27,6 @@ bool cpu_esta_disponible(void*);
 bool hay_cpus_disponibles(t_list*);
 t_cpu_conexion* tomar_primera_cpu_disponible(t_list*);
 */
-void enviar_proceso_a_cpu(t_cpu_conexion*, t_pcb*);
+void enviar_proceso_a_cpu(t_cpu_conexion*, t_cpu_conexion_interrupt*, t_pcb*);
 
 #endif /* COMUNICACION_CON_CPU_H_ */

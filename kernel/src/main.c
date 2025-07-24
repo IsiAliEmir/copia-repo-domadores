@@ -21,7 +21,7 @@ pthread_t thr_corto_plazo;
 void* comenzar_servidor_kernel_dispatch();
 t_cpu_conexion_interrupt* encontrar_cpu_por_nombre(char* nombre_buscado);
 void* comenzar_servidor_kernel_interrupt();
-t_cpu_conexion* encontrar_cpu_por_pid(int);
+t_cpu_conexion_interrupt* encontrar_cpu_por_pid(int);
 void enviar_interrupcion(int);//,int)
 void* manejar_interrupciones_por_srt();
 void detach_hilo_ejecucion(void*);
@@ -218,6 +218,7 @@ void* comenzar_servidor_kernel_interrupt(){
 			t_cpu_conexion_interrupt* cpu_interrupt = malloc(sizeof(t_cpu_conexion_interrupt));
 			cpu_interrupt->id = strdup(id_temp_cpu);
 			cpu_interrupt->socket_interrupt = connection_info_interrupt->socket;
+			cpu_interrupt->pid_proceso_ejecutando = -1;
 
 			pthread_mutex_lock(&mutex_cpus_interrupt);
 			list_add(lista_cpus_interrupt, cpu_interrupt);
@@ -235,10 +236,10 @@ void* comenzar_servidor_kernel_interrupt(){
 }
 
 
-t_cpu_conexion* encontrar_cpu_por_pid(int pid_buscado){
-    t_cpu_conexion* cpu_buscado = NULL;
-    for (int i = 0; i < list_size(lista_cpus); i++){
-        cpu_buscado = (t_cpu_conexion*)list_get(lista_cpus, i);
+t_cpu_conexion_interrupt* encontrar_cpu_por_pid(int pid_buscado){ //utiliza lista_cpus_interrupt, que es una lista de cpus en sistema (no se modifica)
+    t_cpu_conexion_interrupt* cpu_buscado = NULL;
+    for (int i = 0; i < list_size(lista_cpus_interrupt); i++){
+        cpu_buscado = (t_cpu_conexion*)list_get(lista_cpus_interrupt, i);
         if (cpu_buscado != NULL && cpu_buscado->pid_proceso_ejecutando == pid_buscado){
             return cpu_buscado;
         }
@@ -247,8 +248,7 @@ t_cpu_conexion* encontrar_cpu_por_pid(int pid_buscado){
 }
 
 void enviar_interrupcion(int proceso_a_desalojar_pid){ // esta función encuentra la CPU con el PID ejecutando y le dice que desaloje
-	t_cpu_conexion* cpu_dispatch = encontrar_cpu_por_pid(proceso_a_desalojar_pid);
-	t_cpu_conexion_interrupt* cpu_a_interrumpir =  encontrar_cpu_por_nombre(cpu_dispatch->id);
+	t_cpu_conexion_interrupt* cpu_a_interrumpir  = encontrar_cpu_por_pid(proceso_a_desalojar_pid);
 	t_package* notificacion_interrupcion = crear_paquete(RECIBIR_INTERRUPCION, buffer_vacio());
     enviar_paquete(notificacion_interrupcion, cpu_a_interrumpir->socket_interrupt);
     eliminar_paquete(notificacion_interrupcion);

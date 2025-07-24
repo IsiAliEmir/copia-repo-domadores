@@ -18,6 +18,7 @@ typedef struct{
 
 typedef struct{
     t_cpu_conexion* cpu;
+    t_cpu_conexion_interrupt* cpu_interrupt;
     t_pcb* proceso;
     t_log* logger;
 } struct_parametros_ejecutar_proceso;

@@ -18,6 +18,7 @@ void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
         pthread_mutex_lock(&mutex_cpu_disponible);
         t_cpu_conexion* cpu = list_remove(lista_cpus, 0);
         pthread_mutex_unlock(&mutex_cpu_disponible);
+        t_cpu_conexion_interrupt* cpu_interrupt =  encontrar_cpu_por_nombre(cpu->id);
 
         t_pcb* proceso = planificar_corto_plazo_segun_algoritmo(parametros->algoritmo);
 
@@ -31,6 +32,7 @@ void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
         
         struct_parametros_ejecutar_proceso* parametros_ejecutar_proceso = malloc(sizeof(struct_parametros_ejecutar_proceso));
         parametros_ejecutar_proceso->cpu = cpu;
+        parametros_ejecutar_proceso->cpu_interrupt = cpu_interrupt;
         parametros_ejecutar_proceso->proceso = proceso;
         parametros_ejecutar_proceso->logger = parametros->logger;
 
@@ -131,7 +133,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
     double tiempo_ejecutado = 0;
 
     log_debug(parametros->logger, "Ejecutando proceso (%d).", parametros->proceso->pid);
-    enviar_proceso_a_cpu(parametros->cpu, parametros->proceso);
+    enviar_proceso_a_cpu(parametros->cpu, parametros->cpu_interrupt, parametros->proceso);
 
     t_package* paquete = recibir_paquete(parametros->cpu->socket);
     if (paquete->codigo_operacion != MOTIVO_DESALOJO){
