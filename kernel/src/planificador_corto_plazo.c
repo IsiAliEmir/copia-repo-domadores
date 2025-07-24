@@ -30,7 +30,7 @@ void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
         proceso->metrica_veces_en_exec++;
         
         struct_parametros_ejecutar_proceso* parametros_ejecutar_proceso = malloc(sizeof(struct_parametros_ejecutar_proceso));
-        parametros_ejecutar_proceso->cpu = cpu; //Checkear si no habria que hacer malloc tanto de cpu y proceso. Son punteros a structs
+        parametros_ejecutar_proceso->cpu = cpu;
         parametros_ejecutar_proceso->proceso = proceso;
         parametros_ejecutar_proceso->logger = parametros->logger;
 
@@ -183,7 +183,12 @@ void* ejecutar_proceso(void* parametros_a_castear){
             crear_pcb(nombre_archivo, tamanio_archivo, parametros->logger);
 
             //Para devolver el control a la CPU y seguir las instrucciones restantes
-            if(hubo_interrupcion_srt == 0){ ejecutar_proceso(parametros); }
+            if(hubo_interrupcion_srt == 0){ 
+                struct_parametros_ejecutar_proceso* parametros_recursion = malloc(sizeof(struct_parametros_ejecutar_proceso));
+                //parametros_recursion = parametros; NO. Cuidado: Se pierde la referencia a la memoria reservada (memory leak) y ambos apuntan al mismo bloque de memoria. Posibilidad de doble free() y explotar
+                memcpy(parametros_recursion, parametros, sizeof(struct_parametros_ejecutar_proceso));
+                ejecutar_proceso(parametros_recursion);
+            }
 
             //Si bien INIT_PROC no desaloja, en este caso hubo una interrupcion
             if(hubo_interrupcion_srt == 1){
@@ -252,8 +257,8 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
     list_destroy_and_destroy_elements(datos, free);
     eliminar_paquete(paquete);
+    free(parametros);
 
-    //free(parametros) //campos
     return NULL;
 }
 
@@ -427,6 +432,8 @@ void* atender_syscall_dump(void* parametros_a_castear){
         log_info(parametros->logger, "Error al realizar el dump de memoria del proceso con PID: %d", parametros->proceso->pid);
         finalizar_proceso_modificado(parametros->logger, parametros->proceso->pid);
     }
+
+    free(parametros);
     return NULL;
 }
 

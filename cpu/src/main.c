@@ -212,7 +212,7 @@ void recibir_info_esquema_memoria(int socket_memoria){
     entradas_por_tabla = *((int *)list_get(lista_de_elementos_del_paquete, 1));
     cantidad_niveles = *((int *)list_get(lista_de_elementos_del_paquete, 2));
     list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
-    free(paquete);
+    eliminar_paquete(paquete);
 }
 
 void escuchar_interrupciones_de_kernel(){

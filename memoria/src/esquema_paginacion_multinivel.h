@@ -92,6 +92,7 @@ int obtener_index_frame_libre_memoria_fisica();
 void iniciar_tabla_paginas_invertida();
 t_tabla_de_paginas* crear_tabla_paginas(t_proceso*, t_log*);
 t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso*, int, t_log*);
+void liberar_tabla_paginas(t_tabla_de_paginas*, int);
 int obtener_frame_inicial(t_tabla_de_paginas*, int);
 int asignar_frame_memoria_fisica();
 void liberar_frame_memoria_fisica(int);

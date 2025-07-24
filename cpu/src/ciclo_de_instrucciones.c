@@ -80,12 +80,12 @@ void obtener_intruccion(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
     t_list* datos = deserealizar_paquete(response);
 
     char* instruccion = (char*)list_get(datos, 0);
-    cpu->instruccion = string_duplicate(instruccion);
-    list_destroy(datos);
-    //Seria mejor list_destroy_and all elements?
+    cpu->instruccion = string_duplicate(instruccion); //deberia preguntar si es null, liberar antes de asignar, pierdo memoria en el siguiente ciclo?
     eliminar_paquete(response);
     log_debug(logger, "Se obtuvo la instruccion %s del programa %d", instruccion, cpu->pid);
-    free(instruccion);
+    //free(instruccion); //creo que el free lo hace el list_destroy_and_destroy_elements(datos, free);
+    //free(cpu->instruccion); hecho al terminar el ciclo de esta instruccion
+    list_destroy_and_destroy_elements(datos, free);
 }
 
 
@@ -196,6 +196,7 @@ t_salida_mmu* mmu(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
 
     return salida;
 }
+//Las entradas de cache se crean al iniciar cache. Por eso no se liberan
 
 //Funcion para acceder directamente a memoria y obtener el frame de acuerdo a las entradas de cada nivel de la tp
 int obtener_numero_de_frame_en_memoria(t_log* logger, int numero_pagina, int socket_memoria, int pid_proceso){
@@ -225,7 +226,7 @@ int obtener_numero_de_frame_en_memoria(t_log* logger, int numero_pagina, int soc
     //log_info(logger, "Numero de frame recibido: %d", numero_frame);
     log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid_proceso, numero_pagina, numero_frame);
     eliminar_paquete(paquete_direccion_fisica);
-    //eliminar lista
+    list_destroy_and_destroy_elements(datos, free);
 
     return numero_frame;
 }
@@ -263,8 +264,8 @@ void recibir_contenido_frame(int socket_memoria, t_entrada_cache* entrada){
     void* direccion_en_cache = entrada->contenido;
     memcpy(direccion_en_cache, contenido_frame_deserealizado , tam_pagina + 1); //tam_pagina + 1? es un char*
 
-    //list destroy
-    //eliminar_paquete(paquete_respuesta)
+    list_destroy_and_destroy_elements(datos_contenido_frame, free);
+    eliminar_paquete(paquete_respuesta);
 }
 
 void actualizar_frame_en_memoria(t_log* logger, int socket_memoria, t_entrada_cache* entrada_a_reemplazar){
@@ -688,6 +689,7 @@ void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         t_package* response = recibir_paquete(socket_memoria);
         log_info(logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->salida_mmu->direccion_fisica->numero_frame, cpu->salida_mmu->direccion_fisica->desplazamiento, cpu->instruccion_parametros[1]);
         eliminar_paquete(response);
+        free(cpu->salida_mmu->direccion_fisica);
     }
 }
 
@@ -699,7 +701,7 @@ void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         char* valor_leido = malloc(tamanio_valor_leido);
         memcpy(valor_leido, direccion_en_cache, tamanio_valor_leido);
         log_info(logger, "## PID: %d - Accion: LEER - Entrada de CACHE Nro. %d desplazamiento %d - Valor: %s", cpu->pid, cpu->salida_mmu->entrada_cache->indice_nro_entrada, cpu->salida_mmu->entrada_cache->desplazamiento, valor_leido);
-        //free valor leido
+        free(valor_leido);
 
     } else{ //CACHE DESACTIVADA
         t_package* request = crear_paquete(READ_MEM, buffer_vacio());
@@ -717,7 +719,8 @@ void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         log_info(logger, "## PID: %d - Accion: LEER - Direccion Fisica: %d%d - Valor: %s", cpu->pid, cpu->salida_mmu->direccion_fisica->numero_frame, cpu->salida_mmu->direccion_fisica->desplazamiento, valor_leido);
         //tmb dice que ademas de loguear, lo imprime por pantalla, que onda eso?
         eliminar_paquete(response);
-        //destruir lista dator_valor_leido
+        list_destroy_and_destroy_elements(datos_valor_leido, free);
+        free(cpu->salida_mmu->direccion_fisica);
     }
 }
 

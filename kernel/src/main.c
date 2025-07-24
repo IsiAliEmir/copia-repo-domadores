@@ -155,7 +155,7 @@ void* comenzar_servidor_kernel_dispatch(){
 			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto DISPATCH.", cpu->id, cpu->socket);
 
 			eliminar_paquete(paquete_id_cpu_dispatch);
-			//destroy_list(lista_id_cpu)
+			list_destroy_and_destroy_elements(lista_id_cpu, free);
 
 			//Check reservas
 			//Puedo quitar el struct t_client_connection* connection_info_dispatch.
@@ -225,7 +225,7 @@ void* comenzar_servidor_kernel_interrupt(){
 
 			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto INTERRUPT", cpu_interrupt->id, cpu_interrupt->socket_interrupt);
 			eliminar_paquete(paquete_id_cpu_interrupt);
-			//destroy_list(lista_id_cpu)
+			list_destroy_and_destroy_elements(lista_id_cpu, free);
         }
         else{
             free(connection_info_interrupt);

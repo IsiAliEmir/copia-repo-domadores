@@ -147,6 +147,25 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
     return tabla_paginas;
 }
 
+void liberar_tabla_paginas(t_tabla_de_paginas* tabla, int nivel_actual){
+    //if (tabla == NULL) return;
+
+    for (int i = 0; i < list_size(tabla->entradas_de_tabla); i++){
+        t_entrada_de_tabla* entrada = list_get(tabla->entradas_de_tabla, i);
+
+        //si no es el ultimo nivel, tiene un siguiente nivel que hay que liberar recursivamente
+        if(nivel_actual < cantidad_niveles - 1 && entrada->siguiente_nivel != NULL){
+            liberar_tabla_paginas(entrada->siguiente_nivel, nivel_actual + 1);
+        }
+
+        free(entrada); //liberar la entrada actual
+    }
+
+    list_destroy(tabla->entradas_de_tabla); //liberar la lista (ya se libero cada entrada)
+    free(tabla); //liberar la estructura de la tabla misma
+}
+
+
 //Ya no se usa. Era util si el proceso tenia todas las paginas contiguas en memoria fisica
 int obtener_frame_inicial(t_tabla_de_paginas* tabla, int niveles_restantes){
     t_entrada_de_tabla* entrada = list_get(tabla->entradas_de_tabla, 0);
@@ -248,8 +267,7 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
     enviar_paquete(paquete_numero_marco, socket_cliente);
     eliminar_paquete(paquete_numero_marco);
 
-    //list_destroy(datos_paquete); //list_destroy_and_all elements hay elementos diferentes (un char* y un int)
-    //eliminar_paquete(paquete_recorrido_hacia_el_frame); //old problem
+    list_destroy_and_destroy_elements(datos_paquete, free);
 }
 
 
