@@ -19,9 +19,7 @@ pthread_t thr_largo_plazo;
 pthread_t thr_corto_plazo;
 
 void* comenzar_servidor_kernel_dispatch();
-t_cpu_conexion_interrupt* encontrar_cpu_por_nombre(char* nombre_buscado);
 void* comenzar_servidor_kernel_interrupt();
-t_cpu_conexion_interrupt* encontrar_cpu_por_pid(int);
 void enviar_interrupcion(int);//,int)
 void* manejar_interrupciones_por_srt();
 void detach_hilo_ejecucion(void*);
@@ -175,19 +173,6 @@ void* atender_dispatch_cpu(void* connection_info){
 }
 */
 
-//Funcion para buscar cpus en sistema por nombre
-t_cpu_conexion_interrupt* encontrar_cpu_por_nombre(char* nombre_buscado){
-    t_cpu_conexion_interrupt* cpu_buscado = NULL;
-    for (int i = 0; i < list_size(lista_cpus_interrupt); i++){
-        cpu_buscado = (t_cpu_conexion_interrupt*)list_get(lista_cpus_interrupt, i);
-        if(cpu_buscado != NULL && strcmp(cpu_buscado->id, nombre_buscado) == 0){
-            return cpu_buscado;
-        }
-    }
-    return NULL;
-}
-
-
 void* comenzar_servidor_kernel_interrupt(){
  
 	log_trace(logger_kernel, "Iniciando comunicacion con CPU para Interrupciones.");
@@ -233,18 +218,6 @@ void* comenzar_servidor_kernel_interrupt(){
         }
     }
     pthread_exit(0);
-}
-
-
-t_cpu_conexion_interrupt* encontrar_cpu_por_pid(int pid_buscado){ //utiliza lista_cpus_interrupt, que es una lista de cpus en sistema (no se modifica)
-    t_cpu_conexion_interrupt* cpu_buscado = NULL;
-    for (int i = 0; i < list_size(lista_cpus_interrupt); i++){
-        cpu_buscado = (t_cpu_conexion*)list_get(lista_cpus_interrupt, i);
-        if (cpu_buscado != NULL && cpu_buscado->pid_proceso_ejecutando == pid_buscado){
-            return cpu_buscado;
-        }
-    }
-    return NULL;
 }
 
 void enviar_interrupcion(int proceso_a_desalojar_pid){ // esta función encuentra la CPU con el PID ejecutando y le dice que desaloje

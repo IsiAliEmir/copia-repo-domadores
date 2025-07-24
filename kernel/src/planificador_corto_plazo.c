@@ -4,8 +4,6 @@
 
 pthread_t thr_ejecucion_por_cpu;
 t_list* lista_hilos_ejecucion = NULL;
-t_list* lista_cpus = NULL;
-t_list* lista_cpus_interrupt = NULL;
 
 void* ejecutar_planificador_corto_plazo(void* parametros_a_castear){
     struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;

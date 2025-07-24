@@ -74,6 +74,9 @@ extern t_list* cola_susp_blocked;
 extern t_list* cola_exec;
 extern t_list* procesos_existentes_en_sistema;
 
+extern t_list* lista_cpus;
+extern t_list* lista_cpus_interrupt;
+
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_susp_ready;
 extern pthread_mutex_t mutex_ready;

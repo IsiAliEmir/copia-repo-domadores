@@ -10,6 +10,8 @@ t_list* cola_susp_blocked = NULL;
 t_list* cola_exec = NULL; //me sirve para algoritmo srt, saber que procesos estan ejecutando y podria desalojar
 t_list* procesos_existentes_en_sistema = NULL;
 
+t_list* lista_cpus = NULL;
+t_list* lista_cpus_interrupt = NULL;
 
 //Semaforos para mutua exclusion al compartir las listas (recurso comapartido)
 pthread_mutex_t mutex_new;

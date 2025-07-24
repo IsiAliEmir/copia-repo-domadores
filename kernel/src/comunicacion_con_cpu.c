@@ -1,6 +1,6 @@
 #include "comunicacion_con_cpu.h"
 
-t_list* lista_cpus_disponibles = NULL;
+//t_list* lista_cpus_disponibles = NULL;
 
 /*
 bool cpu_esta_disponible(void* ptr){
@@ -27,4 +27,27 @@ void enviar_proceso_a_cpu(t_cpu_conexion* cpu, t_cpu_conexion_interrupt* cpu_int
     agregar_a_paquete(paquete, &(proceso->pc), sizeof(uint32_t));
     enviar_paquete(paquete, cpu->socket);
     eliminar_paquete(paquete);
+}
+
+//Funcion para buscar cpus en sistema por nombre
+t_cpu_conexion_interrupt* encontrar_cpu_por_nombre(char* nombre_buscado){
+    t_cpu_conexion_interrupt* cpu_buscado = NULL;
+    for (int i = 0; i < list_size(lista_cpus_interrupt); i++){
+        cpu_buscado = (t_cpu_conexion_interrupt*)list_get(lista_cpus_interrupt, i);
+        if(cpu_buscado != NULL && strcmp(cpu_buscado->id, nombre_buscado) == 0){
+            return cpu_buscado;
+        }
+    }
+    return NULL;
+}
+
+t_cpu_conexion_interrupt* encontrar_cpu_por_pid(int pid_buscado){ //utiliza lista_cpus_interrupt, que es una lista de cpus en sistema (no se modifica)
+    t_cpu_conexion_interrupt* cpu_buscado = NULL;
+    for (int i = 0; i < list_size(lista_cpus_interrupt); i++){
+        cpu_buscado = (t_cpu_conexion_interrupt*)list_get(lista_cpus_interrupt, i);
+        if (cpu_buscado != NULL && cpu_buscado->pid_proceso_ejecutando == pid_buscado){
+            return cpu_buscado;
+        }
+    }
+    return NULL;
 }
