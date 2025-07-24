@@ -516,6 +516,7 @@ void desbloquear_por_fin_de_IO(t_pcb* proceso)
         encolar_en_ready(proceso);
         proceso->temporizador_ready = temporal_create();
         proceso->metrica_veces_en_ready++;
+        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
     }
     else
         log_error(logger_kernel, "El proceso no estaba ni en SUSP_BLOCKED ni en BLOCKED.");

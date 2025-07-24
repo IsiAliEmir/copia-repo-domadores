@@ -277,13 +277,16 @@ void* manejar_interrupciones_por_srt(){
 		//- Obtengo de la lista exec el proceso con mayor tiempo de rafaga y luego comparo si el ultimo proceso tiene menor tiempo a ese
 		pthread_mutex_lock(&mutex_exec);
 		t_pcb* candidato_desalojo = NULL;
-		double mayor_tiempo_restante = -1;
+		long mayor_tiempo_restante = -1;
 
 		for(int i = 0; i < list_size(cola_exec); i++){
 			t_pcb* proceso_ejecutando = list_get(cola_exec, i);
 
-			double tiempo_ejecutado = temporal_gettime(proceso_ejecutando->temporizador_exec_sjf);
-			double restante = proceso_ejecutando->estimacion_actual - tiempo_ejecutado;
+			long tiempo_ejecutado = temporal_gettime(proceso_ejecutando->temporizador_exec_sjf);
+			long restante = proceso_ejecutando->estimacion_actual - tiempo_ejecutado;
+			log_warning(logger_kernel, "REPLANIFICANDO CON SRT...");
+			log_warning(logger_kernel, "- tiempo ejecutado del proceso en ejecucion: %ld ms.", tiempo_ejecutado);
+			log_warning(logger_kernel, "- tiempo restante estimado: %ld ms.", restante);
 
 			if(restante > mayor_tiempo_restante){
 				mayor_tiempo_restante = restante;
@@ -299,8 +302,11 @@ void* manejar_interrupciones_por_srt(){
 		*/
 
 		if (ultimo_proceso->estimacion_actual < mayor_tiempo_restante && candidato_desalojo != NULL){
+			log_warning(logger_kernel, "Hay un proceso en READY con menor rafaga: ENVIANDO INTERRUPCION PARA DESALOJO.");
 			enviar_interrupcion(candidato_desalojo->pid); //envio proceso a desalojar para buscar esa cpu y le envio el pid del nuevo proceso (se supone que es el ultimo de la lista)
 		}
+		else
+			log_warning(logger_kernel, "No hay procesos en READY con menor rafaga que el actual en ejecucion. No se desaloja.");
 	}
 }
 

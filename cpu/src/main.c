@@ -11,7 +11,7 @@ void crear_logger_cpu(char*);
 void crear_config_cpu(void);
 void extraer_parametros_cpu(void);
 void recibir_info_esquema_memoria(int);
-void escuchar_interrupciones_de_kernel();
+void* escuchar_interrupciones_de_kernel(void*);
 
 void eliminar_entradas_cache(t_log*, t_contexto_cpu*, int);
 void eliminar_entradas_tlb(t_contexto_cpu*);
@@ -97,8 +97,8 @@ int main(int argc, char* argv[]){
     }
 
     paquetes_interrupt = list_create();
-    //pthread_create(&thr_recibir_interrupciones, 0, escuchar_interrupciones_de_kernel, NULL);
-    //pthread_join(thr_recibir_interrupciones, NULL); //posicion
+    pthread_create(&thr_recibir_interrupciones, 0, escuchar_interrupciones_de_kernel, NULL);
+    pthread_detach(thr_recibir_interrupciones);
     
     // -------------------------------------------------------
     // Ciclo de instrucciones
@@ -215,7 +215,7 @@ void recibir_info_esquema_memoria(int socket_memoria){
     eliminar_paquete(paquete);
 }
 
-void escuchar_interrupciones_de_kernel(){
+void* escuchar_interrupciones_de_kernel(void* args){
     bool error = false;
     while(!error){
         t_package* paquete_interrupcion = recibir_paquete(fd_conexion_kernel_interrupt);
@@ -230,6 +230,7 @@ void escuchar_interrupciones_de_kernel(){
         eliminar_paquete(paquete_interrupcion);
         }
     }
+    return NULL;
 }
 
 
