@@ -48,6 +48,7 @@ void write_mem(t_package*, int);
 void enviar_contenido_frame(t_package*, int);
 void actualizar_contenido_frame(t_package*, int);
 
+//void detach_hilo_ejecucion(void*);
 
 // -------------------------------------------------------
 // Funcion principal
@@ -83,6 +84,7 @@ int main(){
     pthread_create(&thr_server, 0, comenzar_servidor_escucha, NULL);
 
     //pthread_join(thr_server_conn, NULL); Hago detach en el hilo individual del cpu/kernel?
+    //list_iterate(lista_hilos_conexiones_memoria, detach_hilo_ejecucion);
     pthread_join(thr_server, NULL);
 
     /*
@@ -149,10 +151,13 @@ void* comenzar_servidor_escucha(){
             //Crea el hilo para procesar esa conexion
             pthread_create(&thr_server_conn, 0, procesar_cliente, (void *)connection_info); // Casteo a void* porque el tercer parametro de pthread_create es asi
             //Permite tener multiples conex para el mismo servidor, proceso a los clientes en paralelo, cada uno tiene su hilo
-
+            //list_add(lista_hilos_conexiones_memoria, (void*)thr_server_conn); //cuidado, nota
+            pthread_detach(thr_server_conn);
             //list_add como en corto plazo
         }
         else{
+            log_info(logger_memoria,"ENTRE A ERROR ESPERAR CLIENTE");
+            usleep(1000); 
             free(connection_info);
         }
     }
@@ -170,7 +175,6 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
             log_info(logger_memoria, "## Kernel Conectado - FD del socket: %d", conn->socket);
             procesar_peticion_kernel(conn->socket);
             log_info(logger_memoria, "Se desconectara el modulo Kernel");
-            //Cerrar socket aca?
             break;
         case HSCPU:
             log_info(logger_memoria, "## CPU Conectada - FD del socket: %d", conn->socket);
@@ -184,16 +188,15 @@ void* procesar_cliente(void* ptr){ //void* porque el 2do parametro de pthread_cr
 
     close(conn->socket); //socket_destroy(conn->socket);
     free(conn);
-    pthread_exit(0);
+    pthread_exit(0); //
 }
 
 
 void procesar_peticion_kernel(int socket){
-    //printf("Esperando mensaje de kernel\n");
-    while(1){
+    bool continuar = true;
+    while(continuar){
     t_package* paquete = recibir_paquete(socket);
-    //printf("Paquete recibido de kernel\n");
-    //chequear secuencialidad/// hilos necesidad?
+
     switch(paquete->codigo_operacion){
         case CREAR_PROCESO:
             peticion_para_crear_proceso(paquete, socket);
@@ -211,6 +214,7 @@ void procesar_peticion_kernel(int socket){
             peticion_para_des_swapear_proceso(paquete, socket);
             break;
         default:
+            continuar = false; 
             break;
     }
 
@@ -654,8 +658,8 @@ void enviar_info_esquema_memoria(int socket_cliente){
 void procesar_peticion_cpu(int socket_cliente){
 
     // Mantengo conectada la CPU hasta que haya un error o un mensaje desconocido
-    bool error = false;
-    while(!error){
+    bool continuar = true;
+    while(continuar){
         log_debug(logger_memoria, "Esperando mensaje de CPU");
         t_package* paquete = recibir_paquete(socket_cliente);
         log_info(logger_memoria, "Paquete con codigo de operacion recibido de CPU");
@@ -681,7 +685,7 @@ void procesar_peticion_cpu(int socket_cliente){
                 actualizar_contenido_frame(paquete, socket_cliente);
                 break;
             default:
-                error = true;
+                continuar = false;
                 break;
         }
         eliminar_paquete(paquete);
@@ -841,3 +845,12 @@ void actualizar_contenido_frame(t_package* paquete, int socket_cliente){
     eliminar_paquete(paquete_respuesta);
     list_destroy_and_destroy_elements(datos_paquete_actualizacion, free);
 }
+
+/*
+void detach_hilo_ejecucion(void* elemento){
+    pthread_t* hilo = (pthread_t*)elemento;
+    //pthread_detach(*hilo);
+    pthread_join(*hilo, NULL);
+    //free(hilo);
+}
+*/
