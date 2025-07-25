@@ -157,7 +157,6 @@ void* comenzar_servidor_escucha(){
         }
         else{
             log_info(logger_memoria,"ENTRE A ERROR ESPERAR CLIENTE");
-            usleep(1000); 
             free(connection_info);
         }
     }
