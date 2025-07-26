@@ -234,8 +234,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
     char* ruta_archivo = string_new();
     string_append(&ruta_archivo, path_instrucciones);
     string_append(&ruta_archivo, archivo);
-    //No olvidar liberar char* archivo
-    //No olvidar liberar char* ruta_archivo
+    //archivo es solamente un puntero, y su contenido se libera al liberar la lista con list_destroy_and_all
 
     //Explicacion de los * en los casteos (para los int)
     //-list_get(lista, 0) devuelve un void*
@@ -303,6 +302,7 @@ void peticion_para_crear_proceso(t_package* paquete, int socket){
     t_package* respuesta_a_kernel = crear_paquete(respuesta_del_espacio, buffer_vacio());
     enviar_paquete(respuesta_a_kernel, socket);
     eliminar_paquete(respuesta_a_kernel);
+    free(ruta_archivo);
 }
 
 op_code verificar_espacio_para_el_proceso(int tamanio_del_proceso, t_log* logger){
@@ -437,6 +437,8 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
 
     ///free(ruta_archivo);
     list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
+    free(ruta_archivo);
+    free(timestamp_string);
 }
 
 void iniciar_swap(){
