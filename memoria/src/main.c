@@ -91,8 +91,22 @@ int main(){
 	close(fd_escucha); // cierro socket de escucha.
 
 	log_info(logger_memoria, "Fin de Memoria.");
+
+    //Este comando indica todos los, Memory still reacheable. Parecen ser todos los que no liberamos porque el hilo nunca termina
+    //valgrind --leak-check=full --show-leak-kinds=all --log-file=memcheck2.log ./bin/memoria 
+
     log_destroy(logger_memoria);
-    config_destroy(config_memoria);*/
+    config_destroy(config_memoria);
+
+    //free(memoria_fisica);
+    //free(buffer_bitmap);
+    //bitarray_destroy(bitmap);
+    //list_destroy_ lista_de_pids
+    //swap
+    //tabla de paginas invertida
+    //hilo procesar peticion cpu nunca se cierra
+    //hilo servidor escucha nunca se cierra
+    */
 
 	return EXIT_SUCCESS;
 }
@@ -438,6 +452,7 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
     ///free(ruta_archivo);
     list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
     free(ruta_archivo);
+    free(pid_string);
     free(timestamp_string);
 }
 

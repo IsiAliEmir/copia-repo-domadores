@@ -268,6 +268,7 @@ void obtener_numero_frame(t_log* logger, t_package* paquete_recorrido_hacia_el_f
     eliminar_paquete(paquete_numero_marco);
 
     list_destroy_and_destroy_elements(datos_paquete, free);
+    string_array_destroy(entradas_y_desplazamiento);
 }
 
 
