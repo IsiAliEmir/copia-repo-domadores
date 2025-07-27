@@ -157,6 +157,7 @@ void* comenzar_servidor_kernel_dispatch(){
 
 			//Check reservas
 			//Puedo quitar el struct t_client_connection* connection_info_dispatch.
+			free(connection_info_dispatch);
 
         }
         else{
@@ -187,7 +188,7 @@ void* comenzar_servidor_kernel_interrupt(){
 	//Como puede haber muchas CPUs, hago While.
     while(1){
 		log_info(logger_kernel, "Esperando solicitudes de interrupcion de CPUs...");
-		t_client_connection *connection_info_interrupt = NULL;
+		t_client_connection* connection_info_interrupt = NULL;
 		connection_info_interrupt = malloc(sizeof(t_client_connection));
         connection_info_interrupt->socket = esperar_cliente(server_kernel_interrupt, logger_kernel);
 
@@ -212,6 +213,7 @@ void* comenzar_servidor_kernel_interrupt(){
 			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto INTERRUPT", cpu_interrupt->id, cpu_interrupt->socket_interrupt);
 			eliminar_paquete(paquete_id_cpu_interrupt);
 			list_destroy_and_destroy_elements(lista_id_cpu, free);
+			free(connection_info_interrupt);
         }
         else{
             free(connection_info_interrupt);

@@ -53,3 +53,29 @@ KERNEL:
 //los Else del plani de largo plazo
 //Lo arreglo prox commit
 
+27-07-2025
+
+1)
+
+==9905== 104 bytes in 26 blocks are definitely lost in loss record 56 of 80
+==9905==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==9905==    by 0x10E7E5: poner_en_cola_de_espera (comunicacion_con_io.c:689)
+==9905==    by 0x10FECD: atender_syscall_IO (planificador_corto_plazo.c:301)
+==9905==    by 0x10F7E1: ejecutar_proceso (planificador_corto_plazo.c:170)
+==9905==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==9905==    by 0x499AA03: clone (clone.S:100)
+
+Memory leak salvable?
+
+2) Yo siempre hago en este orden
+
+sem_post(&sem_nuevo_proceso_en_ready);
+if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
+
+Vos en atender_mensajes_IO(), en el caso de que no sea susp blocked, haces primero
+if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); } (esta dentro de desbloquear_por_fin_de_IO())
+
+y luego
+sem_post(&sem_nuevo_proceso_en_ready); 
+
+

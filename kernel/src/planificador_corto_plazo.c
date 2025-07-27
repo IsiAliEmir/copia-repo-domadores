@@ -415,7 +415,10 @@ void* atender_syscall_dump(void* parametros_a_castear){
 
     //proceso se mantiene bloqueado hasta que memoria confirme la finalizacion de la operacion. se desbloquea y pasa a ready
     if(respuesta == OK_MEMORIA){
-        desencolar_de_donde_este(parametros->proceso);
+        desencolar_de_donde_este(parametros->proceso); //Desencolo de cola_blocked
+        temporal_stop(parametros->proceso->temporizador_blocked);
+        parametros->proceso->metrica_tiempo_en_blocked += temporal_gettime(parametros->proceso->temporizador_blocked);
+        temporal_destroy(parametros->proceso->temporizador_blocked);
 
         log_info(parametros->logger, "## (%d) Pasa del estado %s al estado READY", parametros->proceso->pid, obtener_estado_proceso(parametros->proceso->estado));
         parametros->proceso->estado = READY;
@@ -423,6 +426,9 @@ void* atender_syscall_dump(void* parametros_a_castear){
         pthread_mutex_lock(&mutex_ready);
         list_add(cola_ready, parametros->proceso);
         pthread_mutex_unlock(&mutex_ready);
+
+        parametros->proceso->temporizador_ready = temporal_create();
+        parametros->proceso->metrica_veces_en_ready++;
 
         sem_post(&sem_nuevo_proceso_en_ready);
         if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
