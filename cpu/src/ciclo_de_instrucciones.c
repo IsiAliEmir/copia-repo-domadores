@@ -691,6 +691,8 @@ void write_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         eliminar_paquete(response);
         free(cpu->salida_mmu->direccion_fisica);
     }
+
+    free(cpu->salida_mmu);
 }
 
 void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
@@ -722,6 +724,8 @@ void read_mem(t_log* logger, t_contexto_cpu* cpu, int socket_memoria){
         list_destroy_and_destroy_elements(datos_valor_leido, free);
         free(cpu->salida_mmu->direccion_fisica);
     }
+
+    free(cpu->salida_mmu);
 }
 
 void go_to(t_contexto_cpu* cpu){

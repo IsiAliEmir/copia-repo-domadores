@@ -218,6 +218,7 @@ void recibir_info_esquema_memoria(int socket_memoria){
 void* escuchar_interrupciones_de_kernel(void* args){
     bool error = false;
     while(!error){
+        
         t_package* paquete_interrupcion = recibir_paquete(fd_conexion_kernel_interrupt);
         switch(paquete_interrupcion->codigo_operacion){
             case RECIBIR_INTERRUPCION:
@@ -226,9 +227,9 @@ void* escuchar_interrupciones_de_kernel(void* args){
             default:
                 error = true;
                 break;
-        
-        eliminar_paquete(paquete_interrupcion);
         }
+
+        eliminar_paquete(paquete_interrupcion);
     }
     return NULL;
 }
