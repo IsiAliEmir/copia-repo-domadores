@@ -20,18 +20,22 @@ void eliminar_entradas_tlb(t_contexto_cpu*);
 // Programa principal (cpu_main.c)
 // -------------------------------------------------------
 
-int main(int argc, char* argv[]){
-    char* id_cpu = argv[1];
+int main(int argc, char* argv[])
+{
+    if(argc != 2)
+    {
+        printf("Error. Se debe ingresar el ID de la CPU como parametro de entrada.\n");
+        exit(EXIT_FAILURE);
+    }
+    crear_config_cpu();
+    extraer_parametros_cpu();
 
+    char* id_cpu = argv[1];
     char* nombre_archivo_log = string_new();
     string_append(&nombre_archivo_log, id_cpu);
     string_append(&nombre_archivo_log, ".log");
-
     crear_logger_cpu(nombre_archivo_log);
     free(nombre_archivo_log);
-
-    crear_config_cpu();
-    extraer_parametros_cpu();
     log_info(logger_cpu, "Inicio de CPU.");
 
     // -------------------------------------------------------
@@ -183,16 +187,9 @@ int main(int argc, char* argv[]){
 // Cuerpo de funciones auxiliares (utils_cpu.c)
 // -------------------------------------------------------
 
-void crear_logger_cpu(char* nombre_archivo_log){
-    if((logger_cpu = log_create(nombre_archivo_log, "CPU", true, LOG_LEVEL_TRACE)) == NULL){
-        printf("Error. No se pudo crear el logger.");
-        abort();
-    }
-}
-
 void crear_config_cpu(){
     if((config_cpu = config_create("./cpu.config")) == NULL){ //ejecutar desde /src.
-        log_error(logger_cpu, "Error. No se pudo crear el config.");
+        printf("Error. No se pudo crear el config.");
         abort();
     }
 }
@@ -209,6 +206,13 @@ void extraer_parametros_cpu(){
     reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
     retardo_cache = config_get_int_value(config_cpu, "RETARDO_CACHE");
     log_level = config_get_string_value(config_cpu, "LOG_LEVEL");
+}
+
+void crear_logger_cpu(char* nombre_archivo_log){
+    if((logger_cpu = log_create(nombre_archivo_log, "CPU", true, log_level_from_string(log_level))) == NULL){
+        printf("Error. No se pudo crear el logger.");
+        abort();
+    }
 }
 
 void recibir_info_esquema_memoria(int socket_memoria){

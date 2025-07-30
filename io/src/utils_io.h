@@ -16,10 +16,9 @@ extern char* puerto_kernel;
 extern char* log_level;
 extern int fd_conexion;
 
-void crear_logger_IO(void);
 void crear_config_IO(void);
 void extraer_parametros_IO(void);
-void iniciar_programa(int);
+void crear_logger_IO(char*);
 void enviar_identificacion(char*);
 void esperar_peticiones(void);
 void esperar_PID(int*);

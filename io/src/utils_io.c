@@ -7,33 +7,11 @@ char* puerto_kernel = NULL;
 char* log_level = NULL;
 int fd_conexion = -1;
 
-void iniciar_programa(int argc)
-{
-    crear_logger_IO();
-    crear_config_IO();
-    extraer_parametros_IO();
-    if(argc != 2)
-    {
-        log_error(logger_IO, "Debe ingresarse un nombre de dispositivo de IO como parametro de entrada.");
-        finalizar_programa(EXIT_FAILURE);
-    }
-}
-
-void crear_logger_IO()
-{
-    if((logger_IO = log_create("io.log", "IO", true, LOG_LEVEL_TRACE)) == NULL)
-    {
-        printf("Error. No se pudo crear el logger.");
-        exit(EXIT_FAILURE);
-    }
-}
-
 void crear_config_IO()
 {
     if((config_IO = config_create("./io.config")) == NULL) // ejecutar desde /src.
     {
-        log_error(logger_IO, "No se pudo crear el config.");
-        log_destroy(logger_IO);
+        printf("Error. No se pudo crear el config.");
         exit(EXIT_FAILURE);
     }
 }
@@ -45,12 +23,21 @@ void extraer_parametros_IO()
     log_level = config_get_string_value(config_IO, "LOG_LEVEL");
 }
 
+void crear_logger_IO(char* nombre_archivo_log)
+{
+    if((logger_IO = log_create(nombre_archivo_log, "IO", true, log_level_from_string(log_level))) == NULL)
+    {
+        printf("Error. No se pudo crear el logger.");
+        exit(EXIT_FAILURE);
+    }
+}
+
 void finalizar_programa(int status)
 {
     log_debug(logger_IO, "Fin del programa.");
     cerrar_socket(fd_conexion, logger_IO);
-    config_destroy(config_IO);
     log_destroy(logger_IO);
+    config_destroy(config_IO);
     exit(status);
 }
 

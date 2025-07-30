@@ -11,17 +11,16 @@ int server_kernel_dispatch = -1;
 int server_kernel_interrupt = -1;
 
 pthread_t thr_server_kernel_dispatch;
-
 pthread_t thr_server_kernel_interrupt;
-pthread_t thr_interrupciones;
 
 pthread_t thr_largo_plazo;
 pthread_t thr_corto_plazo;
 
 void* comenzar_servidor_kernel_dispatch();
 void* comenzar_servidor_kernel_interrupt();
-void* manejar_interrupciones_por_srt();
 void detach_hilo_ejecucion(void*);
+
+// =============================================================================================================
 
 int main(int argc, char* argv[])
 {
@@ -40,11 +39,6 @@ int main(int argc, char* argv[])
 
 	pthread_create(&thr_server_kernel_dispatch, 0, comenzar_servidor_kernel_dispatch, NULL);
 	pthread_create(&thr_server_kernel_interrupt, 0, comenzar_servidor_kernel_interrupt, NULL);
-	pthread_create(&thr_interrupciones, 0, manejar_interrupciones_por_srt, NULL); //if(strcmp(algoritmo_corto_plazo, "SRT") == 0){}
-
-	// -------------------------------------------------------
-	// Inicio de Planificadores
-	// -------------------------------------------------------
 
 	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
 	sem_init(&sem_nuevo_proceso_en_ready, 0, 0);
@@ -64,16 +58,7 @@ int main(int argc, char* argv[])
 	p_largo_parametros->algoritmo = strdup(algoritmo_ingreso_a_ready);
 	p_largo_parametros->logger = logger_kernel;
 
-	struct_parametros_planificador_corto_plazo* p_corto_parametros = malloc(sizeof(struct_parametros_planificador_corto_plazo));
-	p_corto_parametros->algoritmo = strdup(algoritmo_corto_plazo);
-	p_corto_parametros->logger = logger_kernel;
-
-	//Primer proceso se crea con el 2do y 3er parametro de consola
 	crear_pcb(nombre_pseudocodigo_inicial, tamanio_pseudocodigo_inicial, logger_kernel);
-	//crear_pcb("procesoSecreto", 5, logger_kernel);
-	//crear_pcb_desde_susp_ready("procesoSusp1", 512, logger_kernel);
-	//crear_pcb_desde_susp_ready("procesoSusp2", 512, logger_kernel);
-	//El resto de los demas procesos se crean a partir de este proceso, a traves de las instruciones privilegiadas syscall INIT_PROC
 
 	presionar_enter(logger_kernel);
 
@@ -88,7 +73,7 @@ int main(int argc, char* argv[])
 			finalizar_programa(EXIT_FAILURE);
 		}
 		log_trace(logger_kernel, "Iniciando planificador de corto plazo.");
-		if(iniciar_planificador_corto_plazo(p_corto_parametros))
+		if(iniciar_planificador_corto_plazo(algoritmo_corto_plazo))
 		{
 			log_error(logger_kernel, "No se pudo iniciar el planificador de corto plazo.");
 			finalizar_programa(EXIT_FAILURE);
@@ -103,17 +88,18 @@ int main(int argc, char* argv[])
 		}
 		list_iterate(lista_hilos_ejecucion, detach_hilo_ejecucion);
 		pthread_join(thr_corto_plazo, NULL);
-		pthread_join(thr_interrupciones, NULL);
-
-		free(p_corto_parametros->algoritmo);
-		free(p_corto_parametros);
 		free(p_largo_parametros->algoritmo);
 		free(p_largo_parametros);
-		//tab
 
-	finalizar_comunicacion_IO(); // manejar valor de retorno.
+	if(finalizar_comunicacion_IO() != 0)
+	{
+		log_error(logger_kernel, "No se pudo finalizar correctamente la comunicación con IO.");
+		finalizar_programa(EXIT_FAILURE);
+	}
 	finalizar_programa(EXIT_SUCCESS);
 }
+
+// =============================================================================================================
 
 void* comenzar_servidor_kernel_dispatch(){
 
@@ -222,20 +208,6 @@ void* comenzar_servidor_kernel_interrupt(){
         }
     }
     pthread_exit(0);
-}
-
-/*Orden:
--Ingresa proceso en cola ready Y no hay cpus libres
--Se procede a evaluar si ese proceso tiene rafaga mas corta que los que se encuentran ejecutando
-
--Caso afirmativo:
-busco cpu con proceso con MAYOR TIEMPO RESTANTE
-desalojo su proceso
-planifica el nuevo proceso
-*/
-void* manejar_interrupciones_por_srt()
-{
-	return NULL;
 }
 
 /*

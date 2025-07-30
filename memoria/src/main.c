@@ -11,9 +11,9 @@
 // prototipos de funciones
 // -------------------------------------------------------
 
-void crear_logger_memoria(void);
 void crear_config_memoria(void);
 void extraer_parametros_memoria(void);
+void crear_logger_memoria(void);
 
 /*------------------------Mauri------------------------*/
 
@@ -54,10 +54,11 @@ void actualizar_contenido_frame(t_package*, int);
 // Funcion principal
 // -------------------------------------------------------
 
-int main(){
-	crear_logger_memoria();
+int main()
+{
     crear_config_memoria();
     extraer_parametros_memoria();
+    crear_logger_memoria();
 
 	log_info(logger_memoria, "Inicio de Memoria.");
     lista_de_pids = list_create();
@@ -115,16 +116,9 @@ int main(){
 // Cuerpo de funciones auxiliares (memoria_utils.c)
 // -------------------------------------------------------
 
-void crear_logger_memoria(){
-    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_TRACE)) == NULL){
-        printf("Error. No se pudo crear el logger.");
-        abort();
-    }
-}
-
 void crear_config_memoria(){
     if((config_memoria = config_create("./memoria.config")) == NULL){ // ejecutar desde /src.
-        log_error(logger_memoria, "Error. No se pudo crear el config.");
+        printf("Error. No se pudo crear el config.");
         abort();
     }
 }
@@ -141,6 +135,13 @@ void extraer_parametros_memoria(){
     log_level = config_get_string_value(config_memoria, "LOG_LEVEL");
     dump_path = config_get_string_value(config_memoria, "DUMP_PATH");
     path_instrucciones = config_get_string_value(config_memoria, "PATH_INSTRUCCIONES");
+}
+
+void crear_logger_memoria(){
+    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, log_level_from_string(log_level))) == NULL){
+        printf("Error. No se pudo crear el logger.");
+        abort();
+    }
 }
 
 /*------------------------Mauri------------------------*/

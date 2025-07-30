@@ -106,7 +106,7 @@ t_pcb* buscar_proceso_por_pid(uint32_t pid){
 //Envio un proceso serializado con pid, ruta de archivo y tamanio a memoria. Memoria me responde en el return si puede crear el proceso o no
 op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear){
     
-    log_trace(logger_kernel, "Conectando con memoria para solicitar creación del proceso (%d).", proceso_a_crear->pid);
+    log_trace(logger_kernel, "Conectando con Memoria para crear proceso (%d).", proceso_a_crear->pid);
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
 

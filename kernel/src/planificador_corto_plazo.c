@@ -5,11 +5,13 @@
 pthread_t thr_ejecucion_por_cpu;
 t_list* lista_hilos_ejecucion = NULL;
 
-int iniciar_planificador_corto_plazo(struct_parametros_planificador_corto_plazo* parametros)
+int desalojos_por_SRT = 0;
+
+int iniciar_planificador_corto_plazo(char* algoritmo_CP)
 {
-    if(strcmp(algoritmo_corto_plazo, "FIFO") == 0) 
+    if(strcmp(algoritmo_CP, "FIFO") == 0) 
     {
-        int res_pthread_create = pthread_create(&thr_corto_plazo, 0, iniciar_plani_CP_FIFO, (void*)parametros);
+        int res_pthread_create = pthread_create(&thr_corto_plazo, 0, iniciar_plani_CP_FIFO, (void*)algoritmo_CP);
         if(res_pthread_create != 0)
         {
             log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_pthread_create));
@@ -17,9 +19,9 @@ int iniciar_planificador_corto_plazo(struct_parametros_planificador_corto_plazo*
         }
         return 0;
     } 
-    if(strcmp(algoritmo_corto_plazo, "SJF") == 0) 
+    if(strcmp(algoritmo_CP, "SJF") == 0) 
     {
-        int res_pthread_create = pthread_create(&thr_corto_plazo, 0, iniciar_plani_CP_SJF, (void*)parametros);
+        int res_pthread_create = pthread_create(&thr_corto_plazo, 0, iniciar_plani_CP_SJF, (void*)algoritmo_CP);
         if(res_pthread_create != 0)
         {
             log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_pthread_create));
@@ -27,9 +29,9 @@ int iniciar_planificador_corto_plazo(struct_parametros_planificador_corto_plazo*
         }
         return 0;
     } 
-    if(strcmp(algoritmo_corto_plazo, "SRT") == 0) 
+    if(strcmp(algoritmo_CP, "SRT") == 0) 
     {
-        int res_pthread_create = pthread_create(&thr_corto_plazo, 0, iniciar_plani_CP_SRT, (void*)parametros);
+        int res_pthread_create = pthread_create(&thr_corto_plazo, 0, iniciar_plani_CP_SRT, (void*)algoritmo_CP);
         if(res_pthread_create != 0)
         {
             log_error(logger_kernel, "Error de pthread_create() (%s).", strerror(res_pthread_create));
@@ -41,14 +43,14 @@ int iniciar_planificador_corto_plazo(struct_parametros_planificador_corto_plazo*
     return -1;
 }
 
-void* iniciar_plani_CP_FIFO(void* parametros_a_castear)
+void* iniciar_plani_CP_FIFO(void* arg)
 {
-    struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
-    log_debug(logger_kernel, "Esperando nuevos procesos en READY. Algoritmo de planificacion: %s.", parametros->algoritmo);
+    char* algoritmo_CP = (char*)arg;
+    log_debug(logger_kernel, "Esperando nuevos procesos en READY. Algoritmo de planificacion: %s.", algoritmo_CP);
     while(1)
     {
         sem_wait(&sem_nuevo_proceso_en_ready); // AHORA ES UN NUEVO SOLO SEMAFORO: HAY NUEVO PROCESO EN READY O SE LIBERÓ UNA CPU.
-        log_warning(logger_kernel, "Ejecutando planificador de corto plazo.");
+        log_debug(logger_kernel, "Ejecutando planificador de corto plazo.");
 
         //Pregunto si hay cpus libres
 		pthread_mutex_lock(&mutex_cpu_disponible);
@@ -76,7 +78,7 @@ void* iniciar_plani_CP_FIFO(void* parametros_a_castear)
 
             // actualizo metricas de EXEC y lo encolo.
             proceso->temporizador_exec = temporal_create();
-            encolar_en_exec(proceso, parametros->logger); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
+            encolar_en_exec(proceso, logger_kernel); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
             proceso->metrica_veces_en_exec++;
             
             // seteo parametros para ejecutar.
@@ -84,7 +86,7 @@ void* iniciar_plani_CP_FIFO(void* parametros_a_castear)
             parametros_ejecutar_proceso->cpu = cpu;
             parametros_ejecutar_proceso->cpu_interrupt = cpu_interrupt;
             parametros_ejecutar_proceso->proceso = proceso;
-            parametros_ejecutar_proceso->logger = parametros->logger;
+            parametros_ejecutar_proceso->logger = logger_kernel;
 
             // actualizo CPU (la quito de disponibles).
             pthread_mutex_lock(&mutex_cpu_disponible);
@@ -104,14 +106,14 @@ void* iniciar_plani_CP_FIFO(void* parametros_a_castear)
     return NULL;
 }
 
-void* iniciar_plani_CP_SJF(void* parametros_a_castear)
+void* iniciar_plani_CP_SJF(void* arg)
 {
-    struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
-    log_debug(logger_kernel, "Esperando nuevos procesos en READY. Algoritmo de planificacion: %s.", parametros->algoritmo);
+    char* algoritmo_CP = (char*)arg;
+    log_debug(logger_kernel, "Esperando nuevos procesos en READY. Algoritmo de planificacion: %s.", algoritmo_CP);
     while(1)
     {
         sem_wait(&sem_nuevo_proceso_en_ready); // AHORA ES UN NUEVO SOLO SEMAFORO: HAY NUEVO PROCESO EN READY O SE LIBERÓ UNA CPU.
-        log_warning(logger_kernel, "Ejecutando planificador de corto plazo.");
+        log_debug(logger_kernel, "Ejecutando planificador de corto plazo.");
 
         //Pregunto si hay cpus libres
 		pthread_mutex_lock(&mutex_cpu_disponible);
@@ -139,7 +141,7 @@ void* iniciar_plani_CP_SJF(void* parametros_a_castear)
 
             // actualizo metricas de EXEC y lo encolo.
             proceso->temporizador_exec = temporal_create();
-            encolar_en_exec(proceso, parametros->logger); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
+            encolar_en_exec(proceso, logger_kernel); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
             proceso->metrica_veces_en_exec++;
             
             // seteo parametros para ejecutar.
@@ -147,7 +149,7 @@ void* iniciar_plani_CP_SJF(void* parametros_a_castear)
             parametros_ejecutar_proceso->cpu = cpu;
             parametros_ejecutar_proceso->cpu_interrupt = cpu_interrupt;
             parametros_ejecutar_proceso->proceso = proceso;
-            parametros_ejecutar_proceso->logger = parametros->logger;
+            parametros_ejecutar_proceso->logger = logger_kernel;
 
             // actualizo CPU (la quito de disponibles).
             pthread_mutex_lock(&mutex_cpu_disponible);
@@ -167,14 +169,14 @@ void* iniciar_plani_CP_SJF(void* parametros_a_castear)
     return NULL;
 }
 
-void* iniciar_plani_CP_SRT(void* parametros_a_castear)
+void* iniciar_plani_CP_SRT(void* arg)
 {
-    struct_parametros_planificador_corto_plazo* parametros = (struct_parametros_planificador_corto_plazo*)parametros_a_castear;
-    log_debug(logger_kernel, "Esperando nuevos procesos en READY. Algoritmo de planificacion: %s.", parametros->algoritmo);
+    char* algoritmo_CP = (char*)arg;
+    log_debug(logger_kernel, "Esperando nuevos procesos en READY. Algoritmo de planificacion: %s.", algoritmo_CP);
     while(1)
     {
         sem_wait(&sem_nuevo_proceso_en_ready); // AHORA ES UN NUEVO SOLO SEMAFORO: HAY NUEVO PROCESO EN READY O SE LIBERÓ UNA CPU.
-        log_warning(logger_kernel, "Ejecutando planificador de corto plazo.");
+        log_debug(logger_kernel, "Ejecutando planificador de corto plazo.");
 
         //Pregunto si hay cpus libres
 		pthread_mutex_lock(&mutex_cpu_disponible);
@@ -202,7 +204,7 @@ void* iniciar_plani_CP_SRT(void* parametros_a_castear)
 
             // actualizo metricas de EXEC y lo encolo.
             proceso->temporizador_exec = temporal_create();
-            encolar_en_exec(proceso, parametros->logger); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
+            encolar_en_exec(proceso, logger_kernel); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
             proceso->metrica_veces_en_exec++;
             
             // seteo parametros para ejecutar.
@@ -210,7 +212,7 @@ void* iniciar_plani_CP_SRT(void* parametros_a_castear)
             parametros_ejecutar_proceso->cpu = cpu;
             parametros_ejecutar_proceso->cpu_interrupt = cpu_interrupt;
             parametros_ejecutar_proceso->proceso = proceso;
-            parametros_ejecutar_proceso->logger = parametros->logger;
+            parametros_ejecutar_proceso->logger = logger_kernel;
 
             // actualizo CPU (la quito de disponibles).
             pthread_mutex_lock(&mutex_cpu_disponible);
@@ -269,14 +271,16 @@ void* iniciar_plani_CP_SRT(void* parametros_a_castear)
             log_warning(logger_kernel, "El estimado de (%d) es MENOR que el restante de (%d). ENVIANDO INTERRUPCION SRT.", proceso->pid, candidato_desalojo->pid);
             enviar_interrupcion(candidato_desalojo->pid);
 
-            log_warning(logger_kernel, "Se envio la interrupcion. Esperando confirmacion de DESALOJO de CPU...");
+            log_debug(logger_kernel, "Se envio la interrupcion. Esperando confirmacion de DESALOJO de CPU...");
             sem_wait(&sem_cpu_disponible);
 
             // EN ESTE PUNTO, EL QUE VENIA EJECUTANDO YA FUE DESALOJADO. AHORA NO HAY NADIE EJECUTANDO Y PUEDO MANDAR EL OTRO.
             log_warning(logger_kernel, "FIN DESALOJO. CPU LISTA PARA EJECUTAR OTRO PROCESO (%d).", proceso->pid);
+            desalojos_por_SRT++;
+            log_debug(logger_kernel, "Desalojos por SRT: %d", desalojos_por_SRT);
 
             // busco la CPU libre.
-            log_warning(logger_kernel, "Buscando la CPU (conexion) que se acaba de liberar.");
+            log_debug(logger_kernel, "Buscando la CPU (conexion) que se acaba de liberar.");
             pthread_mutex_lock(&mutex_cpu_disponible);
             t_cpu_conexion* cpu = list_get(lista_cpus, 0); // OJO, PODRIAS ARMAR UNA FUNCION PARA BUSCAR LA QUE EFECTIVAMENTE ESTÉ LIBRE.
             pthread_mutex_unlock(&mutex_cpu_disponible);
@@ -285,14 +289,14 @@ void* iniciar_plani_CP_SRT(void* parametros_a_castear)
             log_trace(logger_kernel, "- socket: %d", cpu->socket);
             log_trace(logger_kernel, "- pid_proceso_ejecutando: %d", cpu->pid_proceso_ejecutando);
 
-            log_warning(logger_kernel, "Buscando la CPU (interrupt) por nombre.");
+            log_debug(logger_kernel, "Buscando la CPU (interrupt) por nombre.");
             t_cpu_conexion_interrupt* cpu_interrupt = encontrar_cpu_por_nombre(cpu->id);
 
             log_trace(logger_kernel, "- id: %s", cpu_interrupt->id);
             log_trace(logger_kernel, "- socket: %d", cpu_interrupt->socket_interrupt);
             log_trace(logger_kernel, "- pid_proceso_ejecutando: %d", cpu_interrupt->pid_proceso_ejecutando);
 
-            log_warning(logger_kernel, "Desencolando proceso de READY.");
+            log_debug(logger_kernel, "Desencolando proceso de READY.");
             desencolar_de_donde_este(proceso);
             // actualizo metricas de READY (ya fue desencolado).
             temporal_stop(proceso->temporizador_ready);
@@ -301,7 +305,7 @@ void* iniciar_plani_CP_SRT(void* parametros_a_castear)
 
             // actualizo metricas de EXEC y lo encolo.
             proceso->temporizador_exec = temporal_create();
-            encolar_en_exec(proceso, parametros->logger); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
+            encolar_en_exec(proceso, logger_kernel); //necesito que sea una lista para poder comparar todos aquellos procesos ejecutando en el algortimo srt
             proceso->metrica_veces_en_exec++;
             
             // seteo parametros para ejecutar.
@@ -309,7 +313,7 @@ void* iniciar_plani_CP_SRT(void* parametros_a_castear)
             parametros_ejecutar_proceso->cpu = cpu;
             parametros_ejecutar_proceso->cpu_interrupt = cpu_interrupt;
             parametros_ejecutar_proceso->proceso = proceso;
-            parametros_ejecutar_proceso->logger = parametros->logger;
+            parametros_ejecutar_proceso->logger = logger_kernel;
 
             // actualizo CPU (la quito de disponibles).
             pthread_mutex_lock(&mutex_cpu_disponible);
@@ -332,7 +336,7 @@ t_pcb* planificar_READY_con_FIFO()
 {
     if(list_is_empty(cola_ready))
     {
-        log_warning(logger_kernel, "No hay procesos en cola de READY.");
+        log_debug(logger_kernel, "No hay procesos en cola de READY.");
         return NULL;
     }
     else if(list_size(cola_ready) == 1)
@@ -364,7 +368,7 @@ t_pcb* planificar_READY_con_SJF()
 {
     if(list_is_empty(cola_ready))
     {
-        log_warning(logger_kernel, "No hay procesos en cola de READY.");
+        log_debug(logger_kernel, "No hay procesos en cola de READY.");
         return NULL;
     }
     else if(list_size(cola_ready) == 1)
@@ -404,7 +408,7 @@ t_pcb* planificar_READY_con_SRT()
 {
     if(list_is_empty(cola_ready))
     {
-        log_warning(logger_kernel, "No hay procesos en cola de READY.");
+        log_debug(logger_kernel, "No hay procesos en cola de READY.");
         return NULL;
     }
     else if(list_size(cola_ready) == 1)
@@ -525,7 +529,7 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
                 desalojar(parametros->logger, parametros->proceso->pid);
                 cargar_cpu_disponible(parametros->cpu);
-                sem_post(&sem_nuevo_proceso_en_ready);
+                sem_post(&sem_nuevo_proceso_en_ready); // ojo que esto no sé si anda...
             }
             break;
 
@@ -541,10 +545,9 @@ void* ejecutar_proceso(void* parametros_a_castear){
 
             desalojar(parametros->logger, parametros->proceso->pid);
 
-            log_warning(logger_kernel, "Cargando CPU disponible.");
+            log_debug(logger_kernel, "Cargando CPU disponible.");
             cargar_cpu_disponible(parametros->cpu);
             sem_post(&sem_cpu_disponible);
-            //sem_post(&sem_nuevo_proceso_en_ready);
             break;
 
         case M_DUMP_MEMORY:
@@ -608,9 +611,7 @@ void atender_syscall_IO(char* ID_dispositivo, int tiempo_de_uso, int pid)
         return;
     }
     detener_timer_y_actualizar_estimacion(proceso);
-    log_debug(logger_kernel, "Al proceso (%d) que solicitó IO se le asigno el disp de socket %d.", pid, disp->fd_conexion); // para debug.
     t_peticion_IO* peticion = crear_peticion_IO(disp->ID, disp->fd_conexion, tiempo_de_uso, pid);
-    imprimir_peticion(peticion); // debug.
     switch(disp->estado)
     {
         case LIBRE:
@@ -649,7 +650,7 @@ void finalizar_proceso(t_log* logger, int pid)
         log_error(logger, "No se encontro ningun proceso en el sistema con ese PID.");
         return;
     }
-    log_trace(logger_kernel, "Iniciando comunicacion con Memoria.");
+    log_trace(logger_kernel, "Conectando con Memoria para finalizar proceso (%d).", proceso->pid);
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger);
 
@@ -725,11 +726,11 @@ void dump_memory(t_log* logger, int pid){
 }
 
 
-void* atender_syscall_dump(void* parametros_a_castear){
-
+void* atender_syscall_dump(void* parametros_a_castear)
+{
     struct_parametros_dumpear_proceso* parametros = (struct_parametros_dumpear_proceso*)parametros_a_castear;
 
-    log_trace(parametros->logger, "Iniciando comunicacion con Memoria.");
+    log_trace(parametros->logger, "Conectando con Memoria para dumpear proceso (%d).", parametros->proceso->pid);
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, parametros->logger);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, parametros->logger);
 
@@ -774,7 +775,7 @@ void* atender_syscall_dump(void* parametros_a_castear){
 
 void desalojar(t_log* logger, int pid)
 {
-    log_warning(logger_kernel, "Buscando proceso por PID y desencolando de donde esté.");
+    log_debug(logger_kernel, "Buscando proceso por PID y desencolando de donde esté.");
     t_pcb* proceso = buscar_proceso_por_pid(pid);
     desencolar_de_donde_este(proceso); //Igual a desencolar de exec
 
@@ -782,7 +783,7 @@ void desalojar(t_log* logger, int pid)
     proceso->metrica_tiempo_en_exec += temporal_gettime(proceso->temporizador_exec);
     temporal_destroy(proceso->temporizador_exec);
 
-    log_warning(logger_kernel, "Encolando en READY con temporals y metricas.");
+    log_debug(logger_kernel, "Encolando en READY con temporals y metricas.");
     log_info(logger, "## (%d) Pasa del estado %s al estado READY", proceso->pid, obtener_estado_proceso(proceso->estado));
     proceso->estado = READY;
     proceso->temporizador_ready = temporal_create();

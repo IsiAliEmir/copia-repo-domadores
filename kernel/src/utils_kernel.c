@@ -18,22 +18,13 @@ char* log_level = NULL;
 
 void iniciar_programa(int argc)
 {
-    crear_logger_kernel();
     crear_config_kernel();
     extraer_parametros_kernel();
+    crear_logger_kernel();
     if(argc != 3)
     {
-        log_error(logger_kernel, "Debe ingresar nombre y tamaño del archivo de pseudocodigo inicial como parametros de entrada.");
+        log_error(logger_kernel, "Se debe ingresar nombre y tamaño del archivo de pseudocodigo inicial como parametros de entrada.");
         finalizar_programa(EXIT_FAILURE);
-    }
-}
-
-void crear_logger_kernel()
-{
-    if((logger_kernel = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_TRACE)) == NULL)
-    {
-        printf("Error. No se pudo crear el logger.");
-        exit(EXIT_FAILURE);
     }
 }
 
@@ -41,8 +32,7 @@ void crear_config_kernel()
 {
     if((config_kernel = config_create("./kernel.config")) == NULL) // ejecutar desde /src.
     {
-        log_error(logger_kernel, "Error. No se pudo crear el config.");
-        log_destroy(logger_kernel);
+        printf("Error. No se pudo crear el config.");
         exit(EXIT_FAILURE);
     }
 }
@@ -62,10 +52,19 @@ void extraer_parametros_kernel()
     log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
 }
 
+void crear_logger_kernel()
+{
+    if((logger_kernel = log_create("kernel.log", "KERNEL", true, log_level_from_string(log_level))) == NULL)
+    {
+        printf("Error. No se pudo crear el logger.");
+        exit(EXIT_FAILURE);
+    }
+}
+
 void finalizar_programa(int status)
 {
-    log_info(logger_kernel, "Fin del programa.");
-	config_destroy(config_kernel);
+    log_warning(logger_kernel, "Finalizando Kernel.");
 	log_destroy(logger_kernel);
+    config_destroy(config_kernel);
 	exit(status);
 }

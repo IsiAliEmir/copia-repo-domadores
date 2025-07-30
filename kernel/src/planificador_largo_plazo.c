@@ -19,8 +19,10 @@ bool es_de_menor_tamanio(void* pcb1, void* pcb2){
 
 /*--Refactor Mejor del Algoritmo de Largo PLazo--*/
 
-void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
+void* ejecutar_planificador_largo_plazo(void* parametros_a_castear)
+{
     struct_parametros_planificador_largo_plazo* parametros = (struct_parametros_planificador_largo_plazo*)parametros_a_castear;
+    log_debug(logger_kernel, "Esperando nuevos procesos en NEW. Algoritmo de planificacion: %s.", parametros->algoritmo);
    
     while (1){
         sem_wait(&sem_nuevo_proceso_o_finalizado);
@@ -263,7 +265,7 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
 
 op_code pedir_des_swapear_proceso_en_memoria(t_pcb* pcb){
 
-    log_trace(logger_kernel, "Conectando con memoria para solicitar deswapear (%d).", pcb->pid); //logger_kernel
+    log_trace(logger_kernel, "Conectando con Memoria para deswapear proceso (%d).", pcb->pid); //logger_kernel
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
 

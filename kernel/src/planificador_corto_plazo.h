@@ -11,6 +11,8 @@ extern t_list* lista_hilos_ejecucion;
 extern t_list* lista_cpus;
 extern t_list* lista_cpus_interrupt;
 
+extern int desalojos_por_SRT;
+
 typedef struct{
     char* algoritmo;
     t_log* logger;
@@ -28,7 +30,7 @@ typedef struct{
     t_log* logger;
 } struct_parametros_dumpear_proceso;
 
-int iniciar_planificador_corto_plazo(struct_parametros_planificador_corto_plazo*);
+int iniciar_planificador_corto_plazo(char*);
 void* iniciar_plani_CP_FIFO(void*);
 void* iniciar_plani_CP_SJF(void*);
 void* iniciar_plani_CP_SRT(void*);
