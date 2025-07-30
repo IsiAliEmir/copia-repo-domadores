@@ -3,6 +3,7 @@
 
 #include <utils/utils.h>
 #include <commons/bitarray.h>
+#include "ciclo_de_instrucciones.h"
 
 extern t_log* logger_cpu;
 extern t_config* config_cpu;
@@ -38,5 +39,8 @@ extern t_bitarray* bitmap_cache; //= NULL;
 extern pthread_t thr_recibir_interrupciones;
 extern t_list* paquetes_interrupt;
 extern int flag_global_interrupt;
+
+extern pthread_mutex_t mutex_hay_interrupt_srt_pendiente;
+extern bool hay_interrupt_srt_pendiente;
 
 #endif /* UTILS_CPU_H_ */

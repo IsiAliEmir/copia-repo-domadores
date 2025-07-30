@@ -20,7 +20,6 @@ pthread_t thr_corto_plazo;
 
 void* comenzar_servidor_kernel_dispatch();
 void* comenzar_servidor_kernel_interrupt();
-void enviar_interrupcion(int);//,int)
 void* manejar_interrupciones_por_srt();
 void detach_hilo_ejecucion(void*);
 
@@ -50,7 +49,6 @@ int main(int argc, char* argv[])
 	sem_init(&sem_nuevo_proceso_o_finalizado, 0, 0);
 	sem_init(&sem_nuevo_proceso_en_ready, 0, 0);
 	sem_init(&sem_cpu_disponible, 0, 0);
-	if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_init(&sem_check_srt, 0, 0); }
 
     cola_new = list_create();
 	cola_susp_ready = list_create();
@@ -90,7 +88,11 @@ int main(int argc, char* argv[])
 			finalizar_programa(EXIT_FAILURE);
 		}
 		log_trace(logger_kernel, "Iniciando planificador de corto plazo.");
-		pthread_create(&thr_corto_plazo, 0, ejecutar_planificador_corto_plazo, (void*)p_corto_parametros);
+		if(iniciar_planificador_corto_plazo(p_corto_parametros))
+		{
+			log_error(logger_kernel, "No se pudo iniciar el planificador de corto plazo.");
+			finalizar_programa(EXIT_FAILURE);
+		}
 
 	// finalizar_planificadores()
 		pthread_join(thr_largo_plazo, NULL);
@@ -149,7 +151,7 @@ void* comenzar_servidor_kernel_dispatch(){
 			list_add(lista_cpus, cpu);
 			pthread_mutex_unlock(&mutex_cpu_disponible);
 
-			sem_post(&sem_cpu_disponible);
+			sem_post(&sem_nuevo_proceso_en_ready);
 			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto DISPATCH.", cpu->id, cpu->socket);
 
 			eliminar_paquete(paquete_id_cpu_dispatch);
@@ -222,69 +224,6 @@ void* comenzar_servidor_kernel_interrupt(){
     pthread_exit(0);
 }
 
-void enviar_interrupcion(int proceso_a_desalojar_pid){ // esta función encuentra la CPU con el PID ejecutando y le dice que desaloje
-	t_cpu_conexion_interrupt* cpu_a_interrumpir  = encontrar_cpu_por_pid(proceso_a_desalojar_pid);
-	t_package* notificacion_interrupcion = crear_paquete(RECIBIR_INTERRUPCION, buffer_vacio());
-    enviar_paquete(notificacion_interrupcion, cpu_a_interrumpir->socket_interrupt);
-    eliminar_paquete(notificacion_interrupcion);
-}
-
-void* manejar_interrupciones_por_srt(){
-	while(1){
-		sem_wait(&sem_check_srt);
-
-		//Pregunto si hay cpus libres
-		pthread_mutex_lock(&mutex_cpu_disponible);
-		bool hay_cpu_libre = !list_is_empty(lista_cpus);
-		pthread_mutex_unlock(&mutex_cpu_disponible);
-
-		if(hay_cpu_libre){ continue; }
-
-		//Nota: Por que estaria vacia la lista?
-		pthread_mutex_lock(&mutex_ready);
-		if(list_is_empty(cola_ready)){
-			pthread_mutex_unlock(&mutex_ready);
-			continue;
-		}
-		t_pcb* ultimo_proceso = list_get(cola_ready, list_size(cola_ready) - 1);
-		pthread_mutex_unlock(&mutex_ready);
-		
-		//- Obtengo de la lista exec el proceso con mayor tiempo de rafaga y luego comparo si el ultimo proceso tiene menor tiempo a ese
-		pthread_mutex_lock(&mutex_exec);
-		t_pcb* candidato_desalojo = NULL;
-		long mayor_tiempo_restante = -1;
-
-		for(int i = 0; i < list_size(cola_exec); i++){
-			t_pcb* proceso_ejecutando = list_get(cola_exec, i);
-
-			long tiempo_ejecutado = temporal_gettime(proceso_ejecutando->temporizador_exec_sjf);
-			long restante = proceso_ejecutando->estimacion_actual - tiempo_ejecutado;
-			log_warning(logger_kernel, "REPLANIFICANDO CON SRT...");
-			log_warning(logger_kernel, "- tiempo ejecutado del proceso en ejecucion: %ld ms.", tiempo_ejecutado);
-			log_warning(logger_kernel, "- tiempo restante estimado: %ld ms.", restante);
-
-			if(restante > mayor_tiempo_restante){
-				mayor_tiempo_restante = restante;
-				candidato_desalojo = proceso_ejecutando;
-			}
-		}
-		pthread_mutex_unlock(&mutex_exec);
-
-		/*
-		if(candidato_desalojo == NULL){
-			continue;
-		}
-		*/
-
-		if (ultimo_proceso->estimacion_actual < mayor_tiempo_restante && candidato_desalojo != NULL){
-			log_warning(logger_kernel, "Hay un proceso en READY con menor rafaga: ENVIANDO INTERRUPCION PARA DESALOJO.");
-			enviar_interrupcion(candidato_desalojo->pid); //envio proceso a desalojar para buscar esa cpu y le envio el pid del nuevo proceso (se supone que es el ultimo de la lista)
-		}
-		else
-			log_warning(logger_kernel, "No hay procesos en READY con menor rafaga que el actual en ejecucion. No se desaloja.");
-	}
-}
-
 /*Orden:
 -Ingresa proceso en cola ready Y no hay cpus libres
 -Se procede a evaluar si ese proceso tiene rafaga mas corta que los que se encuentran ejecutando
@@ -294,7 +233,10 @@ busco cpu con proceso con MAYOR TIEMPO RESTANTE
 desalojo su proceso
 planifica el nuevo proceso
 */
-
+void* manejar_interrupciones_por_srt()
+{
+	return NULL;
+}
 
 /*
 pthread_create(&thr_ejecucion_por_cpu, 0, ejecutar_proceso, (void*)parametros_ejecutar_proceso);
@@ -304,7 +246,6 @@ pthread_t* hilo_ptr = malloc(sizeof(pthread_t));
 *hilo_ptr = thr_ejecucion_por_cpu;
 list_add(lista_hilos_ejecucion, hilo_ptr);
 */
-
 
 void detach_hilo_ejecucion(void* elemento){
     pthread_t* hilo = (pthread_t*)elemento;

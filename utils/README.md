@@ -67,15 +67,4 @@ KERNEL:
 
 Memory leak salvable?
 
-2) Yo siempre hago en este orden
-
-sem_post(&sem_nuevo_proceso_en_ready);
-if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
-
-Vos en atender_mensajes_IO(), en el caso de que no sea susp blocked, haces primero
-if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); } (esta dentro de desbloquear_por_fin_de_IO())
-
-y luego
-sem_post(&sem_nuevo_proceso_en_ready); 
-
 

@@ -100,6 +100,8 @@ int main(int argc, char* argv[]){
     pthread_create(&thr_recibir_interrupciones, 0, escuchar_interrupciones_de_kernel, NULL);
     pthread_detach(thr_recibir_interrupciones);
     
+    pthread_mutex_init(&mutex_hay_interrupt_srt_pendiente, 0);
+    
     // -------------------------------------------------------
     // Ciclo de instrucciones
     // -------------------------------------------------------
@@ -137,7 +139,7 @@ int main(int argc, char* argv[]){
             decode(logger_cpu, cpu, fd_conexion_memoria);
             execute(logger_cpu, cpu, fd_conexion_memoria);
             check_interrupt(logger_cpu, cpu);
-
+            
             if (cpu->flag_desalojo == 0){
                 cpu->instruccion_tipo = UNKNOWN_INSTRUCTION;
                 free(cpu->instruccion);
@@ -157,7 +159,11 @@ int main(int argc, char* argv[]){
         }
 
         //Si existe un motivo de desalojo, comunico a kernel para que tome el control
-        if((cpu->motivo_desalojo != CONTINUE && cpu->flag_desalojo == 1) || (cpu->motivo_desalojo == M_INTERRUPT)){
+        if((cpu->motivo_desalojo != CONTINUE && cpu->flag_desalojo == 1) || (cpu->motivo_desalojo == M_INTERRUPT))
+        {
+            pthread_mutex_lock(&mutex_hay_interrupt_srt_pendiente);
+            hay_interrupt_srt_pendiente = false;
+            pthread_mutex_unlock(&mutex_hay_interrupt_srt_pendiente);
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
             limpiar_contexto_cpu(cpu);
         }
@@ -218,22 +224,23 @@ void recibir_info_esquema_memoria(int socket_memoria){
 void* escuchar_interrupciones_de_kernel(void* args){
     bool error = false;
     while(!error){
-        
         t_package* paquete_interrupcion = recibir_paquete(fd_conexion_kernel_interrupt);
         switch(paquete_interrupcion->codigo_operacion){
             case RECIBIR_INTERRUPCION:
                 flag_global_interrupt = 1;
+                pthread_mutex_lock(&mutex_hay_interrupt_srt_pendiente);
+                hay_interrupt_srt_pendiente = true;
+                pthread_mutex_unlock(&mutex_hay_interrupt_srt_pendiente);
+                log_warning(logger_cpu, "Hay interrupcion SRT pendiente (kernel esta esperando confirmacion).");
                 break;
             default:
                 error = true;
                 break;
         }
-
         eliminar_paquete(paquete_interrupcion);
     }
     return NULL;
 }
-
 
 //TODO: ordenar en cache y tlb.c
 

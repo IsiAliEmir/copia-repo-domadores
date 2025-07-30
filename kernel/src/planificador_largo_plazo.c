@@ -55,7 +55,6 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                     pthread_mutex_unlock(&mutex_ready);
 
                     sem_post(&sem_nuevo_proceso_en_ready);
-                    if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
                     //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
                 } else {
@@ -96,7 +95,6 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear){
                         pthread_mutex_unlock(&mutex_ready);
 
                         sem_post(&sem_nuevo_proceso_en_ready);
-                        if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
                         //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
                     //} else if(pedir_des_swapear_proceso_en_memoria(pcb) == SIZE_ERROR){
@@ -152,7 +150,6 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_nuevo_proceso_en_ready);
-            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
         } else { return SIZE_ERROR; }
 
@@ -180,7 +177,6 @@ op_code planificar_largo_plazo_con_fifo(t_log* logger, t_list* cola, pthread_mut
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_nuevo_proceso_en_ready);
-            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
         } else { return SIZE_ERROR; }
 
@@ -226,7 +222,6 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_nuevo_proceso_en_ready);
-            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
         
         } else { return SIZE_ERROR; }
 
@@ -254,7 +249,6 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_nuevo_proceso_en_ready);
-            if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
         
         } else { return SIZE_ERROR; }
 
@@ -269,7 +263,7 @@ op_code planificar_largo_plazo_con_pmcp(t_log* logger, t_list* cola, pthread_mut
 
 op_code pedir_des_swapear_proceso_en_memoria(t_pcb* pcb){
 
-    log_trace(logger_kernel, "Inicio de comunicacion con Memoria."); //logger_kernel
+    log_trace(logger_kernel, "Conectando con memoria para solicitar deswapear (%d).", pcb->pid); //logger_kernel
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
 
@@ -279,7 +273,7 @@ op_code pedir_des_swapear_proceso_en_memoria(t_pcb* pcb){
     enviar_paquete(paquete_peticion, fd_conexion_memoria);
     eliminar_paquete(paquete_peticion);
 
-    //Memoria de acuerdo a si hubo espacio disponible o no, me responde SUCESS o SIZE_ERROR
+    //Memoria de acuerdo a si hubo espacio disponible o no, me responde SUCCESS o SIZE_ERROR
     t_package* paquete_respuesta = recibir_paquete(fd_conexion_memoria);
     op_code respuesta = paquete_respuesta->codigo_operacion;
     eliminar_paquete(paquete_respuesta);

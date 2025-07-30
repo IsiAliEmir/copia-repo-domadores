@@ -795,21 +795,25 @@ void limpiar_contexto_cpu(t_contexto_cpu* cpu){
 }
 
 
-void check_interrupt(t_log* logger, t_contexto_cpu* cpu){
-    if(flag_global_interrupt == 1){
-        //syscall
-        if(cpu->flag_desalojo == 1){
-            if(cpu->motivo_desalojo == M_INIT_PROC){
+void check_interrupt(t_log* logger, t_contexto_cpu* cpu)
+{
+    if(flag_global_interrupt == 1)
+    {
+        if(cpu->flag_desalojo == 1) //syscall
+        {
+            if(cpu->motivo_desalojo == M_INIT_PROC)
+            {
                 cpu->flag_interrupt_srt = 1;
                 log_info(logger, "Registrada interrupción SRT secundaria tras M_INIT_PROC.");
-            } else{
+            } 
+            else
+            {
                 cpu->flag_interrupt_srt = 0;
                 log_info(logger, "Registrada interrupción ignorada tras cualquier syscall ya desalojante.");
             }
         }
-
-        //no syscall
-        else{
+        else //no syscall
+        {
             cpu->flag_interrupt_srt = 1;
             cpu->motivo_desalojo = M_INTERRUPT;
             log_info(logger, "Registrada interrupción tras haber ejecutado una instruccion no privilegiada.");

@@ -34,3 +34,6 @@ t_bitarray* bitmap_cache; //= NULL;
 pthread_t thr_recibir_interrupciones;
 t_list* paquetes_interrupt = NULL;
 int flag_global_interrupt;
+
+pthread_mutex_t mutex_hay_interrupt_srt_pendiente;
+bool hay_interrupt_srt_pendiente = false;

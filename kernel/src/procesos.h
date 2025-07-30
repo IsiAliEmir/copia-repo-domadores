@@ -61,7 +61,7 @@ typedef struct{
     int metrica_veces_en_exit; //?
 
     t_temporal* temporizador_exec_sjf;
-    double estimacion_actual;
+    long estimacion_actual;
 } t_pcb;
 
 extern int pid_counter;
@@ -90,7 +90,6 @@ extern sem_t sem_nuevo_proceso_o_finalizado;
 extern sem_t sem_nuevo_proceso_en_ready;
 extern sem_t sem_nuevo_proceso_bloqueado;
 extern sem_t sem_cpu_disponible;
-extern sem_t sem_check_srt;
 
 t_pcb* crear_pcb(char*, int, t_log*);
 void liberar_pcb(t_pcb*);
@@ -110,12 +109,12 @@ void encolar_en_exec(t_pcb*, t_log*);
 void desencolar_de_donde_este(t_pcb*);
 void quitar_de_existentes_en_sistema(t_pcb*);
 
-bool iniciar_peticion_memoria(t_pcb*, int);
-
 void mostrar_cola_blocked(void);
 void mostrar_cola_ready(void);
+void mostrar_cola_ready_FIFO(void);
 void mostrar_existentes_en_sistema(void);
 void imprimir_proceso(void*);
-void imprimir_proceso_READY(void*);
+void imprimir_proceso_SJF(void*);
+void imprimir_proceso_FIFO(void*);
 
 #endif /* PROCESOS_H_ */

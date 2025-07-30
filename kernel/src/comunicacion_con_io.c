@@ -308,14 +308,12 @@ void* atender_mensajes_IO(void* arg)
                     log_debug(logger_kernel, "El proceso estaba en SUSP_BLOCKED.");
 					log_info(logger_kernel, "## (%d) finalizó IO y pasa a SUSP_READY.", proceso->pid);
 					desbloquear_por_fin_de_IO(proceso);
-					//imprimir_proceso(proceso); // debug.
 					sem_post(&nuevo_proceso_en_susp_ready); // avisa al plani de mediano plazo para que planifique (en realidad es el de largo).
                 }
                 else
                 {
                     log_info(logger_kernel, "## (%d) finalizó IO y pasa a READY.", proceso->pid);
 					desbloquear_por_fin_de_IO(proceso);
-                    //imprimir_proceso(proceso); // debug.
                     sem_post(&sem_nuevo_proceso_en_ready); // avisa al plani de corto plazo para que planifique.
                 }
                 if(list_is_empty(disp->PIDs_esperando))
@@ -354,7 +352,7 @@ void* atender_mensajes_IO(void* arg)
                 if((buscar_proceso_por_pid(disp->PID_ejecutando)) != NULL)
                 {
                     log_debug(logger_kernel, "El dispositivo tenia un proceso ejecutando. Finalizando proceso.");
-                    finalizar_proceso_modificado(logger_kernel, disp->PID_ejecutando);
+                    finalizar_proceso(logger_kernel, disp->PID_ejecutando);
                 }
                 if(!list_is_empty(disp->PIDs_esperando))
                 {
@@ -729,7 +727,7 @@ void finalizar_procesos_en_espera(t_dispositivo_IO* disp)
 	for(int i=0; i < list_size(disp->PIDs_esperando); i++)
 	{
 		int PID_a_finalizar = *(int*)list_get(disp->PIDs_esperando, i);
-		finalizar_proceso_modificado(logger_kernel, PID_a_finalizar);
+		finalizar_proceso(logger_kernel, PID_a_finalizar);
 	}
 }
 

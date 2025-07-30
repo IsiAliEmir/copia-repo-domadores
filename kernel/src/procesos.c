@@ -28,7 +28,6 @@ sem_t sem_nuevo_proceso_o_finalizado;
 sem_t sem_nuevo_proceso_en_ready;
 sem_t sem_nuevo_proceso_bloqueado;
 sem_t sem_cpu_disponible;
-sem_t sem_check_srt; //cada vez que ingresa un proceso a la cola ready y a la vez no hay cpus libres, se evalua si se desaloja o no de cpu
 
 //Cada proceso (pcb) debe ser un nodo ya que es lo que se aniade con list_add en cada lista
 t_pcb* crear_pcb(char* archivo, int tamanio, t_log* logger){
@@ -107,7 +106,7 @@ t_pcb* buscar_proceso_por_pid(uint32_t pid){
 //Envio un proceso serializado con pid, ruta de archivo y tamanio a memoria. Memoria me responde en el return si puede crear el proceso o no
 op_code pedir_crear_proceso_en_memoria(t_pcb* proceso_a_crear){
     
-    log_trace(logger_kernel, "Inicio de comunicacion con Memoria.");
+    log_trace(logger_kernel, "Conectando con memoria para solicitar creación del proceso (%d).", proceso_a_crear->pid);
 	int fd_conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_kernel);
     hs_client_to_module_valid(fd_conexion_memoria, HSKERNEL, HSMEMORIA, logger_kernel);
 
@@ -210,10 +209,7 @@ void encolar_en_ready(t_pcb* proceso)
     list_add(cola_ready, proceso);
     pthread_mutex_unlock(&mutex_ready);
 }
-//Log desacoplado
 // Nota: dejo el sem_post(&sem_nuevo_proceso_en_ready) desacoplado para mayor flexibilidad.
-//TODO
-//Cuidado, hacer tambien if(strcmp(algoritmo_corto_plazo, "SRT") == 0){ sem_post(&sem_check_srt); }
 
 void encolar_en_susp_ready(t_pcb* proceso)
 {
@@ -327,7 +323,18 @@ void mostrar_cola_ready()
 		return;
 	}
 	log_trace(logger_kernel, "Procesos en READY:");
-	list_iterate(cola_ready, imprimir_proceso_READY);
+	list_iterate(cola_ready, imprimir_proceso_SJF);
+}
+
+void mostrar_cola_ready_FIFO()
+{
+	if(list_is_empty(cola_ready))
+	{
+		log_trace(logger_kernel, "No hay procesos en READY.");
+		return;
+	}
+	log_trace(logger_kernel, "Procesos en READY:");
+	list_iterate(cola_ready, imprimir_proceso_FIFO);
 }
 
 void mostrar_cola_blocked()
@@ -365,7 +372,7 @@ void imprimir_proceso(void* ptr)
 	log_trace(logger_kernel, "----------------------------");
 }
 
-void imprimir_proceso_READY(void* ptr)
+void imprimir_proceso_SJF(void* ptr)
 {
 	t_pcb* proceso = (t_pcb*)ptr;
     if(!proceso)
@@ -374,6 +381,18 @@ void imprimir_proceso_READY(void* ptr)
         return;
     }
 	log_trace(logger_kernel, "- PID: %d", proceso->pid);
-    log_trace(logger_kernel, "- tiempo estimado de proxima rafaga: %f ms.", proceso->estimacion_actual);
+    log_trace(logger_kernel, "- tiempo estimado de proxima rafaga: %ld ms.", proceso->estimacion_actual);
 	log_trace(logger_kernel, "--------------------------------------------");
+}
+
+void imprimir_proceso_FIFO(void* ptr)
+{
+	t_pcb* proceso = (t_pcb*)ptr;
+    if(!proceso)
+    {
+        log_error(logger_kernel, "El proceso no existe.");
+        return;
+    }
+	log_trace(logger_kernel, "- PID: %d", proceso->pid);
+	log_trace(logger_kernel, "----------------------");
 }
