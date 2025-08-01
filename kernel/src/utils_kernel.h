@@ -19,12 +19,8 @@ extern int tiempo_suspension;
 extern char* log_level;
 
 extern pthread_t thr_largo_plazo;
-//extern pthread_t thr_mediano_plazo;
 extern pthread_t thr_corto_plazo;
 
-void iniciar_programa(int);
-void crear_logger_kernel(void);
-void crear_config_kernel(void);
 void extraer_parametros_kernel(void);
 void finalizar_programa(int);
 

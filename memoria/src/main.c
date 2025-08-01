@@ -7,16 +7,6 @@
 #include "esquema_paginacion_multinivel.h"
 #include <math.h> //ceil
 
-// -------------------------------------------------------
-// prototipos de funciones
-// -------------------------------------------------------
-
-void crear_config_memoria(void);
-void extraer_parametros_memoria(void);
-void crear_logger_memoria(void);
-
-/*------------------------Mauri------------------------*/
-
 int server_socket = -1; // Socket del servidor
 bool aceptar_clientes = true;
 
@@ -50,19 +40,31 @@ void actualizar_contenido_frame(t_package*, int);
 
 //void detach_hilo_ejecucion(void*);
 
-// -------------------------------------------------------
-// Funcion principal
-// -------------------------------------------------------
+// =============================================================================================================
 
-int main()
+int main(int argc, char* argv[])
 {
-    crear_config_memoria();
+    if(argc != 2)
+    {
+        printf("Error. Se debe ingresar ruta/nombre del archivo de config como parámetro de entrada.\n");
+        exit(EXIT_FAILURE);
+    }
+    if((config_memoria = config_create(argv[1])) == NULL) // ejecutar desde /src.
+    { 
+        printf("Error. No se pudo crear el config (no se encontró el archivo en el path especificado).\n");
+        exit(EXIT_FAILURE);
+    }
     extraer_parametros_memoria();
-    crear_logger_memoria();
 
+    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, log_level_from_string(log_level))) == NULL)
+    {
+        printf("Error. No se pudo crear el logger.\n");
+        exit(EXIT_FAILURE);
+    }
 	log_info(logger_memoria, "Inicio de Memoria.");
-    lista_de_pids = list_create();
 
+    lista_de_pids = list_create();
+    
 /*-- New: Paginacion Jerarquica Multi-nivel --*/
     memoria_fisica = calloc(tam_memoria, 1);
     //contador_frame_global = -1; //Sirve para que cuando se inicialize un proceso, la tabla final que apunte a memoria fisica pueda apuntar a frames numerados numerados
@@ -112,39 +114,8 @@ int main()
 	return EXIT_SUCCESS;
 }
 
-// -------------------------------------------------------
-// Cuerpo de funciones auxiliares (memoria_utils.c)
-// -------------------------------------------------------
+// =============================================================================================================
 
-void crear_config_memoria(){
-    if((config_memoria = config_create("./memoria.config")) == NULL){ // ejecutar desde /src.
-        printf("Error. No se pudo crear el config.");
-        abort();
-    }
-}
-
-void extraer_parametros_memoria(){
-    puerto_escucha = config_get_string_value(config_memoria, "PUERTO_ESCUCHA");
-    tam_memoria = config_get_int_value(config_memoria, "TAM_MEMORIA");
-    tam_pagina = config_get_int_value(config_memoria, "TAM_PAGINA");
-    entradas_por_tabla = config_get_int_value(config_memoria, "ENTRADAS_POR_TABLA");
-    cantidad_niveles = config_get_int_value(config_memoria, "CANTIDAD_NIVELES");
-    retardo_memoria = config_get_int_value(config_memoria, "RETARDO_MEMORIA");
-    path_swapfile = config_get_string_value(config_memoria, "PATH_SWAPFILE");
-    retardo_swap = config_get_int_value(config_memoria, "RETARDO_SWAP");
-    log_level = config_get_string_value(config_memoria, "LOG_LEVEL");
-    dump_path = config_get_string_value(config_memoria, "DUMP_PATH");
-    path_instrucciones = config_get_string_value(config_memoria, "PATH_INSTRUCCIONES");
-}
-
-void crear_logger_memoria(){
-    if((logger_memoria = log_create("memoria.log", "MEMORIA", true, log_level_from_string(log_level))) == NULL){
-        printf("Error. No se pudo crear el logger.");
-        abort();
-    }
-}
-
-/*------------------------Mauri------------------------*/
 void* comenzar_servidor_escucha(){
     server_socket = iniciar_servidor(puerto_escucha, logger_memoria); 
     if (server_socket == -1){

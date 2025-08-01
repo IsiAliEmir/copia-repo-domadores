@@ -3,12 +3,7 @@
 #include "ciclo_de_instrucciones.h"
 #include "utils_cpu.h"
 
-// -------------------------------------------------------
-// prototipos de funciones
-// -------------------------------------------------------
-
 void crear_logger_cpu(char*);
-void crear_config_cpu(void);
 void extraer_parametros_cpu(void);
 void recibir_info_esquema_memoria(int);
 void* escuchar_interrupciones_de_kernel(void*);
@@ -16,18 +11,22 @@ void* escuchar_interrupciones_de_kernel(void*);
 void eliminar_entradas_cache(t_log*, t_contexto_cpu*, int);
 void eliminar_entradas_tlb(t_contexto_cpu*);
 
-// -------------------------------------------------------
-// Programa principal (cpu_main.c)
-// -------------------------------------------------------
+// =============================================================================================================
 
 int main(int argc, char* argv[])
 {
-    if(argc != 2)
+    if(argc != 3)
     {
-        printf("Error. Se debe ingresar el ID de la CPU como parametro de entrada.\n");
+        printf("Error. Se deben ingresar como parametros de entrada:\n");
+		printf("- ID/nombre de la CPU.\n");
+		printf("- path/nombre del archivo de config.\n");
         exit(EXIT_FAILURE);
     }
-    crear_config_cpu();
+    if((config_cpu = config_create(argv[2])) == NULL) // ejecutar desde /src.
+    { 
+        printf("Error. No se pudo crear el config (no se encontró el archivo en el path especificado).\n");
+        exit(EXIT_FAILURE);
+    }
     extraer_parametros_cpu();
 
     char* id_cpu = argv[1];
@@ -183,37 +182,7 @@ int main(int argc, char* argv[])
     return 0;
 }
 
-// -------------------------------------------------------
-// Cuerpo de funciones auxiliares (utils_cpu.c)
-// -------------------------------------------------------
-
-void crear_config_cpu(){
-    if((config_cpu = config_create("./cpu.config")) == NULL){ //ejecutar desde /src.
-        printf("Error. No se pudo crear el config.");
-        abort();
-    }
-}
-
-void extraer_parametros_cpu(){
-    ip_memoria = config_get_string_value(config_cpu, "IP_MEMORIA");
-    puerto_memoria = config_get_string_value(config_cpu, "PUERTO_MEMORIA");
-    ip_kernel = config_get_string_value(config_cpu, "IP_KERNEL");
-    puerto_kernel_dispatch = config_get_string_value(config_cpu, "PUERTO_KERNEL_DISPATCH");
-    puerto_kernel_interrupt = config_get_string_value(config_cpu, "PUERTO_KERNEL_INTERRUPT");
-    entradas_tlb = config_get_int_value(config_cpu, "ENTRADAS_TLB");
-    reemplazo_tlb = config_get_string_value(config_cpu, "REEMPLAZO_TLB");
-    entradas_cache = config_get_int_value(config_cpu, "ENTRADAS_CACHE");
-    reemplazo_cache = config_get_string_value(config_cpu, "REEMPLAZO_CACHE");
-    retardo_cache = config_get_int_value(config_cpu, "RETARDO_CACHE");
-    log_level = config_get_string_value(config_cpu, "LOG_LEVEL");
-}
-
-void crear_logger_cpu(char* nombre_archivo_log){
-    if((logger_cpu = log_create(nombre_archivo_log, "CPU", true, log_level_from_string(log_level))) == NULL){
-        printf("Error. No se pudo crear el logger.");
-        abort();
-    }
-}
+// =============================================================================================================
 
 void recibir_info_esquema_memoria(int socket_memoria){
     t_package* paquete = recibir_paquete(socket_memoria);
@@ -231,11 +200,12 @@ void* escuchar_interrupciones_de_kernel(void* args){
         t_package* paquete_interrupcion = recibir_paquete(fd_conexion_kernel_interrupt);
         switch(paquete_interrupcion->codigo_operacion){
             case RECIBIR_INTERRUPCION:
+                log_info(logger_cpu, "## Llega interrupción al puerto Interrupt.");
                 flag_global_interrupt = 1;
                 pthread_mutex_lock(&mutex_hay_interrupt_srt_pendiente);
                 hay_interrupt_srt_pendiente = true;
                 pthread_mutex_unlock(&mutex_hay_interrupt_srt_pendiente);
-                log_warning(logger_cpu, "Hay interrupcion SRT pendiente (kernel esta esperando confirmacion).");
+                log_warning(logger_cpu, "Hay interrupcion SRT pendiente (Kernel esta esperando confirmacion de desalojo).");
                 break;
             default:
                 error = true;

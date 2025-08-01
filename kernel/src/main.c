@@ -24,8 +24,28 @@ void detach_hilo_ejecucion(void*);
 
 int main(int argc, char* argv[])
 {
-	iniciar_programa(argc);
+    if(argc != 4)
+    {
+        printf("Error. Se deben ingresar como parametros de entrada:\n");
+		printf("- nombre del archivo de pseudocódigo inicial.\n");
+		printf("- tamaño del archivo de pseudocódigo inicial.\n");
+		printf("- ruta/path/nombre del archivo de config.\n");
+        exit(EXIT_FAILURE);
+    }
+    if((config_kernel = config_create(argv[3])) == NULL) // ejecutar desde /src.
+    {
+        printf("Error. No se pudo crear el config (no se encontró el archivo en el path especificado).\n");
+        exit(EXIT_FAILURE);
+    }
+    extraer_parametros_kernel();
 
+	if((logger_kernel = log_create("kernel.log", "KERNEL", true, log_level_from_string(log_level))) == NULL)
+    {
+        printf("Error. No se pudo crear el logger.\n");
+        exit(EXIT_FAILURE);
+    }
+	log_info(logger_kernel, "Inicio de Kernel.");
+	
 	char* nombre_pseudocodigo_inicial = argv[1]; //strdup
 	char* tamanio_pseudocodigo_inicial_string = argv[2];
 	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string);

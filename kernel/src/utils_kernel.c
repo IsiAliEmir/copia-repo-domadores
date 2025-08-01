@@ -16,27 +16,6 @@ double estimacion_inicial;
 int tiempo_suspension = -1;
 char* log_level = NULL;
 
-void iniciar_programa(int argc)
-{
-    crear_config_kernel();
-    extraer_parametros_kernel();
-    crear_logger_kernel();
-    if(argc != 3)
-    {
-        log_error(logger_kernel, "Se debe ingresar nombre y tamaño del archivo de pseudocodigo inicial como parametros de entrada.");
-        finalizar_programa(EXIT_FAILURE);
-    }
-}
-
-void crear_config_kernel()
-{
-    if((config_kernel = config_create("./kernel.config")) == NULL) // ejecutar desde /src.
-    {
-        printf("Error. No se pudo crear el config.");
-        exit(EXIT_FAILURE);
-    }
-}
-
 void extraer_parametros_kernel()
 {
 	ip_memoria = config_get_string_value(config_kernel, "IP_MEMORIA");
@@ -50,15 +29,6 @@ void extraer_parametros_kernel()
     estimacion_inicial = config_get_double_value(config_kernel, "ESTIMACION_INICIAL");
     tiempo_suspension = config_get_int_value(config_kernel, "TIEMPO_SUSPENSION");
     log_level = config_get_string_value(config_kernel, "LOG_LEVEL");
-}
-
-void crear_logger_kernel()
-{
-    if((logger_kernel = log_create("kernel.log", "KERNEL", true, log_level_from_string(log_level))) == NULL)
-    {
-        printf("Error. No se pudo crear el logger.");
-        exit(EXIT_FAILURE);
-    }
 }
 
 void finalizar_programa(int status)

@@ -35,4 +35,6 @@ extern FILE* archivo_swap;
 extern int file_descriptor_archivo_swap;
 extern int puntero_espacio_swap;
 
+void extraer_parametros_memoria(void);
+
 #endif /* UTILS_MEMORIA_H_ */

@@ -542,7 +542,7 @@ t_entrada_tlb* mayor_timestamp(void* a, void* b) {
 }
 
 t_entrada_tlb* reemplazar_en_tlb_con_fifo(){
-    t_entrada_tlb* entrada_a_reemplazar = list_get_maximum(lista_entradas_tlb, mayor_timestamp);
+    t_entrada_tlb* entrada_a_reemplazar = list_get_maximum(lista_entradas_tlb, (void*)mayor_timestamp);
     temporal_destroy(entrada_a_reemplazar->timestamp); //hacer fuera del algoritmo?
     entrada_a_reemplazar->timestamp = temporal_create(); //hacer fuera del algoritmo?
     return entrada_a_reemplazar;
@@ -550,7 +550,7 @@ t_entrada_tlb* reemplazar_en_tlb_con_fifo(){
 
 //lru tambien utiliza la entrada con mayor timestamp, lo que se diferencia es que el cronometro tambien se reinicia con cada acceso, no solo con la carga
 t_entrada_tlb* reemplazar_en_tlb_con_lru(){
-    t_entrada_tlb* entrada_a_reemplazar = list_get_maximum(lista_entradas_tlb, mayor_timestamp);
+    t_entrada_tlb* entrada_a_reemplazar = list_get_maximum(lista_entradas_tlb, (void*)mayor_timestamp);
     temporal_destroy(entrada_a_reemplazar->timestamp); //hacer fuera del algoritmo? depende si solo se usa para fifo o no
     entrada_a_reemplazar->timestamp = temporal_create(); //hacer fuera del algoritmo?
     return entrada_a_reemplazar;

@@ -43,4 +43,7 @@ extern int flag_global_interrupt;
 extern pthread_mutex_t mutex_hay_interrupt_srt_pendiente;
 extern bool hay_interrupt_srt_pendiente;
 
+void extraer_parametros_cpu(void);
+void crear_logger_cpu(char*);
+
 #endif /* UTILS_CPU_H_ */
