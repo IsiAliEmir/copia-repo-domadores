@@ -22,6 +22,7 @@ typedef struct{
         t_tabla_de_paginas* siguiente_nivel;
         int numero_frame;
     };
+    int nivel_actual;
 } t_entrada_de_tabla;
 
 typedef struct{
@@ -61,11 +62,10 @@ typedef struct{
     //int bit_ocupado; //seria algo asi como el bit de presencia, si esta en 1 (bit de bitmap 1), el nro de pagina sirve
 } t_entrada_tabla_paginas_invertida;
 
-typedef struct{
+typedef struct {
     int pid;
+    int nro_pagina;
     int inicio;
-    int tamanio;
-    int numero_frame_inicial_memoria_fisica;
 } t_entrada_swap;
 
 //Paginacion Jerarquica Multi-nivel. Niveles:
@@ -91,7 +91,7 @@ t_proceso* buscar_pid_en_memoria(int, t_list*);
 int obtener_index_frame_libre_memoria_fisica();
 void iniciar_tabla_paginas_invertida();
 t_tabla_de_paginas* crear_tabla_paginas(t_proceso*, t_log*);
-t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso*, int, t_log*);
+t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso*, int, int, t_log*);
 void liberar_tabla_paginas(t_tabla_de_paginas*, int);
 int obtener_frame_inicial(t_tabla_de_paginas*, int);
 int asignar_frame_memoria_fisica();

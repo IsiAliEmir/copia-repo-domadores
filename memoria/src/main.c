@@ -389,14 +389,12 @@ void peticion_para_dumpear_proceso(t_package* paquete, int socket){
     //int numero_de_frame_inicial = obtener_frame_inicial(proceso->tabla_de_paginas_raiz, cantidad_niveles);
     //log_info(logger_memoria,"NUMERO DE FRAME INICIAL: %d", numero_de_frame_inicial);
     void* espacio_dump = calloc(proceso->tamanio, 1);
-    int offset = 0;
 
     for (int i = 0; i < cantidad_frames; i++){
         t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, i);
 
         if(entrada_tabla_invertida->pid_proceso == proceso->pid && entrada_tabla_invertida->bit_presencia == 1){
-            memcpy(espacio_dump + offset , memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), tam_pagina);
-            offset += tam_pagina;
+            memcpy(espacio_dump + (entrada_tabla_invertida->nro_pagina * tam_pagina) , memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), tam_pagina);
         } 
     }
 
@@ -448,51 +446,47 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
     int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
 
     t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
-    //list_remove_element(lista_de_pids, proceso); //genera mucho lio al querer des-swapear el proceso
 
-    t_entrada_swap* entrada = malloc(sizeof(t_entrada_swap));
-    entrada->pid = pid;
-    entrada->inicio = puntero_espacio_swap;
-    entrada->tamanio = proceso->tamanio;
-    //entrada->numero_frame_inicial_memoria_fisica = obtener_frame_inicial(proceso->tabla_de_paginas_raiz, cantidad_niveles);
-    //esto serviria si las paginas en memoria fisica estuvieran siempre contiguas, pero no
-    list_add(lista_tabla_swap, entrada);
-
-    ftruncate(file_descriptor_archivo_swap, entrada->tamanio);
-    fseek(archivo_swap, entrada->inicio, SEEK_SET);
-    
-    //Si bien no elimino el t_proceso de lista_de_pids porque perderia todas las metricas,
-    //al haber liberado espacio de la memoria fisica, debo liberar los frames que el proceso swapeado ocupaba
-    //sino seria inconsistente el tamanio libre disponible con el numero de frame asignado
-    //marco bitmap de frames libres
-
-    for (int i = 0; i < cantidad_frames; i++){
+    for(int i = 0; i < cantidad_frames; i++){
         t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, i);
-        if(entrada_tabla_invertida->pid_proceso == entrada->pid && entrada_tabla_invertida->bit_presencia == 1){
 
+        if(entrada_tabla_invertida->pid_proceso == pid && entrada_tabla_invertida->bit_presencia == 1) {
+            //creo entrada individual para la pagina
+            t_entrada_swap* entrada_swap = malloc(sizeof(t_entrada_swap));
+            entrada_swap->pid = pid;
+            entrada_swap->nro_pagina = entrada_tabla_invertida->nro_pagina;
+            entrada_swap->inicio = puntero_espacio_swap;
+
+            list_add(lista_tabla_swap, entrada_swap);
+
+            //escribo en swap
             void* contenido_frame_proceso = malloc(tam_pagina);
             memcpy(contenido_frame_proceso, memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), tam_pagina);
 
+            fseek(archivo_swap, puntero_espacio_swap, SEEK_SET);
             fwrite(contenido_frame_proceso, 1, tam_pagina, archivo_swap);
-            //puntero_espacio_swap = tam_pagina + 1; // + 1?
+
             puntero_espacio_swap += tam_pagina;
 
-             //"Libero" espacio utilizado por ese frame
+            //"libero" espacio del frame
             memset(memoria_fisica + (entrada_tabla_invertida->index_frame * tam_pagina), 0, tam_pagina);
-            //Marco entrada de tabla invertida como libre
-            entrada_tabla_invertida->bit_presencia = 0;
-            //Marco el frames como libre
+
+            //marco como libre en las estructuras
             bitarray_clean_bit(bitmap, i);
+            entrada_tabla_invertida->bit_presencia = 0;
 
             free(contenido_frame_proceso);
-        } 
+        }
     }
 
-    cantidad_frames_libres = cantidad_frames_libres + proceso->tamanio_cant_frames;
+    //actualizo tamaño del archivo swap al final de escritura
+    ftruncate(file_descriptor_archivo_swap, puntero_espacio_swap);
+
+    cantidad_frames_libres += proceso->tamanio_cant_frames;
     log_info(logger_memoria, "Nueva cantidad de frames libres por haber swapeado proceso: %d", cantidad_frames_libres);
+
     usleep(retardo_swap * 1000);
 
-    //TODO: DUDA-> En kernel solicito swap, me quedo esperando mensaje de confirmacion? (Seria esperar el tiempo de swap xq aca envio la confirmacion despues de hacer el usleep)
     t_package* paquete_respuesta = crear_paquete(SUCCESS, buffer_vacio());
     enviar_paquete(paquete_respuesta, socket);
     eliminar_paquete(paquete_respuesta);
@@ -500,6 +494,7 @@ void peticion_para_swapear_proceso(t_package* paquete, int socket){
     proceso->metrica_bajadas_a_swap++;
     list_destroy_and_destroy_elements(lista_de_elementos_del_paquete, free);
 }
+
 
 t_entrada_swap* buscar_entrada_en_swap(int pid_buscado){
     for (int i = 0; i < list_size(lista_tabla_swap); i++){
@@ -511,6 +506,7 @@ t_entrada_swap* buscar_entrada_en_swap(int pid_buscado){
     return NULL;
 }
 
+/*
 void compactar_swap(int pid_proceso_a_eliminar){
 
     t_entrada_swap* entrada_a_eliminar = buscar_entrada_en_swap(pid_proceso_a_eliminar);
@@ -553,6 +549,7 @@ void compactar_swap(int pid_proceso_a_eliminar){
     ftruncate(file_descriptor_archivo_swap, nuevo_tamanio);
     puntero_espacio_swap = nuevo_tamanio; // + 1 ?
 }
+*/
 
 //proceso des-suspendido
 void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
@@ -561,64 +558,66 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
     int pid = *(int*)list_get(lista_de_elementos_del_paquete, 0);
 
     t_proceso* proceso = buscar_pid_en_memoria(pid, lista_de_pids);
-    t_entrada_swap* entrada = buscar_entrada_en_swap(pid);
-    //list_remove_element(lista_tabla_swap, entrada);
 
-    if(!entrada)
-    {
-        log_warning(logger_memoria, "No se encontró la entrada en swap. No se pudo deswapear el proceso.");
-        return;
-    }
-    op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(entrada->tamanio, logger_memoria);
+    int tamanio_total = proceso->tamanio_cant_frames * tam_pagina;
+    op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(tamanio_total, logger_memoria);
+
     if(respuesta_del_espacio == SUCCESS){
-        //tam_memoria = tam_memoria - proceso->tamanio; esta dentro de verificar_espacio_para_el_proceso()
 
-        int cant_paginas_a_leer = (entrada->tamanio + tam_pagina - 1) / tam_pagina;
-        //o proceso->tamanio_cant_frames
-        int offset_swap = entrada->inicio;
+        //creo lista para liberar entradas al final
+        t_list* entradas_a_eliminar = list_create();
 
-        for(int i = 0; i < cant_paginas_a_leer; i++){
-            int numero_frame_libre = obtener_index_frame_libre_memoria_fisica();
-            bitarray_set_bit(bitmap, numero_frame_libre);
-            t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, numero_frame_libre);
-            entrada_tabla_invertida->index_frame = numero_frame_libre;
-            entrada_tabla_invertida->bit_presencia = 1;
-            entrada_tabla_invertida->pid_proceso = pid;
-
-            void* espacio_frame_memoria = memoria_fisica + (numero_frame_libre * tam_pagina);
-            fseek(archivo_swap, offset_swap, SEEK_SET);
-            fread(espacio_frame_memoria, 1, tam_pagina, archivo_swap);
-
-            offset_swap += tam_pagina;
-
-            //Logica para asignar nuevos frames a cada pagina del proceso
-            int numero_pagina = i;
-            int entradas[cantidad_niveles];
-
-            for(int i = 1; i <= cantidad_niveles; i++){
-                entradas[i - 1] = ((int)floor(numero_pagina / pow(entradas_por_tabla, cantidad_niveles - i))) % entradas_por_tabla;
-            }
+        for(int i = 0; i < list_size(lista_tabla_swap); i++){
+            t_entrada_swap* entrada = list_get(lista_tabla_swap, i);
             
-            t_tabla_de_paginas* tabla_actual = proceso->tabla_de_paginas_raiz;
+            if(entrada->pid == pid){
+                int nro_pagina = entrada->nro_pagina;
 
-            for(int i = 0; i < cantidad_niveles - 1; i++){
-                t_entrada_de_tabla* entrada = list_get(tabla_actual->entradas_de_tabla, entradas[i]);
-                if(!entrada){
-                    //log_error(logger, "Entrada %d inexistente en tabla de páginas", entradas[i]);
-                    return;
+                int numero_frame_libre = obtener_index_frame_libre_memoria_fisica();
+                bitarray_set_bit(bitmap, numero_frame_libre);
+
+                //cargo desde el archivo a memoria fisica
+                void* espacio_frame_memoria = memoria_fisica + (numero_frame_libre * tam_pagina);
+                fseek(archivo_swap, entrada->inicio, SEEK_SET);
+                fread(espacio_frame_memoria, 1, tam_pagina, archivo_swap);
+
+                //actualizo tp invertida
+                t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, numero_frame_libre);
+                entrada_tabla_invertida->index_frame = numero_frame_libre;
+                entrada_tabla_invertida->bit_presencia = 1;
+                entrada_tabla_invertida->pid_proceso = pid;
+                entrada_tabla_invertida->nro_pagina = nro_pagina;
+
+                //asigno nro de frame final
+                int entradas[cantidad_niveles];
+                for (int i = 1; i <= cantidad_niveles; i++) {
+                    entradas[i - 1] = ((int)floor(nro_pagina / pow(entradas_por_tabla, cantidad_niveles - i))) % entradas_por_tabla;
                 }
-                tabla_actual = entrada->siguiente_nivel;
-                //Duda: no se si incrementar aca la metrica, se accede a tabla de paginas para asignar a la pagina correspondiente el nuevo frame asignado
-                proceso->metrica_acceso_a_tabla_de_pagina++;
-            }
 
-            t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);
-            entrada_final->numero_frame = numero_frame_libre;
-            //
+                t_tabla_de_paginas* tabla_actual = proceso->tabla_de_paginas_raiz;
+
+                for (int i = 0; i < cantidad_niveles - 1; i++) {
+                    t_entrada_de_tabla* entrada_nivel = list_get(tabla_actual->entradas_de_tabla, entradas[i]);
+                    if (!entrada_nivel) return;
+                    tabla_actual = entrada_nivel->siguiente_nivel;
+                    proceso->metrica_acceso_a_tabla_de_pagina++;
+                }
+
+                t_entrada_de_tabla* entrada_final = list_get(tabla_actual->entradas_de_tabla, entradas[cantidad_niveles - 1]);
+                entrada_final->numero_frame = numero_frame_libre;
+
+                //para eliminar
+                list_add(entradas_a_eliminar, entrada);
+            }
         }
 
-        //liberar espacio de swap
-        compactar_swap(entrada->pid);
+        for(int i = 0; i < list_size(entradas_a_eliminar); i++){
+            t_entrada_swap* entrada = list_get(entradas_a_eliminar, i);
+            list_remove_element(lista_tabla_swap, entrada);
+            free(entrada);
+        }
+
+        list_destroy(entradas_a_eliminar);
 
         usleep(retardo_swap * 1000);
 

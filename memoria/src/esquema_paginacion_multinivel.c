@@ -70,46 +70,12 @@ void iniciar_tabla_paginas_invertida(){ //Tabla de memoria fisica
 }
 
 
-t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){
-    t_tabla_de_paginas* tabla_paginas_raiz = malloc(sizeof(t_tabla_de_paginas));
-    tabla_paginas_raiz->entradas_de_tabla = list_create();
-    proceso->cantidad_tablas_pagina++;
-    tabla_paginas_raiz->indice_nivel = proceso->cantidad_tablas_pagina;
-
-    for(int i = 0; i < entradas_por_tabla; i++){
-        t_entrada_de_tabla* entrada = malloc(sizeof(t_entrada_de_tabla));
-        entrada->numero_entrada = i; //numero de pagina
-
-        if(proceso->cantidad_niveles_utilidad_tabla == 1){
-            if(proceso->contador_cant_frames < proceso->tamanio_cant_frames){
-                proceso->contador_cant_frames++;
-                //contador_frame_global++;
-                //entrada->numero_frame = contador_frame_global;
-
-                entrada->numero_frame = obtener_index_frame_libre_memoria_fisica();
-                //log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
-                bitarray_set_bit(bitmap, entrada->numero_frame);
-                t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, entrada->numero_frame);
-                //entrada_tabla_invertida->index_frame = entrada->numero_frame;
-                entrada_tabla_invertida->nro_pagina = entrada->numero_entrada;
-                entrada_tabla_invertida->bit_presencia = 1;
-                entrada_tabla_invertida->pid_proceso = proceso->pid;
-
-            } else{
-                entrada->numero_frame = -1; //A las entradas restantes de la tabla de paginas que sobran porque tamanio del proceso no ocupa  todos las paginas, les asigno -1
-            }
-        }
-        else {
-            entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, cantidad_niveles - 1, logger);
-        }
-
-        list_add(tabla_paginas_raiz->entradas_de_tabla, entrada);
-    }
-
-    return tabla_paginas_raiz;
+t_tabla_de_paginas* crear_tabla_paginas(t_proceso* proceso, t_log* logger){ // nivel 0, raiz
+    return crear_tabla_paginas_recursividad(proceso, cantidad_niveles, 0, logger);
 }
 
-t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niveles_restantes, t_log* logger){
+t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niveles_restantes, int nivel_actual, t_log* logger){
+
     t_tabla_de_paginas* tabla_paginas = malloc(sizeof(t_tabla_de_paginas));
     tabla_paginas->entradas_de_tabla = list_create();
     proceso->cantidad_tablas_pagina++;
@@ -118,27 +84,25 @@ t_tabla_de_paginas* crear_tabla_paginas_recursividad(t_proceso* proceso, int niv
     for(int i = 0; i < entradas_por_tabla; i++){
         t_entrada_de_tabla* entrada = malloc(sizeof(t_entrada_de_tabla));
         entrada->numero_entrada = i;
+        entrada->nivel_actual = nivel_actual;  // Se asigna el nivel actual
 
         if(niveles_restantes == 1){
             if(proceso->contador_cant_frames < proceso->tamanio_cant_frames){
                 proceso->contador_cant_frames++;
-                //contador_frame_global++;
-                //entrada->numero_frame = contador_frame_global;
-
                 entrada->numero_frame = obtener_index_frame_libre_memoria_fisica();
-                //log_info(logger, "WASAAAAAA Nro de frame asignado: %d", entrada->numero_frame);
                 bitarray_set_bit(bitmap, entrada->numero_frame);
-                t_entrada_tabla_paginas_invertida* entrada_tabla_invertida = list_get(lista_entradas_tabla_paginas_invertida, entrada->numero_frame);
-                //entrada_tabla_invertida->index_frame = entrada->numero_frame;
+
+                t_entrada_tabla_paginas_invertida* entrada_tabla_invertida =
+                list_get(lista_entradas_tabla_paginas_invertida, entrada->numero_frame);
                 entrada_tabla_invertida->nro_pagina = entrada->numero_entrada;
+                entrada_tabla_invertida->index_frame = entrada->numero_frame;
                 entrada_tabla_invertida->bit_presencia = 1;
                 entrada_tabla_invertida->pid_proceso = proceso->pid;
             } else{
-                entrada->numero_frame = -1; //A las entradas restantes de la tabla de paginas que sobran porque tamanio del proceso no ocupa  todos las paginas, les asigno -1
+                entrada->numero_frame = -1;
             }
-        }
-        else{
-            entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, niveles_restantes - 1, logger);
+        } else{
+            entrada->siguiente_nivel = crear_tabla_paginas_recursividad(proceso, niveles_restantes - 1, nivel_actual + 1, logger);
         }
 
         list_add(tabla_paginas->entradas_de_tabla, entrada);
