@@ -167,6 +167,8 @@ int main(int argc, char* argv[])
             pthread_mutex_lock(&mutex_hay_interrupt_srt_pendiente);
             hay_interrupt_srt_pendiente = false;
             pthread_mutex_unlock(&mutex_hay_interrupt_srt_pendiente);
+            
+            log_warning(logger_cpu, "Comunicando desalojo de (%d) al Kernel.", cpu->pid);
             comunicar_desalojo_a_kernel(cpu, fd_conexion_kernel_dispatch);
             limpiar_contexto_cpu(cpu);
         }

@@ -434,7 +434,7 @@ void iniciar_swap(){
     //char* ruta_archivo = string_new();
     //string_append(&ruta_archivo, path_swapfile);
     //string_append(&ruta_archivo, "swapfile.bin");
-    archivo_swap = fopen(path_swapfile, "wb"); //w+b wb+
+    archivo_swap = fopen(path_swapfile, "w+b"); //w+b wb+
     file_descriptor_archivo_swap = fileno(archivo_swap);
     ftruncate(file_descriptor_archivo_swap, 0);
     //fclose(archivo_swap);
@@ -564,6 +564,11 @@ void peticion_para_des_swapear_proceso(t_package* paquete, int socket){
     t_entrada_swap* entrada = buscar_entrada_en_swap(pid);
     //list_remove_element(lista_tabla_swap, entrada);
 
+    if(!entrada)
+    {
+        log_warning(logger_memoria, "No se encontró la entrada en swap. No se pudo deswapear el proceso.");
+        return;
+    }
     op_code respuesta_del_espacio = verificar_espacio_para_el_proceso(entrada->tamanio, logger_memoria);
     if(respuesta_del_espacio == SUCCESS){
         //tam_memoria = tam_memoria - proceso->tamanio; esta dentro de verificar_espacio_para_el_proceso()

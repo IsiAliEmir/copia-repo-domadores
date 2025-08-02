@@ -101,7 +101,7 @@ void* ejecutar_planificador_largo_plazo(void* parametros_a_castear)
                         //La respuesta de memoria fue que no habia espacio. Ciclo hasta que el semaforo marque que un proceso finalizo.
                     //} else if(pedir_des_swapear_proceso_en_memoria(pcb) == SIZE_ERROR){
                     } else {
-                        log_info(parametros->logger, "Por algun motivo entre a SIZE ERROR");
+                        log_debug(parametros->logger, "No se pudo deswapear el proceso (SIZE ERROR).");
                         continue;
                     }
 

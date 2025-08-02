@@ -45,7 +45,7 @@ int main(int argc, char* argv[])
         exit(EXIT_FAILURE);
     }
 	log_info(logger_kernel, "Inicio de Kernel.");
-	
+
 	char* nombre_pseudocodigo_inicial = argv[1]; //strdup
 	char* tamanio_pseudocodigo_inicial_string = argv[2];
 	int tamanio_pseudocodigo_inicial = atoi(tamanio_pseudocodigo_inicial_string);
@@ -158,7 +158,7 @@ void* comenzar_servidor_kernel_dispatch(){
 			pthread_mutex_unlock(&mutex_cpu_disponible);
 
 			sem_post(&sem_nuevo_proceso_en_ready);
-			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto DISPATCH.", cpu->id, cpu->socket);
+			log_warning(logger_kernel, "Se conecto una CPU (%s, socket %d) por puerto DISPATCH.", cpu->id, cpu->socket);
 
 			eliminar_paquete(paquete_id_cpu_dispatch);
 			list_destroy_and_destroy_elements(lista_id_cpu, free);
@@ -218,7 +218,7 @@ void* comenzar_servidor_kernel_interrupt(){
 			list_add(lista_cpus_interrupt, cpu_interrupt);
 			pthread_mutex_unlock(&mutex_cpus_interrupt);
 
-			log_info(logger_kernel, "Se conecto una CPU llamada %s en el socket %d por puerto INTERRUPT", cpu_interrupt->id, cpu_interrupt->socket_interrupt);
+			log_warning(logger_kernel, "Se conecto una CPU (%s, socket %d) por puerto INTERRUPT.", cpu_interrupt->id, cpu_interrupt->socket_interrupt);
 			eliminar_paquete(paquete_id_cpu_interrupt);
 			list_destroy_and_destroy_elements(lista_id_cpu, free);
 			free(connection_info_interrupt);

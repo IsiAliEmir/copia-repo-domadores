@@ -110,6 +110,7 @@ void desencolar_de_donde_este(t_pcb*);
 void quitar_de_existentes_en_sistema(t_pcb*);
 
 void mostrar_cola_blocked(void);
+void mostrar_cola_exec(void);
 void mostrar_cola_ready(void);
 void mostrar_cola_ready_FIFO(void);
 void mostrar_existentes_en_sistema(void);

@@ -320,15 +320,17 @@ void* atender_mensajes_IO(void* arg)
                 {
                     disp->PID_ejecutando = -1;
                     disp->estado = LIBRE;
-                    imprimir_dispositivo(disp); // debug.
+                    //imprimir_dispositivo(disp);
                 }
                 else
                 {
                     log_debug(logger_kernel, "El dispositivo tenia otros procesos esperando. Enviando a ejecutar el primero en cola.");
-                    int primero_en_cola = (*(int*)(list_remove(disp->PIDs_esperando, 0)));
-	                poner_a_ejecutar_IO(disp, primero_en_cola);
+                    int* primero_en_cola = list_remove(disp->PIDs_esperando, 0);
+					int PID_a_ejecutar = *primero_en_cola;
+					free(primero_en_cola);
+					poner_a_ejecutar_IO(disp, PID_a_ejecutar);
                     atender_peticion_pendiente(disp->PID_ejecutando);
-                    imprimir_dispositivo(disp); // debug.
+                    //imprimir_dispositivo(disp);
                 }
                 destruir_mensaje_IO(mensaje);
                 break;
@@ -338,11 +340,13 @@ void* atender_mensajes_IO(void* arg)
                 if(instancia_anterior != NULL && !list_is_empty(instancia_anterior->PIDs_esperando))
                 {
                     log_debug(logger_kernel, "Hay una instancia anterior con procesos esperando. Transfiriendo el primero en cola.");
-
-                    int primero_en_cola = *(int*)(list_remove(instancia_anterior->PIDs_esperando, 0));
-	                poner_a_ejecutar_IO(disp, primero_en_cola);
+					int* primero_en_cola = list_remove(instancia_anterior->PIDs_esperando, 0);
+					int PID_a_ejecutar = *primero_en_cola;
+					free(primero_en_cola);
+	                poner_a_ejecutar_IO(disp, PID_a_ejecutar);
 					actualizar_peticion_pendiente(disp->PID_ejecutando, disp->fd_conexion); // IMPORTANTE!
                     atender_peticion_pendiente(disp->PID_ejecutando);
+					//imprimir_dispositivo(disp);
                 }
                 mostrar_dispositivos(); // debug.
                 destruir_mensaje_IO(mensaje);
@@ -704,15 +708,19 @@ void transferir_procesos_en_espera(t_dispositivo_IO* fuente, t_dispositivo_IO* d
     while(!list_is_empty(fuente->PIDs_esperando))
     {
         int* PID_a_transferir = malloc(sizeof(int)); // se libera al destruir el dispositivo (y con él, su cola de procesos en espera).
-        *PID_a_transferir = *(int*)list_remove(fuente->PIDs_esperando, 0); // va sacando de adelante hacia atras (la cola se va acortando).
+        int* primero_en_cola = list_remove(fuente->PIDs_esperando, 0); // va sacando de adelante hacia atras (la cola se va acortando).
+		*PID_a_transferir = *primero_en_cola; // copio el contenido en una copia independiente.
+		free(primero_en_cola);
         list_add(destino->PIDs_esperando, PID_a_transferir); // los transfiere como copias independientes (solo copia el contenido). NO LIBERAR.
 		actualizar_peticion_pendiente(*PID_a_transferir, destino->fd_conexion); // y les actualiza su respectiva peticion al socket del nuevo disp.
     }
 	if(destino->estado == LIBRE)
 	{
-		int primero_en_cola = *(int*)(list_remove(destino->PIDs_esperando, 0)); // si pasó por el while anterior, entonces hay al menos uno en espera.
-	    poner_a_ejecutar_IO(destino, primero_en_cola);
-		actualizar_peticion_pendiente(primero_en_cola, destino->fd_conexion);
+		int* primero_en_cola = list_remove(destino->PIDs_esperando, 0); // si pasó por el while anterior, entonces hay al menos uno en espera.
+		int PID_a_ejecutar = *primero_en_cola;
+		free(primero_en_cola);
+	    poner_a_ejecutar_IO(destino, PID_a_ejecutar);
+		actualizar_peticion_pendiente(PID_a_ejecutar, destino->fd_conexion);
         atender_peticion_pendiente(destino->PID_ejecutando);
 	}
 }

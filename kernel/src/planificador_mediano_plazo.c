@@ -287,6 +287,15 @@ void encolar_en_susp_blocked_con_metricas(t_pcb* proceso)
         log_error(logger_kernel, "El proceso no existe o es NULL.");
         return;
     }
+    pthread_mutex_lock(&mutex_blocked);
+    bool removido = list_remove_element(cola_blocked, proceso);
+    pthread_mutex_unlock(&mutex_blocked);
+
+    if(!removido)
+    {
+        log_debug(logger_kernel, "El proceso (%d) ya no está más en BLOCKED. No se suspende.", proceso->pid);
+        return;
+    }
     desencolar_de_donde_este(proceso);
     temporal_stop(proceso->temporizador_blocked);
     proceso->metrica_tiempo_en_blocked += temporal_gettime(proceso->temporizador_blocked);

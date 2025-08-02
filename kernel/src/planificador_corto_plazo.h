@@ -11,7 +11,11 @@ extern t_list* lista_hilos_ejecucion;
 extern t_list* lista_cpus;
 extern t_list* lista_cpus_interrupt;
 
-extern int desalojos_por_SRT;
+extern pthread_mutex_t mutex_hay_interrupt_srt_pendiente;
+extern bool hay_interrupt_srt_pendiente;
+
+extern pthread_mutex_t mutex_hubo_syscall_previa;
+extern bool hubo_syscall_previa;
 
 typedef struct{
     char* algoritmo;

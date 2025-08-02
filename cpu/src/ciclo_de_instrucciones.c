@@ -756,18 +756,21 @@ void comunicar_desalojo_a_kernel(t_contexto_cpu* cpu, int socket_kernel){
 
     switch(cpu->motivo_desalojo){
         case M_IO:
+            log_warning(logger_cpu, "Motivo de desalojo de (%d): IO.", cpu->pid);
             primer_parametro = string_duplicate(cpu->instruccion_parametros[0]);
             segundo_parametro = string_duplicate(cpu->instruccion_parametros[1]);
             agregar_a_paquete(paquete, primer_parametro, string_length(primer_parametro) + 1);
             agregar_a_paquete(paquete, segundo_parametro, string_length(segundo_parametro) + 1);
             break;
         case M_INIT_PROC:
+            log_warning(logger_cpu, "Motivo de desalojo de (%d): INIT_PROC.", cpu->pid);
             primer_parametro = string_duplicate(cpu->instruccion_parametros[0]);
             segundo_parametro = string_duplicate(cpu->instruccion_parametros[1]);
             agregar_a_paquete(paquete, primer_parametro, string_length(primer_parametro) + 1);
             agregar_a_paquete(paquete, segundo_parametro, string_length(segundo_parametro) + 1);
             break;
         default:
+            log_warning(logger_cpu, "Motivo de desalojo de (%d): otro.", cpu->pid);
             break;
     }
     
@@ -804,19 +807,20 @@ void check_interrupt(t_log* logger, t_contexto_cpu* cpu)
             if(cpu->motivo_desalojo == M_INIT_PROC)
             {
                 cpu->flag_interrupt_srt = 1;
-                log_info(logger, "Registrada interrupción SRT secundaria tras M_INIT_PROC.");
+                cpu->motivo_desalojo = M_INTERRUPT;
+                log_warning(logger, "Registrada interrupción SRT.");
             } 
             else
             {
                 cpu->flag_interrupt_srt = 0;
-                log_info(logger, "Registrada interrupción ignorada tras cualquier syscall ya desalojante.");
+                log_warning(logger, "Registrada interrupción SRT, pero ignorada por syscall previa (ya desalojante).");
             }
         }
         else //no syscall
         {
             cpu->flag_interrupt_srt = 1;
             cpu->motivo_desalojo = M_INTERRUPT;
-            log_info(logger, "Registrada interrupción tras haber ejecutado una instruccion no privilegiada.");
+            log_warning(logger, "Registrada interrupción SRT.");
         }
     }
 }

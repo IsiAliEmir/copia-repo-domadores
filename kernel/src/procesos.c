@@ -313,7 +313,17 @@ void quitar_de_existentes_en_sistema(t_pcb* proceso)
     bool removido = list_remove_element(procesos_existentes_en_sistema, proceso);
     if(!removido) log_error(logger_kernel, "El proceso no estaba en la lista de existentes en sistema."); // para debug.
 }
-// TODO: liberar los PCBs al eliminarlos del sistema?
+
+void mostrar_cola_exec()
+{
+	if(list_is_empty(cola_ready))
+	{
+		log_trace(logger_kernel, "No hay procesos en EXEC.");
+		return;
+	}
+	log_trace(logger_kernel, "Procesos en EXEC:");
+	list_iterate(cola_exec, imprimir_proceso_FIFO);
+}
 
 void mostrar_cola_ready()
 {
@@ -352,7 +362,7 @@ void mostrar_existentes_en_sistema()
 {
 	if(list_is_empty(procesos_existentes_en_sistema))
 	{
-		log_trace(logger_kernel, "No hay procesos en el sistema.");
+		log_warning(logger_kernel, "No hay procesos en el sistema.");
 		return;
 	}
 	log_trace(logger_kernel, "Procesos en el sistema:");
